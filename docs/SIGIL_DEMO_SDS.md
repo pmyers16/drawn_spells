@@ -32,6 +32,7 @@
 21. [Tuning constants](#21-tuning-constants)
 22. [Known limitations and risks](#22-known-limitations-and-risks)
 23. [Roadmap](#23-roadmap)
+24. [Visual effects: procedural composition](#24-visual-effects-procedural-composition)
 
 ---
 
@@ -726,4 +727,138 @@ All in `TUNE` (or beside it) in `engine.js`. SRS values are unchanged; demo valu
 4. **Stroke order** (§6): canonical order +5%, reverse-order variants.
 5. **Joint whole-sigil fit** to replace SDS §20 item 1.
 6. **Strays as traits** (§20 of the SRS) using the descriptors already computed.
-7. **Animation**: drive a simple canvas effect from the §23 spell description (carrier, aim, spread, leak spray), which `interpret()` already produces.
+7. **Animation**: procedural effects composed from the §23 spell description. Design in SDS §24.
+
+---
+
+## 24. Visual effects: procedural composition
+
+> **Status:** design. A web prototype of this design is the next step (built on its own branch as a second page of the demo); its as-built notes will be added here.
+
+### 24.1 The problem
+
+Emergent spells rule out authoring an animation per spell. With 7 cores, 21 compounds, both polarities, 8 carriers, 9 modifier behaviours in 3 sectors with counts, tiers, gaps and the hand, the space of readable spells runs into the millions. Most combinations will never have been seen by a designer, but every one must still look like *itself*.
+
+### 24.2 Principle
+
+> **effect = compose(spell description, world state, seed)**
+
+Nothing is authored per spell. The interpreter's spell description (SRS §23; `interpret()` already emits it) is the sole input describing the spell. A small library of authored building blocks is assembled by rules, exactly as the sigil grammar assembles a spell from parts. Because the effect grammar has the same structure as the sigil grammar, a player who can read a sigil can read its effect, and the reverse.
+
+**Rationale.** The hard part of procedural effects is a compositional description of *what* to show. The SRS already provides one; the effect system only has to map it to visuals.
+
+### 24.3 Two kinds of physics
+
+| | Gameplay physics | Visual physics |
+|---|---|---|
+| Purpose | What the spell *does*: trajectories, hits, areas, status changes | What the spell *looks like* |
+| Model | Deterministic rules over material properties (temperature, wetness, flammability, conductivity, mass), in the spirit of the SRS's *Breath of the Wild* "chemistry" note (§3). The room pools of §14 are room-wide fields of the same properties. | Cheap, convincing fakes: particles, curl noise, flow maps, shader distortion, decals, lights |
+| Determinism | Required (duels, mirror sigils, replays) | Not required; seeded for consistency (SDS §24.8) |
+| Direction of data | Writes world state | Reads world state; never writes it |
+
+**Decision: no real fluid or rigid-body simulation in gameplay.** It's expensive, hard to make deterministic, and the SRS's rules (leak cones, burst radius ≈ 10 r, chain distance 4 m) are already simple geometry. Visual simulation can be as rich as the budget allows because nothing depends on it.
+
+### 24.4 The layers
+
+The effect grammar mirrors the sigil's inside-out reading.
+
+**Heart → material.** Each core is a material preset. A compound blends two presets by the reading's blend ratio (numbers interpolate; colours mix; shape and motion come from the dominant core).
+
+| Core | Colour (from the doc's category colours) | Motion | Particle shape | Signature detail |
+|---|---|---|---|---|
+| Ember | #d4532a, through orange to dark smoke | Rises, turbulent, flickers | Soft blobs, embers | Smoke trail; scorch decal |
+| Rime | #2f9fd6, white highlights | Slow, heavy, little turbulence | Hard shards, streaks | Shatters into crystals; frost decal |
+| Force | #4d5fb8 | Fast, straight, no drift | Rings, debris | Screen-space distortion; shockwave ring |
+| Gale | #3fa592, pale | Long and sweeping, strong curl noise | Ribbons, streaks | Leaves streamlines behind |
+| Lumen | #d9a514, white core | Still, radiant | Glows, rays | Light bloom; lights the scene |
+| Bloom | #4f9a34 | Grows rather than flies | Leaves, motes | Procedural vines (L-system) on impact |
+| Span | #9a4fcb | Jumps; appears and vanishes | Rings, sparks | Space warp; motion in discrete hops |
+
+**Polarity → sign.** Inflow runs the same emitters with velocities reversed toward the sigil (or toward the caster where the SRS says Inflow pulls toward the caster): a burst implodes, a beam drains back along itself, spray leaves backward (§7). Turning alternates the sign at the doc's pulse rhythm. One parameter, not a second set of effects.
+
+**Vessel and form → carrier rig.** One authored rig per carrier (§8.3), taking a material and parameters:
+
+| Rig | Parameters from the reading |
+|---|---|
+| Projectile | count, spread, speed (temperament, brace), curve and loft (barb angle), spin, stretch (crescent / long), size |
+| Beam | range (lance length), sweep (lance bend), width, 1.5 s duration |
+| Burst | radius ≈ 10 r, ellipse from stretch, bias toward core offset |
+| Cone | gap clock angle and width (+20°), leak fraction |
+| Ward / Field | size, tier count (shell layers), persistence |
+| Sentinel | ward core + projectile rig every 2 beats |
+| Sustained beam | beam rig held while paid |
+| Fountain | cone rig held while paid |
+| (Creature, later) | body built from the material, per SRS §18 |
+
+**Rim → operators on the rig.** Modifiers don't have effects of their own; they transform a rig (§8.2):
+
+| Behaviour | Operator |
+|---|---|
+| Split | n + 1 rig instances across the spread |
+| Shatter | n + 1 fragment instances spawned forward at impact |
+| Widen | width / area × (1 + 0.3 n) |
+| Echo | repeat the cast n times, 0.4 s apart, intensity × 0.7 each |
+| Pulse | re-trigger the impact n times, 1 s apart |
+| Orbit | n child motes circling the carrier |
+| Brace | slower, thicker, heavier impact |
+| Stagger | shockwave ring at impact |
+| Wall | stretch the shape sideways: a burst becomes a line, a ward a wall |
+
+**Leak → spray emitter.** A fraction L of the particles leave from the gap's direction at half intensity (Law IV, §7), forward for Outflow and back toward the caster for Inflow. Raw sigils spray in every direction.
+
+**Quality and the hand → noise.**
+
+| Input | Visual |
+|---|---|
+| Q | Jitter, flicker and desaturation rise as Q falls; Unstable wobbles visibly |
+| Masterwork | Gold edge sparks (§12.3: "gold-edged ink") |
+| Fizzle | One effect: grey ink spatter at the heart, nothing else |
+| Temperament | Hot: faster, brighter, longer trails. Cold: slower, heavier, denser |
+| Tremor, hesitations | Trail wobble; a visible stutter before release |
+
+**The ink → the charge.** Before release, the player's own strokes light up in the order they were drawn, in the material's colour. Every cast is unique at no authoring cost, and it shows the Seal happening.
+
+### 24.5 The fallback chain
+
+Pure procedural output risks looking generic. The design is a hybrid, using the same idea as the SRS's authored recipes for three-core blends (§10):
+
+1. **Hero effect** for an exact spell, if one is authored (signature spells, tutorial spells).
+2. **Override** for a compound or a compound × carrier pair (Steam, Hardlight, Hearthgate, …).
+3. **Procedural composition** (SDS §24.4).
+
+The first match wins. Artists polish what players see most; the long tail of emergent spells still works and looks consistent.
+
+### 24.6 Readability rules
+
+The visual language must stay as readable as the sigil language:
+
+- Substance is always colour and material; carrier is always shape; modifiers each have one motif and never borrow another's.
+- Polarity is always direction of flow.
+- Quality never changes *what* a spell is, only how steady it looks.
+- Spray is always visibly weaker (half intensity) than the main effect.
+
+### 24.7 Budgets
+
+Splits, echoes, orbits, chains and (later) swarms multiply. Every cast gets a particle budget, split across rig instances; emission rates scale down when instances multiply, so a five-way split costs the same as a single shot. Long-lived effects (wards, fountains) have a lower per-second budget than bursts. Detail degrades with count, not with spell power.
+
+### 24.8 Determinism
+
+The visual random seed comes from the spell signature (SDS §16.4) and the cast index, so the same drawing looks the same each time, and an echo or a replay matches the original.
+
+### 24.9 Testing at scale
+
+The SRS's automated stress test (§20.3) extends naturally: generate random parse trees (the demo's random-sigil generator already does), render each effect to a frame strip, and review contact sheets in bulk. Check for budget overruns, unreadable combinations, and modifiers that visually collide.
+
+### 24.10 Tooling for the full game
+
+Engine particle systems are built around exposed parameters, which is the shape of the spell description: Unreal Niagara (strongest data-driven control), Unity VFX Graph, Godot GPU particles. The composer is code that maps the description to those parameters. AI-generated effects aren't practical in real time today; they may help offline with textures and flipbooks.
+
+### 24.11 Web prototype plan
+
+Before committing to an engine, validate the visual grammar in the demo:
+
+- A **second page** (`/fx`) of the same site, so `/` stays the plain drawing demo.
+- A **WebGL particle layer** over the canvas, driven only by the spell description the demo already produces, with a **Canvas 2D fallback** where WebGL isn't available.
+- A top-down "stage" reading of the effect: fore is up the screen from the sigil.
+- All 7 materials, the 8 carriers, the 9 operators, polarity, leak spray, quality noise, the ink charge, and at least one override to exercise the fallback chain.
+- A **Replay** button, and a **Surprise** button that casts random sigils without drawing, as a manual contact sheet.
