@@ -733,7 +733,7 @@ All in `TUNE` (or beside it) in `engine.js`. SRS values are unchanged; demo valu
 
 ## 24. Visual effects: procedural composition
 
-> **Status:** design. A web prototype of this design is the next step (built on its own branch as a second page of the demo); its as-built notes will be added here.
+> **Status:** design, with a web prototype built on the `fx_layer` branch as a second page of the demo (`/fx`). As-built notes are in SDS §24.12.
 
 ### 24.1 The problem
 
@@ -862,3 +862,45 @@ Before committing to an engine, validate the visual grammar in the demo:
 - A top-down "stage" reading of the effect: fore is up the screen from the sigil.
 - All 7 materials, the 8 carriers, the 9 operators, polarity, leak spray, quality noise, the ink charge, and at least one override to exercise the fallback chain.
 - A **Replay** button, and a **Surprise** button that casts random sigils without drawing, as a manual contact sheet.
+
+### 24.12 Web prototype as built
+
+**Files and routing.** `demo/fx.js` is the whole effects layer (~500 lines, no dependencies). The `/fx` page is the same `index.html` and `app.js`: `demo/vercel.json` rewrites `/fx` to `index.html`, and `app.js` switches the layer on when the path is `/fx` (or `?fx` locally) and loads `fx.js` with a dynamic import. The plain page never downloads it. The only change to the plain page is a header link to `/fx`.
+
+**Decision: one app, two modes.** A second copy of the page would drift. A route plus a flag keeps one codebase, and the effects layer can't break the drawing demo because the plain page never loads it.
+
+**Hook.** `app.js` calls `fx.play(result, strokes, { origin, R })` after a successful Strike and after a spellbook Cast. `fx.js` reads only the reading (`parse`, `spell`) and the strokes. It never writes to them (SDS §24.3).
+
+**Device support.**
+
+| Renderer | When | Particle cap |
+|---|---|---|
+| WebGL 1 point sprites, two passes (alpha for smoke and ink, additive for light) | Any browser with WebGL: every current iPad, iPhone, Android, Mac and PC browser | 6,000 (2,500 with *reduce motion*) |
+| Canvas 2D | No WebGL (very old or locked-down devices), or `?fx&canvas2d` to test | 1,500 (700 with *reduce motion*) |
+
+WebGL 1 was chosen over WebGL 2 for the widest support; nothing in the prototype needs WebGL 2. Simulation runs on the CPU (plain arrays), which comfortably handles these counts on a tablet. GPU simulation is the engine's job, not the prototype's.
+
+**What's implemented, against SDS §24.4.**
+
+| Layer | As built |
+|---|---|
+| Materials | All 7 presets (colour ramp, shape, size, life, buoyancy, turbulence, drag, flicker, speed, smoke, sparks; Span moves in hops). Compounds blend the two presets by area. |
+| Fallback chain | Two authored overrides, **Steam** and **Hardlight**, beat the blend; everything else is procedural. No hero effects yet. |
+| Carrier rigs | Projectile (count, spread, speed, curve, lob, stretch), beam (range, sweep, 1.5 s), sustained beam (3.5 s), burst (radius, wall stretch, core-offset bias), cone and fountain (from the gap's clock angle and width), ward (one shell per tier, wall stretch, 4 s), sentinel (small ward + three shots). |
+| Operators | Split, shatter, widen, echo, pulse, orbit, brace, stagger (shockwave rings), wall. |
+| Polarity | Inflow particles are steered toward the sigil (beams drain back, impacts and bursts implode, cones pull in through the mouth). Turning flips the sign every half second. |
+| Leak | Spray from the gap at half intensity; Inflow spray heads back toward the caster (below the sigil); raw sigils spray all round. |
+| Quality and hand | Jitter and flicker grow as Q falls; Masterwork trails throw gold sparks; Fizzle is a grey ink spatter only. Hot casts are brighter (and faster, through the launch speed); cold ones dimmer. |
+| Ink charge | The drawn strokes light up in drawing order for 0.5 s before release. |
+| Determinism | Seeded from cores, carriers, behaviours and Q. |
+| Budget | Emission thins as the pool passes 60% of the cap, so many instances degrade detail instead of overflowing. |
+
+**Decision: dim the room during a cast.** Additive light is nearly invisible on cream paper. While anything is playing, the layer fades a dark wash over the page (to 66%), then fades it out. It reads as the room's light being drawn into the spell.
+
+**Decision: a top-down stage.** In the game the spell leaves the page toward the target. The prototype shows it from above: fore is up the screen from the sigil, turned by the shear-based aim. Curves bend sideways; a lob grows in size as it rises toward the viewer.
+
+**Tools for review.** **Replay** (R) replays the last cast with the same seed. **Surprise** rolls a random v1 sigil, draws it as ink and Strikes it, as a manual version of the contact-sheet review in SDS §24.9.
+
+**Checked** in headless Chrome (software WebGL and Canvas 2D) on: Ember Dart, Shard Fan with aft spoke (split + shatter), Steam (override), Siphon (Inflow beam), Hailmouth (cone from a mouth), Bulwark (walled ward), curving Lumen shot with flank beads (curve + orbit), and a Span shot with a leak (hops + spray). Not yet checked on a real iPad for frame rate.
+
+**Not in the prototype:** decals (scorch, frost), screen-space distortion, lights, sound, Bloom's growing vines, residue, and the game's 3D framing. Each is a later step of SDS §24.4.

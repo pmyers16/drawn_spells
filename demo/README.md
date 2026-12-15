@@ -5,7 +5,17 @@ A drawing pad for the iPad that reads a sigil and scores it, following
 the reading (§11.4) with a plain-language version, the parse tree (§11.2) and the numbers
 (§12, §14). Sigils you keep go into a spellbook (§20.2).
 
-Live: <https://drawnspells.vercel.app> · Design notes: [`docs/SIGIL_DEMO_SDS.md`](../docs/SIGIL_DEMO_SDS.md)
+Live: <https://drawnspells.vercel.app> (drawing demo) · <https://drawnspells.vercel.app/fx> (with effects) ·
+Design notes: [`docs/SIGIL_DEMO_SDS.md`](../docs/SIGIL_DEMO_SDS.md)
+
+## The effects page (`/fx`)
+
+The same demo with a procedural particle layer (SDS §24): every Strike and every spellbook
+Cast plays an effect composed from the reading (material from the heart, rig from the vessel
+and form, operators from the modifiers, direction from polarity, spray from the gap, noise
+from quality). **↻ Replay** (R) plays the last cast again; **🎲 Surprise** draws and casts a
+random sigil. Uses WebGL where available and falls back to Canvas 2D (force it with
+`?fx&canvas2d`). Locally, open `index.html?fx`.
 
 ## Using it
 
@@ -86,6 +96,8 @@ for every random sigil.
 | `engine.js` | The reader: strokes → parse tree → spell, readout |
 | `describe.js` | Plain-language reading, generated names, the discovery rule |
 | `book.js` | Spellbook pages: storing ink, casting from a page, trace guides |
+| `fx.js` | The effects layer (loaded only on `/fx`) |
+| `vercel.json` | Serves `/fx` from the same `index.html` |
 | `sigil.js` | Ideal geometry (port of `tools/sigil_render.py`) for templates, guides and tests |
 | `tests/run.js` | Known-answer tests |
 

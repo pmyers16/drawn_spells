@@ -1573,7 +1573,7 @@ Spray = Potency-before-leak × L × 0.5</p>
 <hr />
 <h2 id="24-visual-effects-procedural-composition">24. Visual effects: procedural composition</h2>
 <blockquote>
-<p><strong>Status:</strong> design. A web prototype of this design is the next step (built on its own branch as a second page of the demo); its as-built notes will be added here.</p>
+<p><strong>Status:</strong> design, with a web prototype built on the <code>fx_layer</code> branch as a second page of the demo (<code>/fx</code>). As-built notes are in SDS §24.12.</p>
 </blockquote>
 <h3 id="241-the-problem">24.1 The problem</h3>
 <p>Emergent spells rule out authoring an animation per spell. With 7 cores, 21 compounds, both polarities, 8 carriers, 9 modifier behaviours in 3 sectors with counts, tiers, gaps and the hand, the space of readable spells runs into the millions. Most combinations will never have been seen by a designer, but every one must still look like <em>itself</em>.</p>
@@ -1842,4 +1842,87 @@ Spray = Potency-before-leak × L × 0.5</p>
 <li>All 7 materials, the 8 carriers, the 9 operators, polarity, leak spray, quality noise, the ink charge, and at least one override to exercise the fallback chain.</li>
 <li>A <strong>Replay</strong> button, and a <strong>Surprise</strong> button that casts random sigils without drawing, as a manual contact sheet.</li>
 </ul>
+<h3 id="2412-web-prototype-as-built">24.12 Web prototype as built</h3>
+<p><strong>Files and routing.</strong> <code>demo/fx.js</code> is the whole effects layer (~500 lines, no dependencies). The <code>/fx</code> page is the same <code>index.html</code> and <code>app.js</code>: <code>demo/vercel.json</code> rewrites <code>/fx</code> to <code>index.html</code>, and <code>app.js</code> switches the layer on when the path is <code>/fx</code> (or <code>?fx</code> locally) and loads <code>fx.js</code> with a dynamic import. The plain page never downloads it. The only change to the plain page is a header link to <code>/fx</code>.</p>
+<p><strong>Decision: one app, two modes.</strong> A second copy of the page would drift. A route plus a flag keeps one codebase, and the effects layer can't break the drawing demo because the plain page never loads it.</p>
+<p><strong>Hook.</strong> <code>app.js</code> calls <code>fx.play(result, strokes, { origin, R })</code> after a successful Strike and after a spellbook Cast. <code>fx.js</code> reads only the reading (<code>parse</code>, <code>spell</code>) and the strokes. It never writes to them (SDS §24.3).</p>
+<p><strong>Device support.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Renderer</th>
+<th>When</th>
+<th>Particle cap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>WebGL 1 point sprites, two passes (alpha for smoke and ink, additive for light)</td>
+<td>Any browser with WebGL: every current iPad, iPhone, Android, Mac and PC browser</td>
+<td>6,000 (2,500 with <em>reduce motion</em>)</td>
+</tr>
+<tr>
+<td>Canvas 2D</td>
+<td>No WebGL (very old or locked-down devices), or <code>?fx&amp;canvas2d</code> to test</td>
+<td>1,500 (700 with <em>reduce motion</em>)</td>
+</tr>
+</tbody>
+</table>
+<p>WebGL 1 was chosen over WebGL 2 for the widest support; nothing in the prototype needs WebGL 2. Simulation runs on the CPU (plain arrays), which comfortably handles these counts on a tablet. GPU simulation is the engine's job, not the prototype's.</p>
+<p><strong>What's implemented, against SDS §24.4.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>As built</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Materials</td>
+<td>All 7 presets (colour ramp, shape, size, life, buoyancy, turbulence, drag, flicker, speed, smoke, sparks; Span moves in hops). Compounds blend the two presets by area.</td>
+</tr>
+<tr>
+<td>Fallback chain</td>
+<td>Two authored overrides, <strong>Steam</strong> and <strong>Hardlight</strong>, beat the blend; everything else is procedural. No hero effects yet.</td>
+</tr>
+<tr>
+<td>Carrier rigs</td>
+<td>Projectile (count, spread, speed, curve, lob, stretch), beam (range, sweep, 1.5 s), sustained beam (3.5 s), burst (radius, wall stretch, core-offset bias), cone and fountain (from the gap's clock angle and width), ward (one shell per tier, wall stretch, 4 s), sentinel (small ward + three shots).</td>
+</tr>
+<tr>
+<td>Operators</td>
+<td>Split, shatter, widen, echo, pulse, orbit, brace, stagger (shockwave rings), wall.</td>
+</tr>
+<tr>
+<td>Polarity</td>
+<td>Inflow particles are steered toward the sigil (beams drain back, impacts and bursts implode, cones pull in through the mouth). Turning flips the sign every half second.</td>
+</tr>
+<tr>
+<td>Leak</td>
+<td>Spray from the gap at half intensity; Inflow spray heads back toward the caster (below the sigil); raw sigils spray all round.</td>
+</tr>
+<tr>
+<td>Quality and hand</td>
+<td>Jitter and flicker grow as Q falls; Masterwork trails throw gold sparks; Fizzle is a grey ink spatter only. Hot casts are brighter (and faster, through the launch speed); cold ones dimmer.</td>
+</tr>
+<tr>
+<td>Ink charge</td>
+<td>The drawn strokes light up in drawing order for 0.5 s before release.</td>
+</tr>
+<tr>
+<td>Determinism</td>
+<td>Seeded from cores, carriers, behaviours and Q.</td>
+</tr>
+<tr>
+<td>Budget</td>
+<td>Emission thins as the pool passes 60% of the cap, so many instances degrade detail instead of overflowing.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Decision: dim the room during a cast.</strong> Additive light is nearly invisible on cream paper. While anything is playing, the layer fades a dark wash over the page (to 66%), then fades it out. It reads as the room's light being drawn into the spell.</p>
+<p><strong>Decision: a top-down stage.</strong> In the game the spell leaves the page toward the target. The prototype shows it from above: fore is up the screen from the sigil, turned by the shear-based aim. Curves bend sideways; a lob grows in size as it rises toward the viewer.</p>
+<p><strong>Tools for review.</strong> <strong>Replay</strong> (R) replays the last cast with the same seed. <strong>Surprise</strong> rolls a random v1 sigil, draws it as ink and Strikes it, as a manual version of the contact-sheet review in SDS §24.9.</p>
+<p><strong>Checked</strong> in headless Chrome (software WebGL and Canvas 2D) on: Ember Dart, Shard Fan with aft spoke (split + shatter), Steam (override), Siphon (Inflow beam), Hailmouth (cone from a mouth), Bulwark (walled ward), curving Lumen shot with flank beads (curve + orbit), and a Span shot with a leak (hops + spray). Not yet checked on a real iPad for frame rate.</p>
+<p><strong>Not in the prototype:</strong> decals (scorch, frost), screen-space distortion, lights, sound, Bloom's growing vines, residue, and the game's 3D framing. Each is a later step of SDS §24.4.</p>
 </main></body></html>

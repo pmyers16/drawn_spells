@@ -7,6 +7,9 @@ import { plainText, spellName, isDiscovery } from "./describe.js";
 import { loadBook, saveBook, pageFromReading, strokesFromPage, castFromPage, specFromParse, signatureOf } from "./book.js";
 
 const $ = (s) => document.querySelector(s);
+// The effects page (/fx, or ?fx locally) is this same app with the particle layer switched on.
+const FX_MODE = /\/fx\/?$/.test(location.pathname) || new URLSearchParams(location.search).has("fx");
+let fx = null;
 const canvas = $("#pad"), ctx = canvas.getContext("2d");
 const INK = "#2a2119", PAPER = "#f6eedb";
 
@@ -206,6 +209,7 @@ function strike(p, force) {
     res.discovered = isDiscovery(res.spell, res.parse) ? recordPage(res, { discovered: true }) : null;
     state.flash = { x: p.x, y: p.y, t0: performance.now(), hit: true, col: CAT[res.parse.heart[0]?.core] };
     showReading(res);
+    if (fx) fx.play(res, state.strokes, { origin: [res.heart.c.x, res.heart.c.y], R: res.frame.Rpx });
     hint(res.spell.fizzle ? "Fizzle: the ink spatters. Nothing was spent." :
       res.discovered === "new" ? `✦ New discovery: ${res.name} · ${res.spell.stamp}` : `Sealed: ${res.name} · ${res.spell.stamp}`, 4000);
     draw();
@@ -482,6 +486,10 @@ $("#bookList").addEventListener("click", (e) => {
     const res = castFromPage(page);
     page.casts++; persist();
     showReading(res, { fromBook: page });
+    if (fx) {
+      const R = TUNE.armRadiusFrac * shortSide();
+      fx.play(res, strokesFromPage(page, state.w / 2, state.h / 2, R), { origin: [state.w / 2, state.h / 2], R });
+    }
     $("#readingCard").scrollIntoView({ behavior: "smooth", block: "start" });
     hint(`Cast from the page: ${page.name} · ${res.spell.stamp}`);
   } else if (a === "trace") {
@@ -534,6 +542,44 @@ $("#importFile").onchange = async (e) => {
     hint(`Imported ${added.length} page${added.length === 1 ? "" : "s"}${pages.length - added.length ? ` (${pages.length - added.length} already here)` : ""}.`);
   } catch { hint("That file isn't a spellbook export."); }
 };
+
+// ---------------------------------------------------------------------------
+// the effects page
+// ---------------------------------------------------------------------------
+function headerLink(href, text, title) {
+  const a = document.createElement("a");
+  a.href = href; a.textContent = text; a.title = title; a.className = "navlink";
+  $("header").appendChild(a);
+}
+function headerButton(id, text, title, onclick) {
+  const b = document.createElement("button");
+  b.id = id; b.textContent = text; b.title = title; b.onclick = onclick;
+  $("header .spacer").before(b);
+  return b;
+}
+if (FX_MODE) {
+  document.title = "Inkbinder · Sigil effects";
+  $("header h1").textContent = "Inkbinder · Effects";
+  headerButton("replayBtn", "↻ Replay", "Play the last cast again (R)", () => { if (!fx?.replay()) hint("Strike a sigil first."); });
+  headerButton("surpriseBtn", "🎲 Surprise", "Draw and cast a random sigil", surprise);
+  headerLink(location.search.includes("fx") ? location.pathname : "/", "Drawing only", "The plain drawing demo, without effects");
+  import("./fx.js").then((m) => {
+    fx = m.createFx($("#stage"), { forceCanvas2D: new URLSearchParams(location.search).has("canvas2d") });
+    hint(fx.renderer === "webgl" ? "Effects on (WebGL). Draw and Strike, or try 🎲 Surprise." : "Effects on (Canvas 2D fallback: this device has no WebGL).", 4500);
+  }).catch((e) => { console.error(e); hint("The effects layer couldn't load on this device; the drawing demo still works."); });
+  window.addEventListener("keydown", (e) => { if (e.key === "r" && !e.target.closest("select, input")) $("#replayBtn").click(); });
+} else {
+  headerLink(location.protocol === "file:" ? "?fx" : "/fx", "✨ Effects", "The same demo with procedural spell effects");
+}
+// Surprise: roll a random v1 sigil, draw it as ink at Arm size, and Strike it.
+function surprise() {
+  const spec = specFromAttributes(randomAttributes());
+  const scale = (TUNE.armRadiusFrac * shortSide()) / outerRadius(spec);
+  state.strokes = toScreenStrokes(sigilStrokes(spec), state.w / 2, state.h / 2, scale, { speed: 0.6, pressure: 0.55 });
+  unseal(); draw();
+  const res = read(state.strokes, { shortSide: shortSide() });
+  if (res.ok) strike(res.heart.c, 0); else hint(res.reason);
+}
 
 syncForm();
 renderBook();
