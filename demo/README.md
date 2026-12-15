@@ -2,7 +2,10 @@
 
 A drawing pad for the iPad that reads a sigil and scores it, following
 [`docs/SIGIL_SYSTEM.md`](../docs/SIGIL_SYSTEM.md). No animations: you draw, Strike, and get
-the reading (§11.4), the parse tree (§11.2) and the numbers (§12, §14).
+the reading (§11.4) with a plain-language version, the parse tree (§11.2) and the numbers
+(§12, §14). Sigils you keep go into a spellbook (§20.2).
+
+Live: <https://drawnspells.vercel.app> · Design notes: [`docs/SIGIL_DEMO_SDS.md`](../docs/SIGIL_DEMO_SDS.md)
 
 ## Using it
 
@@ -17,6 +20,14 @@ the reading (§11.4), the parse tree (§11.2) and the numbers (§12, §14).
    - **Craft a spell**: pick v1 attributes and the guide redraws.
    - **Random sigil**: roll a random v1 sigil.
    After a Strike, the panel compares your reading with the target.
+6. **Spellbook**: a working sigil with a compound or a modifier is a **discovery** (§20.2) and
+   is recorded by itself under a generated name ("Greater Forked Shard-Shot"). **Inscribe**
+   keeps any other sealed sigil. Each page can be:
+   - **Cast**: read again as a book page (§13: quality locked at inscription, Arm class),
+   - **Traced**: drawn as the practice guide, to drill it,
+   - **Inked**: your own strokes put back on the canvas,
+   - **Renamed** or **deleted**.
+   Pages are kept on this device; **Export** / **Import** move them as a JSON file.
 
 Desktop keys: `I` toggles ink, `Z` undoes, `C` clears, `Space` strikes the heart.
 
@@ -64,7 +75,19 @@ cd demo && node tests/run.js
 ```
 
 Known-answer tests: the doc's worked examples, every core, the §12 distortions (a 14° shear
-must measure as 14°), pen lifts, and random crafted sigils.
+must measure as 14°), pen lifts, random crafted sigils, spellbook round-trips, and words
+for every random sigil.
+
+## Files
+
+| File | Role |
+|---|---|
+| `index.html`, `app.js` | The page: canvas, ink toggle, Strike, panels |
+| `engine.js` | The reader: strokes → parse tree → spell, readout |
+| `describe.js` | Plain-language reading, generated names, the discovery rule |
+| `book.js` | Spellbook pages: storing ink, casting from a page, trace guides |
+| `sigil.js` | Ideal geometry (port of `tools/sigil_render.py`) for templates, guides and tests |
+| `tests/run.js` | Known-answer tests |
 
 ## Running locally
 

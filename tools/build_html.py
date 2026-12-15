@@ -1,13 +1,29 @@
-"""Build docs/SIGIL_SYSTEM.html (single self-contained page, figures inlined) from the markdown."""
+"""Build the docs' HTML pages (single self-contained pages, figures inlined) from the markdown.
+
+    python3 tools/build_html.py            # every document in DOCS
+    python3 tools/build_html.py SIGIL_DEMO_SDS
+"""
 import os
 import re
+import sys
 
 import markdown
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "docs")
-src = open(os.path.join(ROOT, "SIGIL_SYSTEM.md"), encoding="utf-8").read()
 
-html = markdown.markdown(src, extensions=["tables", "fenced_code", "toc", "sane_lists"])
+# document name -> (browser title, GitHub-style heading ids?)
+DOCS = {
+    "SIGIL_SYSTEM": ("The Architect's Grammar — a sigil drawing system", False),
+    "SIGIL_DEMO_SDS": ("Sigil Demo v1 — Software Design Specification", True),
+}
+
+
+def github_slug(value, separator="-"):
+    """Heading ids as GitHub makes them, so a doc's contents links work both on GitHub and here
+    (GitHub keeps one hyphen per space: "Stage 1 — Capture" -> "stage-1--capture")."""
+    value = re.sub(r"<[^>]+>", "", value).strip().lower()
+    value = re.sub(r"[^\w\- ]", "", value)
+    return value.replace(" ", separator)
 
 
 def inline(m):
@@ -18,7 +34,10 @@ def inline(m):
     return f'<figure{cls}>{svg}<figcaption>{alt}</figcaption></figure>'
 
 
-html = re.sub(r'<p><img alt="([^"]*)" src="([^"]+\.svg)" ?/?></p>', inline, html)
+def link_html(m):
+    # links between the docs point at their HTML pages; links elsewhere (demo/, code) are left alone
+    name, anchor = m.group(1), m.group(2) or ""
+    return f'href="{name}.html{anchor}"' if name in DOCS else m.group(0)
 
 CSS = """
 :root{--ink:#2a2119;--soft:#6b5d4f;--paper:#f6eedb;--paper2:#efe4c9;--rule:#c9b48a;--accent:#d4532a}
@@ -52,14 +71,24 @@ h4{font-size:18px;margin:28px 0 6px}
 @media (max-width:800px){main{padding:28px 18px}figure{margin:16px -8px}h1{font-size:34px}table{font-size:13px;display:block;overflow-x:auto}}
 """
 
-page = f"""<!DOCTYPE html>
+def build(name):
+    src = open(os.path.join(ROOT, name + ".md"), encoding="utf-8").read()
+    title, gh = DOCS[name]
+    toc = {"toc": {"slugify": github_slug}} if gh else {}
+    html = markdown.markdown(src, extensions=["tables", "fenced_code", "toc", "sane_lists"], extension_configs=toc)
+    html = re.sub(r'<p><img alt="([^"]*)" src="([^"]+\.svg)" ?/?></p>', inline, html)
+    html = re.sub(r'href="([A-Za-z0-9_]+)\.md(#[^"]*)?"', link_html, html)
+    page = f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>The Architect's Grammar — a sigil drawing system</title>
+<title>{title}</title>
 <style>{CSS}</style></head>
 <body><main>
 {html}
 </main></body></html>"""
+    open(os.path.join(ROOT, name + ".html"), "w", encoding="utf-8").write(page)
+    print(f"wrote docs/{name}.html", len(page) // 1024, "KB")
 
-open(os.path.join(ROOT, "SIGIL_SYSTEM.html"), "w", encoding="utf-8").write(page)
-print("wrote docs/SIGIL_SYSTEM.html", len(page) // 1024, "KB")
+
+for name in sys.argv[1:] or DOCS:
+    build(name)

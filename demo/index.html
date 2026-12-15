@@ -77,6 +77,14 @@
   .panelbtn { border-color: var(--ink-soft); }
   .primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
   .hidden { display: none !important; }
+  .plain { font: 15px/1.5 var(--serif); margin: 10px 0 8px; padding-top: 8px; border-top: 1px dashed var(--rule); color: #3d3127; }
+  .page { display: grid; grid-template-columns: 72px 1fr; gap: 10px; background: var(--paper); border: 1px solid var(--rule); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
+  .page canvas { width: 72px; height: 72px; border-radius: 8px; background: #fbf6ea; border: 1px solid #e3d6b8; }
+  .page .pname { font: italic 700 16px var(--serif); }
+  .page .pmeta { font-size: 13px; color: var(--ink-soft); margin: 2px 0 6px; }
+  .page .row { gap: 5px; }
+  .page .row button { min-height: 36px; padding: 4px 8px; font-size: 13px; }
+  .tag { font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: #a5770a; margin-left: 4px; }
   .note { font-size: 13px; color: var(--ink-soft); margin: 6px 0 0; }
   ul.notes { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
   @media (orientation: portrait), (max-width: 820px) {
@@ -93,6 +101,7 @@
   <button id="clearBtn" title="Clear (C)">Clear</button>
   <span class="spacer"></span>
   <button id="fitBtn" class="toggle" aria-pressed="true" title="Show the fitted ideal shapes after a Strike">Fit overlay</button>
+  <button id="bookBtn" class="toggle" aria-pressed="false" title="Your spellbook">📖 Spellbook</button>
   <button id="guideBtn" class="toggle" aria-pressed="false" title="Practice aids">Practice aids</button>
 </header>
 <main>
@@ -101,9 +110,22 @@
     <div id="hint">Draw a sigil. Then turn Ink off and tap the heart to Strike.</div>
   </div>
   <aside id="panel">
+    <section id="bookPanel" class="hidden">
+      <h2>Spellbook <span class="muted" id="bookCount"></span></h2>
+      <div class="row" style="margin-bottom:8px">
+        <button id="exportBtn" class="panelbtn">Export</button>
+        <button id="importBtn" class="panelbtn">Import</button>
+        <input type="file" id="importFile" accept="application/json,.json" class="hidden">
+      </div>
+      <p class="note">Discoveries (a working sigil with a compound or a modifier) are recorded by themselves; use <b>Inscribe</b> to keep any other sealed sigil. Pages live on this device.</p>
+      <div id="bookList"></div>
+    </section>
+
     <section id="guidePanel" class="hidden">
       <h2>Practice aids</h2>
-      <div class="row" style="margin-bottom:10px">
+      <div id="traceBanner" class="card hidden" style="margin-bottom:10px"><b>Tracing:</b> <span id="traceName"></span>
+        <div class="row" style="margin-top:6px"><button id="traceEndBtn" class="panelbtn">Back to crafting</button></div></div>
+      <div class="row" id="modeRow" style="margin-bottom:10px">
         <span class="seg" role="radiogroup">
           <input type="radio" name="mode" id="modeCraft" value="craft" checked><label for="modeCraft">Craft a spell</label>
           <input type="radio" name="mode" id="modeRandom" value="random"><label for="modeRandom">Random sigil</label>
@@ -113,7 +135,7 @@
         <button id="rollBtn" class="primary">🎲 Roll a new sigil</button>
         <p class="note">Draws a random v1 sigil as a faint guide. The attributes it used appear in the form below.</p>
       </div>
-      <div class="card">
+      <div class="card" id="craftCard">
         <div class="form" id="craftForm">
           <label for="fVessel">Vessel</label>
           <select id="fVessel"><option value="ring">Ring (Release)</option><option value="seat">Seat (Hold)</option><option value="none">None (raw)</option></select>
@@ -162,6 +184,8 @@
         <div id="readingBody" class="hidden">
           <div id="stamp" class="stamp"></div>
           <div class="readout" id="readout"></div>
+          <p class="plain" id="plain"></p>
+          <div class="row" id="inscribeRow"><button id="inscribeBtn" class="panelbtn">✍︎ Inscribe in spellbook</button><span class="muted" id="inscribeNote"></span></div>
           <ul class="notes" id="notes"></ul>
         </div>
       </div>

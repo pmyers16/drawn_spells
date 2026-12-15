@@ -1,8 +1,8 @@
 # Sigil Demo v1 — Software Design Specification
 ### How the iPad demo turns ink into a reading of *The Architect's Grammar*
 
-> **Status:** Describes the v1 demo as built (`demo/`, commit `610aa82` and later).
-> **Relationship to the SRS:** [`SIGIL_SYSTEM.md`](SIGIL_SYSTEM.md) is the requirements document and the ground truth. This document records *how* the demo meets it, every decision made where the SRS was silent or ambiguous, and every place the demo deliberately does less. Section references like **§12.3** point at the SRS.
+> **Status:** Describes the v1 demo as built (`demo/`): the reader (commit `610aa82`), plus the spellbook and plain-language reading added afterwards.
+> **Relationship to the SRS:** [`SIGIL_SYSTEM.md`](SIGIL_SYSTEM.md) is the requirements document and the ground truth. This document records *how* the demo meets it, every decision made where the SRS was silent or ambiguous, and every place the demo deliberately does less. A plain section reference like **§12.3** points at the SRS; **SDS §7.2** points at a section of this document.
 > **Audience:** whoever extends the demo next (v2: sills, the remaining rim marks) or ports the reader into the game engine.
 
 ---
@@ -24,7 +24,7 @@
 13. [Stage 9 — Interpretation and budget](#13-stage-9--interpretation-and-budget)
 14. [Stage 10 — Readout and outputs](#14-stage-10--readout-and-outputs)
 15. [User interface](#15-user-interface)
-16. [Practice aids: crafted and random sigils](#16-practice-aids-crafted-and-random-sigils)
+16. [Practice aids, plain words and the spellbook](#16-practice-aids-plain-words-and-the-spellbook)
 17. [Testing](#17-testing)
 18. [Deployment](#18-deployment)
 19. [Traceability: SRS section → implementation](#19-traceability-srs-section--implementation)
@@ -39,7 +39,7 @@
 
 ### 1.1 What v1 must do
 
-From the request: on an iPad, **draw a sigil, have it recognised, and have it scored as the SRS describes**. No animation. Three interaction requirements were added during design:
+From the request: on an iPad, **draw a sigil, have it recognised, and have it scored as the SRS describes**. No animation. Further requirements were added during design and after the first build:
 
 | # | Requirement | Source |
 |---|---|---|
@@ -50,6 +50,8 @@ From the request: on an iPad, **draw a sigil, have it recognised, and have it sc
 | R5 | **Seal by tapping the heart with ink off** (the Strike, §13). | User |
 | R6 | A **practice-aids toggle** with two modes: craft a spell from attributes, or roll a random sigil, both limited to v1. | User |
 | R7 | Committed to the `magic_system` branch and hostable live. | User |
+| R8 | Access to a **spellbook** (§20.2, §13 Spellbook page). | User, after v1 |
+| R9 | A **plain-language description** of the reading, if it doesn't weigh the demo down (left to the designer). | User, after v1 |
 
 ### 1.2 The v1 vocabulary (decision)
 
@@ -88,13 +90,15 @@ demo/
 ├── index.html      layout, styles, panel markup
 ├── app.js          UI: canvas, pointer capture, ink toggle, Strike, panels, practice aids
 ├── engine.js       the reader: read(strokes) → parse tree, spell, readout, overlay parts
+├── describe.js     words: plain-language reading, generated names, the discovery rule
+├── book.js         spellbook pages: stored ink, cast from a page, trace guide from a parse
 ├── sigil.js        spec model + ideal geometry (port of tools/sigil_render.py), flaws, layout
 ├── tests/run.js    known-answer tests (node)
 ├── package.json    { "type": "module" } so Node loads the ES modules; no dependencies
 └── README.md       how to use, run and test
 ```
 
-Dependency direction: `app.js → engine.js → sigil.js`; `tests → engine.js, sigil.js`. Nothing depends on `app.js`.
+Dependency direction: `app.js → book.js → describe.js`, `book.js → engine.js → sigil.js`; tests use everything except `app.js`. Nothing depends on `app.js`, and only `app.js` touches the DOM (`book.js` touches `localStorage`, guarded).
 
 ### 2.3 Key decision: one geometry source
 
@@ -168,7 +172,7 @@ The SRS pipeline (§5) has nine stages; §11.3 has ten interpretation steps. The
    ▼10 Readout        §11.4 line, numbers, parse tree, overlay parts
 ```
 
-**Decision: topology before templates (§5.1) for cores only.** The SRS asks for topology first because it survives skew. For cores this is what tells Force (one loop) from Ember (open), and Lumen (loop plus dot) from Force. Rim marks are small and few, so simple geometric rules in the radial frame work better than topology there (§10).
+**Decision: topology before templates (§5.1) for cores only.** The SRS asks for topology first because it survives skew. For cores this is what tells Force (one loop) from Ember (open), and Lumen (loop plus dot) from Force. Rim marks are small and few, so simple geometric rules in the radial frame work better than topology there (SDS §10).
 
 **Decision: the reader is pure.** `read()` has no state and no side effects. The Strike runs it once over all strokes. The SRS's "nothing fires until Sealed" (§5.3) is enforced by the UI calling the reader only on Strike, not by the reader.
 
@@ -183,7 +187,7 @@ The SRS pipeline (§5) has nine stages; §11.3 has ten interpretation steps. The
 | Pressure | Pen: `e.pressure`. Touch and mouse: fixed **0.5**. | Fingers report no real pressure. 0.5 makes the §12.4 pressure factor (0.8 + 0.4 p) exactly 1, so finger drawings aren't penalised. The readout says which source was used. |
 | Hesitation | Movement under 1.5 px for more than 150 ms mid-stroke counts once. | §12.4 defines a hesitation as a pause over 150 ms. 1.5 px allows for hand jitter during the pause. |
 | Dot test, pass 1 | Bounding-box diagonal under 14 px **or** path length under 16 px. | Taps, before the sigil's size is known. |
-| Dot test, pass 2 (after normalising) | Extent under 0.06 vessel radii; **or** extent under 0.13 with path length over 2.2 × extent, unless it's a clean closed loop. | People draw a dot as a tap *or* a little scribble. A diagonal spoke, a barb's arrowhead and Span's small loops are all compact too; "never a clean line or a clean loop" is what separates them (found by the tests, §17). |
+| Dot test, pass 2 (after normalising) | Extent under 0.06 vessel radii; **or** extent under 0.13 with path length over 2.2 × extent, unless it's a clean closed loop. | People draw a dot as a tap *or* a little scribble. A diagonal spoke, a barb's arrowhead and Span's small loops are all compact too; "never a clean line or a clean loop" is what separates them (found by the tests, SDS §17). |
 
 ---
 
@@ -195,7 +199,7 @@ For every non-dot stroke over 60 px across:
 
 1. **Kåsa circle fit** (algebraic least squares), giving centre, radius and relative residual.
 2. **Angular coverage** around that centre: 360° minus the largest angular gap between samples.
-3. If coverage exceeds 180°, also an **affine ellipse fit** (§7.1) so stretched rings qualify.
+3. If coverage exceeds 180°, also an **affine ellipse fit** (SDS §7.1) so stretched rings qualify.
 
 A stroke is a ring **arc** if (Kåsa residual < 0.13 **or** ellipse residual < 0.06) **and** coverage ≥ 40° **and** its length is consistent with that coverage.
 
@@ -205,9 +209,9 @@ Arcs are then **grouped** when their centres lie within 0.2 R and their radii wi
 
 ### 6.2 Seats
 
-A stroke with **two or more sharp corners** (turn over 50° at a sample spacing of 0.08 R, with non-maximum suppression) and coverage over 180° is fitted as both a circle and a square (affine, §7.1). It's a Seat if the square fits better. With exactly two corners, the square must win by 40%.
+A stroke with **two or more sharp corners** (turn over 50° at a sample spacing of 0.08 R, with non-maximum suppression) and coverage over 180° is fitted as both a circle and a square (affine, SDS §7.1). It's a Seat if the square fits better. With exactly two corners, the square must win by 40%.
 
-**Rationale.** A seat with a wide Mouth can lose two corners into its gap (found by the random tests), so "four corners" alone is too strict. Comparing fits instead of trusting a corner count also stops a wobbly ring with three kinks from becoming a seat. Seats must be a single stroke in v1 (§22).
+**Rationale.** A seat with a wide Mouth can lose two corners into its gap (found by the random tests), so "four corners" alone is too strict. Comparing fits instead of trusting a corner count also stops a wobbly ring with three kinks from becoming a seat. Seats must be a single stroke in v1 (SDS §22).
 
 ### 6.3 Choosing the vessel and its tiers
 
@@ -222,7 +226,7 @@ Both are measured in the **canonical frame F**, so a gap's clock position is rel
 - **Direction:** the summed signed sweep of clock angle along each tier's strokes, in drawing order. Positive means clockwise (Outflow).
 - **Gap:** the largest angular gap among the tier's samples, minus the **device noise floor of 4°**. Sealed if under 3° (§7).
 - **Overshoot:** total sweep beyond 360° (reported as stray sparks over 10°, §12.4).
-- **Which gap leaks:** the **largest gap over all tiers** (§20).
+- **Which gap leaks:** the **largest gap over all tiers** (SDS §20).
 
 ---
 
@@ -240,9 +244,9 @@ A circle has no orientation. The ring's affine fit determines A only up to a rot
 
 1. **P = √(A Aᵀ)**, the symmetric (stretch + shear) part, is taken from the ring. For a Seat, A is kept whole and only its rotation is reduced mod 90°, since a square does show its orientation. The core's crown is then measured relative to the square, and a Lumen Seat spins with the square.
 2. The **crown** comes from the **crown core** (§6, "The crown"): the largest core with the most orientation, ranked Ember / Bloom (unique), then Force, then Gale / Span (axis), then Rime (60°), then Lumen (none → world-up).
-3. **W = P · R(crown)** is the whole-sigil transform, decomposed as **W = R(ρ) · [[a, b], [0, d]]**. That gives rotation ρ (clockwise positive), shear atan(b / a) (positive leans right), stretch (a, d) and aspect a / d. This is exactly the order of `Flaw.matrix()` in the renderer, so a 14° shear applied by the test tools reads back as 14° (§17).
+3. **W = P · R(crown)** is the whole-sigil transform, decomposed as **W = R(ρ) · [[a, b], [0, d]]**. That gives rotation ρ (clockwise positive), shear atan(b / a) (positive leans right), stretch (a, d) and aspect a / d. This is exactly the order of `Flaw.matrix()` in the renderer, so a 14° shear applied by the test tools reads back as 14° (SDS §17).
 
-**Alternative considered:** a joint least-squares fit of one W over vessel plus cores plus rim, each part with its own position and scale. That's the purest reading of §5.2 ("one affine fit for the whole sigil"). It was set aside for v1 because it's slower (alternating ICP over every part) and harder to make converge when a core is badly drawn. The consequence is in §20: when a ring and a core disagree, the core takes the blame.
+**Alternative considered:** a joint least-squares fit of one W over vessel plus cores plus rim, each part with its own position and scale. That's the purest reading of §5.2 ("one affine fit for the whole sigil"). It was set aside for v1 because it's slower (alternating ICP over every part) and harder to make converge when a core is badly drawn. The consequence is in SDS §20: when a ring and a core disagree, the core takes the blame.
 
 ### 7.3 No vessel (raw sigil)
 
@@ -257,7 +261,7 @@ Implemented per §4 in the normalised frame L, with radius measured relative to 
 | Rule (SRS §4) | Implementation |
 |---|---|
 | Heart: centroid inside the innermost vessel | Centroid radius under **0.85 × the innermost tier's radius** |
-| Rim: starts within 0.25 r of the outermost vessel, points away | Closest approach to the boundary between −0.25 and +0.30 (in r) = *anchored*; touching strokes are merged into one mark (§10) |
+| Rim: starts within 0.25 r of the outermost vessel, points away | Closest approach to the boundary between −0.25 and +0.30 (in r) = *anchored*; touching strokes are merged into one mark (SDS §10) |
 | Sill | Not in v1. A non-anchored stroke well below the sigil is reported as `"below (sill: not in v1)"` |
 | Stray | Anything else; listed in the parse tree's `strays` |
 
@@ -287,7 +291,7 @@ For each candidate run, in L units:
 
 **Decision: the 4% hole floor.** Without it, tremor makes tiny self-loops that count as holes and turn a shaky Ember into a Span (found by the tests). Real holes (a Force triangle, Span's loops, Lumen's ring) are always a sizeable share of the glyph.
 
-**Decision: which topology features to use.** Holes and dots are reliable and decisive (they tell Force, Lumen and Span apart). Free ends are noisy (a stroke that ends near another reads as joined), so they carry a small weight. Crossings, T-junctions and corner counts from the §6 table are **not computed** in v1 (§20): the template stage already separates the shapes they would separate.
+**Decision: which topology features to use.** Holes and dots are reliable and decisive (they tell Force, Lumen and Span apart). Free ends are noisy (a stroke that ends near another reads as joined), so they carry a small weight. Crossings, T-junctions and corner counts from the §6 table are **not computed** in v1 (SDS §20): the template stage already separates the shapes they would separate.
 
 | Expected | Ember | Rime | Force | Gale | Lumen | Bloom | Span |
 |---|---|---|---|---|---|---|---|
@@ -306,7 +310,7 @@ Each of the 7 core templates (from `sigil.js`, normalised to max radius 1) is fi
 - **Core score** = ε + topology penalty. Lowest wins. A run with ε over 0.32 is rejected as an unrecognised heart mark.
 - **Confidence** = 1 − best score ÷ runner-up score. The runner-up is shown in the panel, which helps when tuning on real hands.
 
-**Why similarity, not affine, here:** in L, the whole sigil's stretch and shear have already been removed. What's left for a core is position, size and crown, which is exactly a similarity. A core's *own* extra shear is a flaw, measured separately (§11.2).
+**Why similarity, not affine, here:** in L, the whole sigil's stretch and shear have already been removed. What's left for a core is position, size and crown, which is exactly a similarity. A core's *own* extra shear is a flaw, measured separately (SDS §11.2).
 
 ### 9.4 Crown and symmetry
 
@@ -315,7 +319,7 @@ The fitted rotation is reduced to the copy nearest world-up for the core's symme
 | Core | Crown known up to | SRS |
 |---|---|---|
 | Ember, Bloom | unique | §6 ("obvious up") |
-| Force | **120°** | §6 says Force has an obvious up (its apex). The glyph is an equilateral triangle, so the demo takes the apex nearest up (§20). |
+| Force | **120°** | §6 says Force has an obvious up (its apex). The glyph is an equilateral triangle, so the demo takes the apex nearest up (SDS §20). |
 | Gale, Span | 180° | §6 |
 | Rime | 60° (spin limited to ±30°) | §6 |
 | Lumen | none: world-up, no spin | §6, §12.2 |
@@ -368,12 +372,12 @@ Length in vessel radii gives range = 6 m × length (§8.2). Bend is the mean tan
 
 ### 11.2 Inconsistent distortion (§12.2's "crucial design move")
 
-A uniformly italic sigil must score clean; a ring that leans while its core doesn't must not. Because W comes from the ring (§7.2), that inconsistency appears on the core:
+A uniformly italic sigil must score clean; a ring that leans while its core doesn't must not. Because W comes from the ring (SDS §7.2), that inconsistency appears on the core:
 
 - **Core:** fit the core again in the canonical frame F, first similarity then free affine. The **ellipse mismatch** of the normalised affine against a pure rotation (half the Frobenius distance between A Aᵀ and I) measures the core's own extra shear and stretch. ε += **0.4 ×** mismatch. Lumen is exempt (a circle plus a dot has no affine shape of its own worth judging).
 - **Inner tiers:** each tier's own ellipse is compared with W's the same way. ε += **0.5 ×** mismatch.
 
-**Calibration:** an 18° shear on the ring only (core upright) gives Q ≈ 0.9; the same 18° applied to everything gives Q = 1.0 with 16° read as aim. The weights were set below 1 because hand-drawn cores always differ a little in proportion from the templates, and §12.2 penalises *systematic* inconsistency, not freehand proportion. They're the first constants to revisit with real drawings (§22).
+**Calibration:** an 18° shear on the ring only (core upright) gives Q ≈ 0.9; the same 18° applied to everything gives Q = 1.0 with 16° read as aim. The weights were set below 1 because hand-drawn cores always differ a little in proportion from the templates, and §12.2 penalises *systematic* inconsistency, not freehand proportion. They're the first constants to revisit with real drawings (SDS §22).
 
 ### 11.3 Sigil quality
 
@@ -381,7 +385,7 @@ A uniformly italic sigil must score clean; a ring that leans while its core does
 
 `q_vessel` is the minimum over tiers. Caps: raw blend (3+ cores) 0.8 (§10); overload 0.5 and stamp *Unstable* (§11.3 conflict rules, §20.3). Stamps follow the §12.3 table exactly. Power = Q^1.5 (× 1.15 at Q ≥ 0.95); η = 0.5 + 0.5 Q; Q under 0.25 fizzles and drains nothing.
 
-**Decision: follow the formula, not the figure captions.** Some flaw-gallery captions in the SRS (e.g. "Shaky hand … −18% power" for a renderer tremor of 0.011) imply a stricter curve than §12.3's formula gives: a 0.011 tremor is about a 1% residual, inside the 3% plateau. The demo implements the formula as written. If the captions are the intended feel, the fix belongs in the SRS's constants (plateau and zero), and the demo will follow (§22).
+**Decision: follow the formula, not the figure captions.** Some flaw-gallery captions in the SRS (e.g. "Shaky hand … −18% power" for a renderer tremor of 0.011) imply a stricter curve than §12.3's formula gives: a 0.011 tremor is about a 1% residual, inside the 3% plateau. The demo implements the formula as written. If the captions are the intended feel, the fix belongs in the SRS's constants (plateau and zero), and the demo will follow (SDS §22).
 
 ---
 
@@ -392,7 +396,7 @@ A uniformly italic sigil must score clean; a ring that leans while its core does
 | Stroke speed of the vessel | Vessel path length in F (vessel radii) ÷ stroke time. **3 radii/s or less = cold (0), 12 or more = hot (1)**, linear between. h = 2 × speed − 1. | 3 and 12 bracket a slow 2 s ring and a quick 0.5 s ring. Size-normalised, as §12.4 asks. |
 | Hot / cold effects | Launch ×(1 + 0.4 h) if hot, ×(1 + 0.3 h) if cold (0.7 to 1.4). Power +10% × h when hot; Ember doubles it; Bloom (without Ember) gets the bonus when cold instead. | Direct reading of §12.4 and the §6 temperament column. |
 | Mean pressure of the heart | Cost × (0.8 + 0.4 p); strength the same, or (0.6 + 0.8 p) with Force (doubled strength part). | §12.4, §6. |
-| Hesitations | Counted (§5); reported as +0.1 s jitter each. | No timing simulation in v1. |
+| Hesitations | Counted (SDS §5); reported as +0.1 s jitter each. | No timing simulation in v1. |
 | Overshoot | Sweep beyond 360°; over 10° is reported as stray sparks. | Reported only. |
 | Tremor | RMS distance from a 9-sample moving average ÷ R. | Reported only. Its effect on quality already arrives through the residual. |
 | Strike force (§13) | Pen pressure on the Strike tap: launch × (1 + 0.1 × force). | §13: up to +10%. |
@@ -478,7 +482,9 @@ A toggle (on by default) that draws each fitted ideal shape dashed over the ink,
 
 ---
 
-## 16. Practice aids: crafted and random sigils
+## 16. Practice aids, plain words and the spellbook
+
+### 16.1 Practice aids: crafted and random sigils
 
 | Decision | Detail |
 |---|---|
@@ -489,6 +495,51 @@ A toggle (on by default) that draws each fitted ideal shape dashed over the ink,
 | Guide drawing | The spec drawn faint (22% alpha, category colour) at Arm size in the canvas centre, with a direction arrow on the ring and a dot at each stroke's start. |
 | **Target reading** | Computed by running the real engine on a perfect drawing of the spec, not by describing the spec. That way the target always uses the same wording and rules as the player's reading, and any engine misreading of an ideal shape shows up immediately. |
 | Comparison | After a Strike: vessel, tiers, polarity, gap class, cores and rim marks, each ✓ / ✗ against the target. |
+
+### 16.2 Plain-language reading (R9)
+
+**Decision: include it, kept small and separate.** The SRS says the readout is "how players learn the language from their own experiments" (§11.4), but the readout is dense notation. A plain paragraph costs one pure module (`describe.js`, ~140 lines, no geometry) and one line in the reading card, so it doesn't weigh the demo down. It isn't a second interpreter: it only re-words `interpret()`'s output, so it can never disagree with the reading.
+
+| Decision | Detail |
+|---|---|
+| Sentence order | Substance (compound or Inflow meaning, only when there's something to explain) → delivery (carrier, count, fan, curve, range) → modifiers → aim and shape → leak → quality → hand → cost. The same inside-out order as the readout. |
+| Vocabulary | Cores as plain substances (fire, frost, force, wind, light, living growth, space); Inflow as what it *does* (§6 table: "a siphon that harms the target and heals you"); compounds use the §10 table's own description. |
+| Numbers kept | Only ones a player acts on: shot count, fan angle, beam length, burst size (≈ 10 r, §12.6), leak percentage, cost. Q and internal factors stay in the Numbers table. |
+| Fizzle | One fixed sentence naming the weakest part, and that nothing was spent (§12.3). |
+| Book casts | Worded the same way, from the locked parse. |
+
+### 16.3 Generated names (§20.2)
+
+The SRS gives one example ("Clinging Steam-Shot"): modifier adjective + payload + carrier noun. The demo builds names as:
+
+> [tier word] [strongest modifier] [curve] [polarity] **Payload-Carrier**
+
+| Part | Words |
+|---|---|
+| Tier | 2 → Greater, 3 → Grand |
+| Modifier (highest count) | split Forked, shatter Shattering, widen Wide, echo Echoing, pulse Pulsing, orbit Orbiting, brace Braced, stagger Staggering, wall Walled |
+| Curve | Curving (barb off-crown), Lobbed (loft > 0.5) |
+| Polarity | Inflow → Hollow, Turning → Turning |
+| Payload | Core or compound name; raw blend → Wild |
+| Carrier | Shot, Beam, Burst, Spray (cone), Ward, Sentinel, Turret (sustained beam), Fountain; two carriers joined with a hyphen |
+
+Examples: *Ember-Shot*, *Greater Forked Shard-Shot*, *Greater Walled Force-Ward*, *Pulsing Hollow Bloom-Beam*. Names are deterministic, so the same spell always reads the same way, and a renamed page still shows what it "reads as".
+
+### 16.4 Spellbook (R8)
+
+| Decision | Detail | Rationale |
+|---|---|---|
+| **What is recorded by itself** | A Strike that meets §20.2's rule: **Q ≥ 0.5 and at least one compound, modifier or stray**. | The SRS's discovery rule, verbatim. A plain Ember Dart isn't a discovery. |
+| **Manual Inscribe** | Any sealed, non-fizzled reading. | Players will want to keep basics too; the book is also the demo's test-corpus collector. |
+| **One page per spell** | Pages are keyed by a structural **signature**: vessel, tiers, polarity, Mouth, cores, carriers (kind, count, curve side, lob) and modifier behaviours with counts. Striking the same spell again bumps its cast count; if the new drawing has a higher Q, its ink and parse replace the page's (the name stays). | The book should list *spells*, not every drawing. "Better ink replaces worse" means drilling improves the page. |
+| What a page stores | Name, generated name, discovery flag, cast count, Q, stamp, readout, the full parse tree, and the **ink**: every sample as (x, y, Δt, p), relative to the sigil's centre and in units of its outer vessel radius, to 3 decimals. | Normalised ink redraws the same on any screen. The parse is what a book cast reads (below). Timing and pressure are kept so the hand can be re-read, and so exported pages are usable as a tuning corpus (SDS §23). |
+| **Cast** | `castFromPage`: run `interpret()` again on the stored parse with size forced to 25 cm. | §13: "Quality locked at inscription. Pages cast as Arm class whatever their drawn size." Re-reading the ink would unlock quality. |
+| **Trace** | `specFromParse`: rebuild an ideal spec from the stored parse (vessel, tiers, per-tier directions, gap, cores with the blend layout, rim marks at their clock angles, lance length and bend) and show it as the practice guide, with a "Tracing" banner in place of the craft form. | §21's drills (trace → recall). The guide is the *ideal* of your spell, not your own ink, so tracing it teaches the clean form. Tested to read back as the same spell (SDS §17). |
+| **Ink** | Put the page's own strokes back on the canvas at Arm size, unsealed. | Re-inscribing or tweaking a stored drawing. |
+| Rename / Delete | `prompt` / `confirm`. | Native dialogs work on iPad Safari and in Home Screen mode, and need no extra UI. |
+| Storage | `localStorage` key `inkbinder.spellbook.v1`; falls back to memory if storage is unavailable, with a warning. | No server, no account. Per device. |
+| Export / Import | JSON `{ format: "inkbinder-spellbook", version: 1, pages }`; import merges by page id. | Moving a book between devices, backups, and collecting real drawings for tuning. |
+| Not in v1 | Flick release (§13), sharing (§22 of the SRS), drill stages beyond trace (fade, recall, freehand, pressure). | |
 
 ---
 
@@ -505,21 +556,23 @@ The SRS's suggested next step is to treat its figures as known-answer tests ("a 
 | Measuring (§12) | 14° shear → 14° ± 1.5; 25° rotation → spin; stretch 1.3 × 0.8 → aspect 1.625; ring-only shear lowers Q; heavy tremor lowers Q; 30° gap at 7 → L ≈ 0.22; barb at 3 curves; barb at 6 lobs; rotated and sheared Rime keeps its identity; Palm size |
 | Real-hand traits | The §12 measure-figure distortion (shear, stretch, rotate, wobble); a ring drawn in two strokes **with the core drawn first** |
 | Round-trip | 24 seeded random crafted sigils |
+| Spellbook | For four sigils: stored ink, redrawn at a different screen size, reads as the same spell; the trace guide rebuilt from the parse reads the same; a book cast is Arm class with Q unchanged |
+| Words | Plain text and names for 40 random sigils (no gaps or undefined parts); §20.2 rule (plain dart no, Shard Fan yes); the generated name of a two-tier Shard Fan |
 
-**Result:** 51 of 51 pass. Most sigils read in 70–300 ms in Node; two-core compounds take up to about 1.2 s (heart segmentation dominates).
+**Result:** 66 of 66 pass. Most sigils read in 70–300 ms in Node; two-core compounds take up to about 1.2 s (heart segmentation dominates).
 
 ### 17.2 Bugs the tests found
 
 The first run passed 35 of 49. Each fix is now a design rule above:
 
-1. Dots drawn as small circles weren't dots → the two-pass dot test (§5).
-2. Strongly stretched rings weren't vessels → the ellipse fallback (§6.1).
-3. Seats with a Mouth lost their corners → the fit comparison with two corners (§6.2).
-4. Ring-only shear didn't cost quality → the core inconsistency term (§11.2).
-5. The compact-dot rule swallowed spokes, arrowheads and Span loops → "never a clean line or a clean loop" (§5).
-6. Tremor self-loops counted as holes → the 4% hole floor (§9.2).
-7. Barb arrowheads split from their stems on three tiers → touching-stroke grouping (§10.1).
-8. A centred Ember reported a bias → offset measured at the glyph origin (§13).
+1. Dots drawn as small circles weren't dots → the two-pass dot test (SDS §5).
+2. Strongly stretched rings weren't vessels → the ellipse fallback (SDS §6.1).
+3. Seats with a Mouth lost their corners → the fit comparison with two corners (SDS §6.2).
+4. Ring-only shear didn't cost quality → the core inconsistency term (SDS §11.2).
+5. The compact-dot rule swallowed spokes, arrowheads and Span loops → "never a clean line or a clean loop" (SDS §5).
+6. Tremor self-loops counted as holes → the 4% hole floor (SDS §9.2).
+7. Barb arrowheads split from their stems on three tiers → touching-stroke grouping (SDS §10.1).
+8. A centred Ember reported a bias → offset measured at the glyph origin (SDS §13).
 
 ### 17.3 UI checks
 
@@ -527,7 +580,7 @@ A headless Chrome script (`/tmp`, not committed) loaded the page at iPad landsca
 
 ### 17.4 Not yet tested
 
-**Real hands on a real iPad.** The synthetic drawings are the ideal shapes plus mathematical distortion; people deviate in proportion, stroke order and closure in ways the tests don't model. §22 lists what to watch.
+**Real hands on a real iPad.** The synthetic drawings are the ideal shapes plus mathematical distortion; people deviate in proportion, stroke order and closure in ways the tests don't model. SDS §22 lists what to watch.
 
 ---
 
@@ -552,11 +605,11 @@ A headless Chrome script (`/tmp`, not committed) loaded the page at iPad landsca
 | §2 Law III | Marks cost; modifiers divide | budget, `perShot` | ✓ |
 | §2 Law IV | Gap → leak g / 120 | `measureGap()`, `interpret()` | ✓ |
 | §2 Law V | Like drinks like | `RESOURCE`, drain split | ✓ |
-| §2 Law VI | The hand | Stage 8 | Partial (§12) |
+| §2 Law VI | The hand | Stage 8 | Partial (SDS §12) |
 | §2 Law VII | cw = Outflow, ccw = Inflow | `measureGap().dir` | ✓ |
 | §4 | Belonging rules | Stage 4 | ✓ (sill → stray) |
 | §5.1 | Topology before templates | `topology()` then `icpSimilarity()` | ✓ holes / dots / ends |
-| §5.2 | Whole-sigil fit + per-component fits relative to it | Stage 3, §11.2 | ✓ (vessel-plus-crown approximation) |
+| §5.2 | Whole-sigil fit + per-component fits relative to it | Stage 3, SDS §11.2 | ✓ (vessel-plus-crown approximation) |
 | §5.3 | Nothing fires until Sealed | UI Strike | ✓ |
 | §6 | Seven cores, unique topologies, crown rules | Stage 5 | ✓ |
 | §6 | Stroke-order bonus and variants | — | ✗ v2 |
@@ -575,12 +628,16 @@ A headless Chrome script (`/tmp`, not committed) loaded the page at iPad landsca
 | §12.4 | Hand table | Stage 8 | Partial |
 | §12.6 | Size classes | budget | ✓ (screen calibration) |
 | §13 | Anchors | — | Air / page only |
+| §13 | Spellbook page: quality locked, Arm class | `castFromPage()` | ✓ (no flick release) |
 | §13 | Strike, tap force | UI, `strikeForce` | ✓ |
 | §14.1–14.2 | Base costs, drain, potency | budget | ✓ |
 | §14.3–14.6 | Pools, recovery, sputter, residue, threads | Old Forge display only | ✗ (no simulation) |
 | §15 | Worked examples | tests | ✓ v1 ones |
 | §16–§19 | Links, rituals, summoning, counter-magic | — | ✗ |
 | §20 | Strays as traits | listed in parse tree | Partial (no traits) |
+| §20.2 | Discovery: record, generated name, rename, re-inscribe, drill, share | `isDiscovery()`, `spellName()`, `book.js`, spellbook panel | ✓ except sharing (export file only) |
+| §21 | Drills (trace → fade → recall → freehand → pressure) | Practice aids, Trace from a page | Partial (trace only) |
+| §11.4 | Players learn from the readout | `plainText()` | ✓ (plain-language version added) |
 | §24 | Tuning constants | `TUNE` | ✓ |
 
 ---
@@ -589,22 +646,25 @@ A headless Chrome script (`/tmp`, not committed) loaded the page at iPad landsca
 
 Every place the demo had to choose, collected in one list:
 
-1. **Whole-sigil transform = vessel shape + crown-core rotation**, not a joint fit over all parts (§7.2). When ring and core disagree, the core is penalised.
-2. **Inconsistency weights** (0.4 core, 0.5 tier) are demo choices; the SRS gives no number (§11.2).
+1. **Whole-sigil transform = vessel shape + crown-core rotation**, not a joint fit over all parts (SDS §7.2). When ring and core disagree, the core is penalised.
+2. **Inconsistency weights** (0.4 core, 0.5 tier) are demo choices; the SRS gives no number (SDS §11.2).
 3. **Force crown up to 120°.** The SRS lists Force among cores with an obvious up; the equilateral glyph doesn't have one, so the apex nearest up is used.
-4. **Topology uses holes, dots and free ends only**; crossings, T-junctions and corners aren't computed (§9.2).
-5. **Cores are contiguous in drawing order** (§9.1). Interleaving two cores' strokes isn't supported.
+4. **Topology uses holes, dots and free ends only**; crossings, T-junctions and corners aren't computed (SDS §9.2).
+5. **Cores are contiguous in drawing order** (SDS §9.1). Interleaving two cores' strokes isn't supported.
 6. **The largest gap over all tiers leaks.** The SRS doesn't say which tier's gap counts.
 7. **Rime's halved leak** applies whenever a Rime core is present, compounds included.
-8. **Fountain cost** (15 + 3/s) and **two-form-mark cost** (the larger base) are not in the SRS (§13.1).
-9. **Size calibration:** ¼ of the short side = 25 cm (§13.1).
-10. **Finger pressure = 0.5** (§5).
+8. **Fountain cost** (15 + 3/s) and **two-form-mark cost** (the larger base) are not in the SRS (SDS §13.1).
+9. **Size calibration:** ¼ of the short side = 25 cm (SDS §13.1).
+10. **Finger pressure = 0.5** (SDS §5).
 11. **Device noise floors:** 4° on closure gaps, 1.5 px on residuals.
-12. **Quality curve follows §12.3's formula**, not the flaw-gallery captions (§11.3).
+12. **Quality curve follows §12.3's formula**, not the flaw-gallery captions (SDS §11.3).
 13. **No-vessel frame from the crown core's affine fit**; rim marks on a raw sigil are strays.
 14. **Seats must be one stroke**; rings may be several.
 15. **Core offset** is measured at the template origin. On Seats with a wide Mouth, the fitted centre shifts slightly toward the closed side, which can report a small bias.
 16. **The heart for a Strike** is the innermost tier circle (× 0.95, + 14 px), even for Seats.
+17. **Generated names** follow a fixed word scheme (SDS §16.3) extrapolated from the SRS's single example.
+18. **One spellbook page per spell signature**, with better ink replacing worse; the SRS doesn't say whether repeats are recorded.
+19. **Book casts use the stored parse**, not the stored ink, so quality stays locked (§13).
 
 ---
 
@@ -648,20 +708,22 @@ All in `TUNE` (or beside it) in `engine.js`. SRS values are unchanged; demo valu
 | Risk | Why it matters | What to do |
 |---|---|---|
 | **Real drawings differ from the templates in proportion.** | Template ε plus the inconsistency term could mark honest freehand cores as Rough, or pick the wrong core. | Collect drawings on the iPad. Watch the runner-up and confidence in the panel. Tune the inconsistency weights and the 0.32 rejection threshold first. Consider per-core proportion tolerance. |
-| **The quality curve may feel too lenient.** | Masterwork is easy for neat drawings (§11.3). | Decide in the SRS whether the plateau and zero should change; the demo will follow. |
+| **The quality curve may feel too lenient.** | Masterwork is easy for neat drawings (SDS §11.3). | Decide in the SRS whether the plateau and zero should change; the demo will follow. |
 | **Compound segmentation assumes draw order.** | Going back to touch up the first core after drawing the second breaks the split. | v2: allow non-contiguous splits with a cost, or cluster on topology. |
 | **Single-stroke seats.** | A square drawn as four lines isn't a seat. | Extend arc grouping to straight segments forming a polygon. |
 | **Reading time for compounds** (≈ 1 s in Node, possibly longer on an older iPad). | A delay between Strike and reading. | Downsample templates further; cache rotation searches; move `read()` to a Web Worker. |
-| **Production branch.** | Pushes to `magic_system` don't update the live URL yet. | Switch production branch, or merge (§18). |
+| **Production branch.** | Pushes to `magic_system` don't update the live URL yet. | Switch production branch, or merge (SDS §18). |
+| **Spellbook lives in the browser.** | Safari may clear a website's storage after about a week without visits; clearing site data erases it. Home Screen web apps keep their own storage. | Add to Home Screen; Export regularly. A server-side book is v2 work. |
+| **Generated names can collide in feel.** | Different spells can share a name when they differ only in things the name doesn't say (e.g. modifier counts). | Pages are keyed by signature, not name, so nothing is lost; names can be renamed. |
 
 ---
 
 ## 23. Roadmap
 
-1. **v1.1 tuning pass** with real iPad drawings: record strokes (add an export button), build a corpus, re-run the reader over it as regression tests.
+1. **v1.1 tuning pass** with real iPad drawings: Inscribe drawings, Export the spellbook (it carries full ink with timing and pressure), and re-run the reader over the corpus as regression tests.
 2. **v2 Sill** (§9): the sill line by the §4 rule; Ticks (count, spacing variation), Eye (width, pupil, lid gap), Press (dot pressure), tie arcs (AND), groups (OR); Arm-on-sill-completion Seal; the Trap carrier.
 3. **v2 rim marks:** Hook, Thorn, Coil, Bolt (topology works well for these: curl, crossbar, spiral, zigzag), then Effigy (§18).
 4. **Stroke order** (§6): canonical order +5%, reverse-order variants.
-5. **Joint whole-sigil fit** to replace §20 item 1.
+5. **Joint whole-sigil fit** to replace SDS §20 item 1.
 6. **Strays as traits** (§20 of the SRS) using the descriptors already computed.
 7. **Animation**: drive a simple canvas effect from the §23 spell description (carrier, aim, spread, leak spray), which `interpret()` already produces.

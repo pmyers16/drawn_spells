@@ -3,6 +3,8 @@ import {
   sigilStrokes, outerRadius, specFromAttributes, randomAttributes, toScreenStrokes, CAT, CAT_NAME, CORES,
 } from "./sigil.js";
 import { read, expectedFromSpec, summarize, TUNE } from "./engine.js";
+import { plainText, spellName, isDiscovery } from "./describe.js";
+import { loadBook, saveBook, pageFromReading, strokesFromPage, castFromPage, specFromParse, signatureOf } from "./book.js";
 
 const $ = (s) => document.querySelector(s);
 const canvas = $("#pad"), ctx = canvas.getContext("2d");
@@ -199,9 +201,13 @@ function strike(p, force) {
       draw(); return;
     }
     state.result = res; state.sealed = true;
+    res.plain = plainText(res.spell, res.parse);
+    res.name = spellName(res.spell, res.parse);
+    res.discovered = isDiscovery(res.spell, res.parse) ? recordPage(res, { discovered: true }) : null;
     state.flash = { x: p.x, y: p.y, t0: performance.now(), hit: true, col: CAT[res.parse.heart[0]?.core] };
     showReading(res);
-    hint(res.spell.fizzle ? "Fizzle: the ink spatters. Nothing was spent." : `Sealed: ${res.spell.name} · ${res.spell.stamp}`);
+    hint(res.spell.fizzle ? "Fizzle: the ink spatters. Nothing was spent." :
+      res.discovered === "new" ? `✦ New discovery: ${res.name} · ${res.spell.stamp}` : `Sealed: ${res.name} · ${res.spell.stamp}`, 4000);
     draw();
   }, 16);
 }
@@ -224,8 +230,18 @@ function showFailure(reason) {
   $("#readingEmpty").classList.remove("hidden");
   $("#readingEmpty").textContent = reason;
 }
-function showReading(res) {
+function showReading(res, { fromBook = null } = {}) {
   const sp = res.spell, pz = res.parse;
+  $("#plain").textContent = res.plain || "";
+  const ins = $("#inscribeBtn"), note = $("#inscribeNote");
+  if (fromBook) { ins.classList.add("hidden"); note.textContent = `From the spellbook: ${fromBook.name}`; }
+  else if (sp.fizzle) { ins.classList.add("hidden"); note.textContent = ""; }
+  else {
+    const page = findPage(res);
+    ins.classList.toggle("hidden", !!page);
+    note.textContent = res.discovered === "new" ? `✦ New discovery recorded: ${page?.name}` :
+      page ? `In your spellbook as “${page.name}” (cast ${page.casts}×)` : `Would be named “${res.name}”`;
+  }
   $("#readingEmpty").classList.add("hidden");
   $("#readingBody").classList.remove("hidden"); $("#details").classList.remove("hidden");
   const st = $("#stamp"); st.className = "stamp " + sp.stamp; st.textContent = sp.stamp;
@@ -296,6 +312,7 @@ $("#clearBtn").onclick = () => { state.strokes = []; unseal(); draw(); };
 $("#fitBtn").onclick = () => { state.fit = !state.fit; $("#fitBtn").setAttribute("aria-pressed", state.fit); draw(); };
 $("#guideBtn").onclick = () => {
   state.guide = !state.guide;
+  if (!state.guide) endTrace(false);
   $("#guideBtn").setAttribute("aria-pressed", state.guide);
   $("#guidePanel").classList.toggle("hidden", !state.guide);
   if (state.guide) refreshTarget(); else renderCompare();
@@ -329,7 +346,7 @@ $("#modsTable").addEventListener("click", (e) => {
   const st = b.closest(".step"), k = st.dataset.k, s = st.dataset.s;
   const m = state.attrs.mods[s];
   m[k] = Math.max(0, Math.min(4, (m[k] || 0) + Number(b.dataset.d)));
-  syncForm(); refreshTarget();
+  endTrace(false); syncForm(); refreshTarget();
 });
 function readForm() {
   const a = state.attrs;
@@ -356,8 +373,8 @@ function syncForm() {
   for (const id of ["#fGap", "#fGapAt", "#fForm", "#fFormAt"]) $(id).disabled = noVessel;
   $("#fBlend").disabled = a.core2 === "none";
 }
-$("#craftForm").addEventListener("input", () => { readForm(); syncForm(); refreshTarget(); });
-$("#craftForm").addEventListener("change", () => { readForm(); syncForm(); refreshTarget(); });
+$("#craftForm").addEventListener("input", () => { endTrace(false); readForm(); syncForm(); refreshTarget(); });
+$("#craftForm").addEventListener("change", () => { endTrace(false); readForm(); syncForm(); refreshTarget(); });
 for (const r of document.querySelectorAll('input[name="mode"]')) r.addEventListener("change", (e) => {
   state.mode = e.target.value;
   $("#randomBox").classList.toggle("hidden", state.mode !== "random");
@@ -365,13 +382,14 @@ for (const r of document.querySelectorAll('input[name="mode"]')) r.addEventListe
 });
 $("#rollBtn").onclick = roll;
 function roll() {
+  endTrace(false);
   const a = randomAttributes();
   state.attrs = { ...a, mods: { fore: { ...a.mods.fore }, aft: { ...a.mods.aft }, flank: { ...a.mods.flank } } };
   syncForm(); refreshTarget();
 }
 let targetTimer = null;
 function refreshTarget() {
-  state.spec = specFromAttributes(state.attrs);
+  state.spec = state.trace ? state.trace.spec : specFromAttributes(state.attrs);
   draw();
   clearTimeout(targetTimer);
   $("#targetReadout").innerHTML = '<span class="muted">reading the ideal…</span>';
@@ -385,6 +403,139 @@ function refreshTarget() {
   }, 120);
 }
 
+// ---------------------------------------------------------------------------
+// spellbook (§20.2 discovery, §13 pages)
+// ---------------------------------------------------------------------------
+state.book = loadBook();
+function findPage(res) { const sig = signatureOf(res); return state.book.find((p) => p.signature === sig); }
+// Add a page, or update the page for the same spell (keeping its name; better ink replaces worse).
+function recordPage(res, { discovered = false } = {}) {
+  const page = findPage(res);
+  if (page) {
+    page.casts++; page.updated = Date.now();
+    if (res.spell.Q > page.Q) {
+      const fresh = pageFromReading(res, state.strokes);
+      Object.assign(page, { Q: fresh.Q, stamp: fresh.stamp, readout: fresh.readout, parse: fresh.parse, ink: fresh.ink });
+    }
+    persist(); return "seen";
+  }
+  const p = pageFromReading(res, state.strokes, { discovered });
+  state.book.unshift(p);
+  persist();
+  return "new";
+}
+function persist() {
+  if (!saveBook(state.book)) hint("The spellbook couldn't be saved on this device (storage is off). Export it to keep it.", 5000);
+  renderBook();
+}
+$("#inscribeBtn").onclick = () => {
+  if (!state.result?.ok || !state.sealed) return;
+  recordPage(state.result);
+  showReading(state.result);
+  hint(`Inscribed: ${findPage(state.result)?.name}`);
+};
+$("#bookBtn").onclick = () => {
+  const on = $("#bookBtn").getAttribute("aria-pressed") !== "true";
+  $("#bookBtn").setAttribute("aria-pressed", on);
+  $("#bookPanel").classList.toggle("hidden", !on);
+  if (on) { renderBook(); $("#panel").scrollTop = 0; }
+};
+function thumb(cv, page) {
+  const g = cv.getContext("2d"), dpr = window.devicePixelRatio || 1, S = 72;
+  cv.width = S * dpr; cv.height = S * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  let m = 1;
+  for (const s of page.ink) for (const [x, y] of s.pts) m = Math.max(m, Math.abs(x), Math.abs(y));
+  const k = (S / 2 - 5) / m;
+  g.strokeStyle = CAT[page.parse.heart[0]?.core] || INK; g.lineWidth = 1.6; g.lineCap = g.lineJoin = "round";
+  for (const s of page.ink) {
+    g.beginPath();
+    s.pts.forEach(([x, y], i) => (i ? g.lineTo(S / 2 + x * k, S / 2 + y * k) : g.moveTo(S / 2 + x * k, S / 2 + y * k)));
+    if (s.pts.length === 1) g.arc(S / 2 + s.pts[0][0] * k, S / 2 + s.pts[0][1] * k, 1.5, 0, Math.PI * 2);
+    g.stroke();
+  }
+}
+function renderBook() {
+  const list = $("#bookList");
+  $("#bookCount").textContent = state.book.length ? `· ${state.book.length} page${state.book.length > 1 ? "s" : ""}` : "";
+  if (!state.book.length) { list.innerHTML = '<p class="muted">Empty. Strike a sigil with a compound or a modifier to make your first discovery, or Inscribe any sealed sigil.</p>'; return; }
+  list.innerHTML = state.book.map((p) => `
+    <div class="page" data-id="${p.id}">
+      <canvas></canvas>
+      <div>
+        <div class="pname">${esc(p.name)}${p.discovered ? '<span class="tag">✦ discovery</span>' : ""}</div>
+        <div class="pmeta">${esc(p.stamp)} · Q ${p.Q.toFixed(2)} · cast ${p.casts}×${p.name !== p.autoName ? ` · reads as “${esc(p.autoName)}”` : ""}</div>
+        <div class="row">
+          <button data-a="cast">Cast</button><button data-a="trace">Trace</button><button data-a="ink">Ink</button>
+          <button data-a="rename">Rename</button><button data-a="delete">Delete</button>
+        </div>
+      </div>
+    </div>`).join("");
+  for (const el of list.querySelectorAll(".page")) thumb(el.querySelector("canvas"), state.book.find((p) => p.id === el.dataset.id));
+}
+$("#bookList").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-a]");
+  if (!b) return;
+  const page = state.book.find((p) => p.id === b.closest(".page").dataset.id);
+  if (!page) return;
+  const a = b.dataset.a;
+  if (a === "cast") {
+    const res = castFromPage(page);
+    page.casts++; persist();
+    showReading(res, { fromBook: page });
+    $("#readingCard").scrollIntoView({ behavior: "smooth", block: "start" });
+    hint(`Cast from the page: ${page.name} · ${res.spell.stamp}`);
+  } else if (a === "trace") {
+    state.trace = { spec: specFromParse(page.parse), name: page.name };
+    $("#traceName").textContent = page.name;
+    $("#traceBanner").classList.remove("hidden");
+    for (const id of ["#craftCard", "#modeRow", "#randomBox"]) $(id).classList.add("hidden");
+    if (!state.guide) $("#guideBtn").click(); else refreshTarget();
+    hint(`Trace the guide for ${page.name}, then Strike to compare.`);
+  } else if (a === "ink") {
+    if (state.strokes.length && !confirm("Replace the ink on the canvas with this page?")) return;
+    state.strokes = strokesFromPage(page, state.w / 2, state.h / 2, TUNE.armRadiusFrac * shortSide());
+    unseal(); draw();
+    hint("Page ink loaded. Turn Ink off and Strike to read it.");
+  } else if (a === "rename") {
+    const n = prompt("Rename this spell", page.name);
+    if (n && n.trim()) { page.name = n.trim().slice(0, 60); page.updated = Date.now(); persist(); }
+  } else if (a === "delete") {
+    if (confirm(`Tear out “${page.name}”? This can't be undone.`)) { state.book = state.book.filter((p) => p !== page); persist(); }
+  }
+});
+function endTrace(refresh = true) {
+  if (!state.trace) return;
+  state.trace = null;
+  $("#traceBanner").classList.add("hidden");
+  $("#craftCard").classList.remove("hidden"); $("#modeRow").classList.remove("hidden");
+  $("#randomBox").classList.toggle("hidden", state.mode !== "random");
+  if (refresh) refreshTarget();
+}
+$("#traceEndBtn").onclick = () => endTrace(true);
+$("#exportBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify({ format: "inkbinder-spellbook", version: 1, pages: state.book }, null, 1)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = "spellbook.json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+$("#importBtn").onclick = () => $("#importFile").click();
+$("#importFile").onchange = async (e) => {
+  const f = e.target.files[0];
+  e.target.value = "";
+  if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    const pages = (data.pages || []).filter((p) => p && p.id && p.parse && p.ink);
+    const have = new Set(state.book.map((p) => p.id));
+    const added = pages.filter((p) => !have.has(p.id));
+    state.book = [...added, ...state.book];
+    persist();
+    hint(`Imported ${added.length} page${added.length === 1 ? "" : "s"}${pages.length - added.length ? ` (${pages.length - added.length} already here)` : ""}.`);
+  } catch { hint("That file isn't a spellbook export."); }
+};
+
 syncForm();
+renderBook();
 setInk(true);
 resize();

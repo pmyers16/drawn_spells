@@ -2,6 +2,8 @@
 // Run: node demo/tests/run.js
 import { sigilStrokes, applyFlaws, toScreenStrokes, specFromAttributes, randomAttributes } from "../sigil.js";
 import { read, expectedFromSpec, summarize } from "../engine.js";
+import { plainText, spellName, isDiscovery } from "../describe.js";
+import { pageFromReading, strokesFromPage, specFromParse, castFromPage, signatureOf } from "../book.js";
 
 const SHORT = 800, R = SHORT * 0.25; // Arm class radius in px
 let pass = 0, fail = 0;
@@ -91,6 +93,44 @@ const rnd = () => { rs = (rs * 16807) % 2147483647; return rs / 2147483647; };
 for (let i = 0; i < 24; i++) {
   const a = randomAttributes(rnd);
   check(`random #${i} (${a.vessel} t${a.tiers} ${a.core1}${a.core2 !== "none" ? "+" + a.core2 : ""} ${a.form} gap:${a.gap})`, specFromAttributes(a));
+}
+// --- spellbook and words ---
+const ok = (name, cond, detail = "") => { cond ? pass++ : fail++; console.log(`${cond ? "✓" : "✗"} ${name}${detail ? "\n    " + detail : ""}`); };
+const bookSpecs = [
+  { vessel: "ring", cores: [["ember"]], rim: [["barb", 0]] },
+  { vessel: "ring", tiers: 2, cores: [["rime", 0.85, [-0.2, 0.04]], ["force", 0.62, [0.22, -0.06]]], rim: [["barb", 0], ["spoke", -28], ["spoke", 28]] },
+  { vessel: "seat", tiers: 2, cores: [["force"]], rim: [["bar", 90], ["bar", 270]] },
+  { vessel: "ring", direction: "ccw", gap: [180, 30], cores: [["bloom"]], rim: [["lance", 0, { length: 0.7 }], ["bead", 180]] },
+];
+for (const spec of bookSpecs) {
+  const strokes = draw(spec, { shear: 6, wobble: 0.02, seed: 2 });
+  const res = read(strokes, { shortSide: SHORT });
+  const page = JSON.parse(JSON.stringify(pageFromReading(res, strokes)));   // as stored
+  // ink round-trip at a different screen size
+  const again = read(strokesFromPage(page, 300, 300, 120), { shortSide: 480 });
+  ok(`page ink round-trips: ${page.name}`, again.ok && signatureOf(again) === page.signature, again.readout || again.reason);
+  // drill guide rebuilt from the parse reads as the same spell
+  const drill = read(draw(specFromParse(res.parse)), { shortSide: SHORT });
+  ok(`trace guide reads the same: ${page.name}`, drill.ok && JSON.stringify(summarize(drill)) === JSON.stringify(summarize(res)),
+    drill.ok ? `${JSON.stringify(summarize(drill))} vs ${JSON.stringify(summarize(res))}` : drill.reason);
+  // §13: cast from the page is Arm class, quality locked
+  const cast = castFromPage(page);
+  ok(`page casts as Arm, Q locked: ${page.name}`, cast.spell.size.class === "Arm" && cast.spell.Q === res.spell.Q);
+}
+{
+  let bad = 0;
+  rs = 11;
+  for (let i = 0; i < 40; i++) {
+    const r = read(draw(specFromAttributes(randomAttributes(rnd))), { shortSide: SHORT });
+    if (!r.ok) continue;
+    const t = plainText(r.spell, r.parse), n = spellName(r.spell, r.parse);
+    if (!t || t.includes("undefined") || t.includes("NaN") || !n || n.includes("undefined")) { bad++; console.log("    bad words:", n, "|", t); }
+  }
+  ok("plain text and names for 40 random sigils", bad === 0);
+  const dart = read(draw({ vessel: "ring", cores: [["ember"]], rim: [["barb", 0]] }), { shortSide: SHORT });
+  const fan = read(draw(bookSpecs[1]), { shortSide: SHORT });
+  ok("discovery rule (§20.2): plain dart no, Shard fan yes", !isDiscovery(dart.spell, dart.parse) && isDiscovery(fan.spell, fan.parse));
+  ok("generated name", spellName(fan.spell, fan.parse) === "Greater Forked Shard-Shot", spellName(fan.spell, fan.parse));
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
