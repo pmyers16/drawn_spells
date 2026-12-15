@@ -1,0 +1,72 @@
+# Sigil demo (v1)
+
+A drawing pad for the iPad that reads a sigil and scores it, following
+[`docs/SIGIL_SYSTEM.md`](../docs/SIGIL_SYSTEM.md). No animations: you draw, Strike, and get
+the reading (§11.4), the parse tree (§11.2) and the numbers (§12, §14).
+
+## Using it
+
+1. **Ink on** (default): draw with the Apple Pencil or a finger. Once the Pencil has touched
+   the screen, finger touches are ignored while inking (palm rejection).
+2. **Ink off**, then **tap the heart** (inside the innermost ring) to **Strike** (§13). A tap
+   outside the heart doesn't seal. Pencil pressure on the tap adds up to +10% launch speed.
+3. Any new stroke, Undo or Clear unseals the sigil.
+4. **Fit overlay** shows the ideal shapes the engine fitted to your ink, with each part's *q*.
+5. **Practice aids** opens a faint guide sigil (dots mark where each stroke starts; the arrow is
+   the ring's direction):
+   - **Craft a spell**: pick v1 attributes and the guide redraws.
+   - **Random sigil**: roll a random v1 sigil.
+   After a Strike, the panel compares your reading with the target.
+
+Desktop keys: `I` toggles ink, `Z` undoes, `C` clears, `Space` strikes the heart.
+
+## v1 vocabulary
+
+| Layer | In v1 | Later |
+|---|---|---|
+| Vessel | Ring, Seat, 1–3 tiers, cw/ccw (Outflow/Inflow/Turning), gaps, Mouth | — |
+| Heart | All 7 cores, two-core compounds (§10), twin cores, raw blends | stroke-order variants |
+| Rim | Barb, Lance, Spoke, Bead, Bar, by fore / aft / flank sector | Hook, Thorn, Coil, Bolt, Effigy |
+| Sill | — | all triggers, ties, keys |
+
+## How it reads a drawing
+
+`engine.js` follows §5 and §11.3:
+
+1. **Vessel**: arcs that share a centre and radius are grouped into rings (so a pen lift mid-ring
+   is fine); squares are seats. Tiers are nested vessels of the same kind.
+2. **Whole-sigil fit**: an affine fit of the outer vessel gives shear and stretch; the crown
+   core gives rotation (§6, "the crown"). Every part is then measured in that frame, so a
+   uniformly italic sigil is clean, angled aim (§12.2).
+3. **Heart**: strokes are split into cores (contiguous in drawing order). Each candidate is
+   checked by topology (loops, dots, free ends) and confirmed by a template fit, which
+   gives its residual ε.
+4. **Rim**: marks are classified by shape, placed by clock angle, and assigned fore / aft / flank
+   around the barb or lance (§8.1).
+5. **Measure**: *q* = 1 − smoothstep(0.03, 0.25, ε); Q = min(vessel, weighted mean of the
+   rest); stamps, power, η and drain exactly as §12.3 and §14.2.
+
+The guide sigils, the random sigils and the tests all come from `sigil.js`, a port of
+`tools/sigil_render.py`, so the guide is the same geometry as the doc's figures.
+
+## Demo assumptions
+
+- Anchor: the page faces you, and screen-up is world-up.
+- Size: a vessel radius of ¼ of the canvas's short side = 25 cm (Arm class).
+- Room: costs are shown against the Old Forge (§14.3); nothing drains or recovers.
+- Finger input has no pressure, so it reads as 0.5.
+- Device noise floor: 4° of closure gap and 1.5 px of residual (`TUNE` in `engine.js`).
+
+## Tests
+
+```
+cd demo && node tests/run.js
+```
+
+Known-answer tests: the doc's worked examples, every core, the §12 distortions (a 14° shear
+must measure as 14°), pen lifts, and random crafted sigils.
+
+## Running locally
+
+Any static file server, e.g. `cd demo && python3 -m http.server`, then open it from the iPad on
+the same network. ES modules need http, not `file://`.

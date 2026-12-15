@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sigils">
+<meta name="theme-color" content="#2a2119">
+<title>Inkbinder · Sigil demo</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --paper: #f6eedb; --paper-dark: #ebdfc3; --ink: #2a2119; --ink-soft: #6b5d4f; --rule: #c9b48a;
+    --serif: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+    --sans: -apple-system, "Helvetica Neue", Arial, sans-serif;
+    --panel: 380px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--ink); color: var(--ink); font-family: var(--sans);
+    overscroll-behavior: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  body { display: flex; flex-direction: column; height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+  header { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--ink); color: var(--paper); flex-wrap: wrap; }
+  header h1 { font: italic 600 18px var(--serif); margin: 0 10px 0 2px; letter-spacing: .02em; white-space: nowrap; }
+  header .spacer { flex: 1; }
+  button, .seg label { font: 600 15px var(--sans); border-radius: 10px; border: 1.5px solid var(--rule); background: transparent; color: inherit;
+    padding: 9px 14px; min-height: 44px; cursor: pointer; touch-action: manipulation; }
+  header button { color: var(--paper); }
+  button:active { transform: translateY(1px); }
+  button.toggle[aria-pressed="true"] { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+  #inkBtn { min-width: 118px; }
+  #inkBtn[aria-pressed="false"] { background: #d4532a; border-color: #d4532a; color: #fff; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #stage { flex: 1; position: relative; min-width: 0; background: var(--paper); }
+  #pad { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  #hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(42,33,25,.82); color: var(--paper);
+    font: 14px var(--sans); padding: 8px 14px; border-radius: 20px; pointer-events: none; white-space: nowrap; max-width: 94%; overflow: hidden; text-overflow: ellipsis; }
+  aside { width: var(--panel); background: var(--paper-dark); overflow-y: auto; -webkit-overflow-scrolling: touch; border-left: 1px solid var(--rule);
+    padding: 12px 14px 40px; -webkit-user-select: text; user-select: text; }
+  aside h2 { font: 600 13px var(--sans); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-soft); margin: 18px 0 8px; }
+  aside h2:first-child { margin-top: 4px; }
+  .card { background: var(--paper); border: 1px solid var(--rule); border-radius: 12px; padding: 12px; }
+  .stamp { display: inline-block; font: italic 700 22px var(--serif); padding: 2px 12px; border-radius: 8px; border: 2px solid currentColor; margin-bottom: 8px; }
+  .stamp.Masterwork { color: #a5770a; background: #fff6d6; } .stamp.Clean { color: #2f6f3f; }
+  .stamp.Rough { color: #8a5a1a; } .stamp.Unstable { color: #b2452b; } .stamp.Fizzle { color: #6b5d4f; }
+  .readout { font: 16px/1.45 var(--serif); }
+  .readout b { font-weight: 700; }
+  .muted { color: var(--ink-soft); font-size: 14px; line-height: 1.4; }
+  dl.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 14px; }
+  dl.kv dt { color: var(--ink-soft); } dl.kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .qrow { display: grid; grid-template-columns: 1fr 120px 40px; align-items: center; gap: 8px; font-size: 14px; margin: 3px 0; }
+  .qbar { height: 8px; background: #e3d6b8; border-radius: 4px; overflow: hidden; }
+  .qbar i { display: block; height: 100%; background: var(--ink-soft); }
+  .qrow span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+  .cmp { list-style: none; padding: 0; margin: 0; font-size: 14px; }
+  .cmp li { display: grid; grid-template-columns: 22px 80px 1fr; gap: 4px; padding: 3px 0; border-bottom: 1px dashed #dccca8; }
+  .cmp .ok { color: #2f6f3f; font-weight: 700; } .cmp .no { color: #b2452b; font-weight: 700; }
+  pre { font: 12px/1.35 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; background: var(--paper); border: 1px solid var(--rule);
+    border-radius: 8px; padding: 10px; max-height: 420px; overflow: auto; }
+  details summary { cursor: pointer; font-weight: 600; font-size: 14px; padding: 6px 0; }
+  .seg { display: inline-flex; border: 1.5px solid var(--rule); border-radius: 10px; overflow: hidden; }
+  .seg input { display: none; }
+  .seg label { border: none; border-radius: 0; min-height: 38px; padding: 7px 12px; font-size: 14px; }
+  .seg input:checked + label { background: var(--ink); color: var(--paper); }
+  .form { display: grid; grid-template-columns: 92px 1fr; gap: 8px 10px; align-items: center; font-size: 14px; }
+  .form > label { color: var(--ink-soft); }
+  select { font: 15px var(--sans); padding: 8px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper); min-height: 40px; width: 100%; color: var(--ink); }
+  input[type=range] { width: 100%; }
+  table.mods { border-collapse: collapse; width: 100%; font-size: 14px; }
+  table.mods th { font-weight: 600; color: var(--ink-soft); padding: 4px; text-align: center; }
+  table.mods td { padding: 3px; text-align: center; }
+  .step { display: inline-flex; align-items: center; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); }
+  .step button { border: none; min-height: 34px; padding: 4px 9px; font-size: 16px; border-radius: 8px; }
+  .step span { min-width: 16px; font-variant-numeric: tabular-nums; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .panelbtn { border-color: var(--ink-soft); }
+  .primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .hidden { display: none !important; }
+  .note { font-size: 13px; color: var(--ink-soft); margin: 6px 0 0; }
+  ul.notes { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
+  @media (orientation: portrait), (max-width: 820px) {
+    main { flex-direction: column; }
+    aside { width: auto; height: 38vh; border-left: none; border-top: 1px solid var(--rule); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Inkbinder · Sigils</h1>
+  <button id="inkBtn" class="toggle" aria-pressed="true" title="Ink on/off (I)">✒︎ Ink on</button>
+  <button id="undoBtn" title="Undo last stroke (Z)">↶ Undo</button>
+  <button id="clearBtn" title="Clear (C)">Clear</button>
+  <span class="spacer"></span>
+  <button id="fitBtn" class="toggle" aria-pressed="true" title="Show the fitted ideal shapes after a Strike">Fit overlay</button>
+  <button id="guideBtn" class="toggle" aria-pressed="false" title="Practice aids">Practice aids</button>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="pad"></canvas>
+    <div id="hint">Draw a sigil. Then turn Ink off and tap the heart to Strike.</div>
+  </div>
+  <aside id="panel">
+    <section id="guidePanel" class="hidden">
+      <h2>Practice aids</h2>
+      <div class="row" style="margin-bottom:10px">
+        <span class="seg" role="radiogroup">
+          <input type="radio" name="mode" id="modeCraft" value="craft" checked><label for="modeCraft">Craft a spell</label>
+          <input type="radio" name="mode" id="modeRandom" value="random"><label for="modeRandom">Random sigil</label>
+        </span>
+      </div>
+      <div id="randomBox" class="hidden" style="margin-bottom:10px">
+        <button id="rollBtn" class="primary">🎲 Roll a new sigil</button>
+        <p class="note">Draws a random v1 sigil as a faint guide. The attributes it used appear in the form below.</p>
+      </div>
+      <div class="card">
+        <div class="form" id="craftForm">
+          <label for="fVessel">Vessel</label>
+          <select id="fVessel"><option value="ring">Ring (Release)</option><option value="seat">Seat (Hold)</option><option value="none">None (raw)</option></select>
+          <label>Tiers</label>
+          <span class="seg">
+            <input type="radio" name="fTiers" id="t1" value="1" checked><label for="t1">1</label>
+            <input type="radio" name="fTiers" id="t2" value="2"><label for="t2">2</label>
+            <input type="radio" name="fTiers" id="t3" value="3"><label for="t3">3</label>
+          </span>
+          <label>Direction</label>
+          <span class="seg">
+            <input type="radio" name="fDir" id="dcw" value="cw" checked><label for="dcw">↻ Outflow</label>
+            <input type="radio" name="fDir" id="dccw" value="ccw"><label for="dccw">↺ Inflow</label>
+          </span>
+          <label for="fGap">Gap</label>
+          <div class="row" style="flex-wrap:nowrap">
+            <select id="fGap"><option value="none">Sealed</option><option value="leak">Leak (30°)</option><option value="mouth">Mouth (110°)</option></select>
+            <select id="fGapAt" style="width:110px"><option value="0">at 12</option><option value="90">at 3</option><option value="180">at 6</option><option value="270">at 9</option></select>
+          </div>
+          <label for="fCore1">Core</label>
+          <select id="fCore1"></select>
+          <label for="fCore2">2nd core</label>
+          <select id="fCore2"></select>
+          <label for="fBlend">Blend</label>
+          <div><input type="range" id="fBlend" min="20" max="80" value="55"><div class="note" id="blendNote"></div></div>
+          <label for="fForm">Form</label>
+          <select id="fForm"><option value="none">None → Burst / Ward</option><option value="barb">Barb → Projectile</option><option value="lance">Lance → Beam</option><option value="barb+lance">Barb + Lance</option></select>
+          <label for="fFormAt">Fore at</label>
+          <select id="fFormAt">
+            <option value="0">12 (straight)</option><option value="45">1:30 (curve right)</option><option value="90">3 (curve right)</option>
+            <option value="135">4:30</option><option value="180">6 (lobbed)</option><option value="225">7:30</option><option value="270">9 (curve left)</option><option value="315">10:30 (curve left)</option>
+          </select>
+        </div>
+        <h2 style="margin-top:14px">Modifiers</h2>
+        <table class="mods" id="modsTable"></table>
+      </div>
+      <h2>Target</h2>
+      <div class="card"><div class="readout" id="targetReadout">—</div></div>
+      <div id="cmpBox" class="hidden"><h2>Your sigil vs target</h2><div class="card"><ul class="cmp" id="cmp"></ul></div></div>
+    </section>
+
+    <section>
+      <h2>Reading</h2>
+      <div class="card" id="readingCard">
+        <p class="muted" id="readingEmpty">Unsealed. Draw a sigil, turn <b>Ink off</b>, then tap its heart to <b>Strike</b>.</p>
+        <div id="readingBody" class="hidden">
+          <div id="stamp" class="stamp"></div>
+          <div class="readout" id="readout"></div>
+          <ul class="notes" id="notes"></ul>
+        </div>
+      </div>
+      <div id="details" class="hidden">
+        <h2>Numbers</h2>
+        <div class="card"><dl class="kv" id="kv"></dl></div>
+        <h2>Quality by part</h2>
+        <div class="card" id="qparts"></div>
+        <h2>Parse tree</h2>
+        <details><summary>Show the parser's output (§11.2)</summary><pre id="json"></pre></details>
+        <details><summary>Show the spell description (§23)</summary><pre id="spellJson"></pre></details>
+      </div>
+      <h2>v1 vocabulary</h2>
+      <p class="muted">Vessels: Ring, Seat, tiers 1–3, clockwise / counter-clockwise, gaps and mouths. Cores: all seven, plus two-core compounds. Rim: Barb, Lance, Spoke, Bead, Bar.
+        Not yet: sills and triggers, Hook, Thorn, Coil, Bolt, Effigy, keys, conduits.</p>
+      <p class="note">Size: a vessel whose radius is a quarter of the canvas's short side is Arm class (25 cm).</p>
+    </section>
+  </aside>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
