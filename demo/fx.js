@@ -210,7 +210,7 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
       shape: o.shape ?? m.shape, blend: o.blend ?? m.blend ?? "add",
       ang: o.ang ?? rnd() * Math.PI * 2, spin: o.spin ?? (rnd() - 0.5) * 4, stretch: o.stretch ?? (m.shape === 3 ? 3 : 1),
       drag: o.drag ?? m.drag, buoy: o.buoy ?? m.buoy, turb: o.turb ?? m.turb, flicker: o.flicker ?? m.flicker,
-      jitter: o.jitter ?? 0, hop: o.hop ?? m.hop, toward: o.toward || null,
+      jitter: o.jitter ?? 0, hop: o.hop ?? m.hop, toward: o.toward || null, swirl: o.swirl ?? 0,
       r: 0, g: 0, b: 0, a: 0, sz: 0,
     };
     parts.push(p); stats.spawned++;
@@ -227,6 +227,10 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
         const sp = Math.hypot(p.vx, p.vy) * 0.9 + 60;
         p.vx = lerp(p.vx, (dx / d) * sp, 0.12); p.vy = lerp(p.vy, (dy / d) * sp, 0.12);
         if (d < 6) { p.t = p.life; continue; }
+      }
+      if (p.swirl) { // spin: the velocity turns, so paths curl (clockwise positive, y down)
+        const a = p.swirl * dt, c = Math.cos(a), sn = Math.sin(a);
+        const vx = p.vx * c - p.vy * sn; p.vy = p.vx * sn + p.vy * c; p.vx = vx;
       }
       if (p.turb) {
         const n = Math.sin(p.y * 0.021 + time * 2.3) + Math.sin(p.x * 0.017 - time * 1.7 + p.y * 0.006);
@@ -294,6 +298,10 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
     const fore = rot([0, -1], rad(spell.aim.deflect_deg || 0)); // aim: up the screen, turned by shear
     const reach = Math.max(180, Math.min(origin[1] - 50, H * 0.55));
     const masterwork = spell.stamp === "Masterwork";
+    // spin (SRS §12.2): the reader already applies the dead zone, Lumen's no-spin and Rime's ±30°
+    const spinDeg = spell.aim.spin_deg || 0, spinK = clamp(spinDeg / 90, -1, 1);
+    const swirl = 4.5 * spinK; // rad/s for bursts and impacts
+    const swirlLook = spinK ? { swirl, shape: 3, stretch: 2.4 } : {}; // streaks, so the curl reads
     const base = { jitter, flicker, intensity: intensity * heat };
     const sign = () => (turning ? (Math.floor(time * 2) % 2 ? -1 : 1) : inflow ? -1 : 1);
 
@@ -333,7 +341,8 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
       }
     }
     function projectileActor(p, dir, speed, c, gain, n, { range = reach, small = 1 } = {}) {
-      let t = 0, dist = 0, v = [dir[0] * speed, dir[1] * speed];
+      let t = 0, dist = 0, v = [dir[0] * speed, dir[1] * speed], phase = 0;
+      const omega = 14 * Math.sign(spinK) * (0.6 + Math.abs(spinK)), helix = 11 + 16 * Math.abs(spinK); // rad/s, px
       const side = [-dir[1], dir[0]];
       const curveAcc = (c.curve || 0) * (speed * speed) / range * 1.3;
       const loft = c.loft || 0;
@@ -348,14 +357,23 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
           const u = Math.min(1, dist / range);
           const lift = 1 + loft * 1.4 * Math.sin(Math.PI * u); // a lob grows as it rises toward the viewer
           const rate = (110 + 80 * intensity) * gain * (1 / Math.sqrt(n));
-          const emit = Math.max(1, Math.round(rate * dt * 2));
+          const emit = Math.max(1, Math.round(rate * dt * (spinK ? 0.8 : 2))); // spinning: the corkscrew carries the trail
+          phase += omega * dt;
+          if (spinK) { // two strands wound round the flight path: a corkscrew trail
+            const vl = Math.hypot(v[0], v[1]) || 1, sd = [-v[1] / vl, v[0] / vl];
+            for (const strand of [0, Math.PI]) {
+              const o = helix * Math.sin(phase + strand) * lift;
+              spawn(m, p[0] + sd[0] * o, p[1] + sd[1] * o, -v[0] * 0.05, -v[1] * 0.05,
+                { ...base, intensity: base.intensity * gain * 1.1, sizeMul: 0.9 * lift * small, lifeMul: 0.9, spin: omega });
+            }
+          }
           for (let i = 0; i < emit; i++) {
             const back = [-v[0] * 0.08 + (rnd() - 0.5) * 50, -v[1] * 0.08 + (rnd() - 0.5) * 50];
             if (inflow || (turning && sign() < 0)) { back[0] = -v[0] * 0.25; back[1] = -v[1] * 0.25; }
             spawn(m, p[0] + (rnd() - 0.5) * 6 * aspect, p[1] + (rnd() - 0.5) * 6, back[0], back[1],
               { ...base, intensity: base.intensity * gain, sizeMul: lift * small * head, toward: inflow ? origin : null });
           }
-          spawn(m, p[0], p[1], 0, 0, { ...base, intensity: gain, sizeMul: 1.8 * lift * small * head, life: 0.12, shape: m.shape === 3 ? 0 : m.shape, stretch: aspect > 1.1 ? aspect : 1 });
+          spawn(m, p[0], p[1], 0, 0, { ...base, intensity: gain, sizeMul: 1.8 * lift * small * head, life: 0.12, shape: m.shape === 3 ? 0 : m.shape, stretch: aspect > 1.1 ? aspect : spinK ? 1.6 : 1, ang: phase, spin: omega });
           if (m.smoke && rnd() < m.smoke) spawn(m, p[0], p[1], (rnd() - 0.5) * 20, (rnd() - 0.5) * 20, { blend: "alpha", cols: [[80, 70, 65], [70, 62, 58], [60, 55, 50]], alpha: 0.18, size: 14, size1: 30, life: 1.2, buoy: -30 });
           if (masterwork && rnd() < 0.5) spawn(m, p[0], p[1], (rnd() - 0.5) * 90, (rnd() - 0.5) * 90, { cols: [[255, 245, 200], [255, 210, 90], [200, 150, 30]], size: 5, size1: 1, life: 0.5, shape: 0 });
           if (dist >= range || t > 3) { impact(p.slice(), dir, gain, small); return false; }
@@ -370,7 +388,7 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
         if (sgn < 0) { // Inflow: implode
           const r = 30 + rnd() * 50;
           spawn(m, p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r, -Math.cos(a) * sp * 0.6, -Math.sin(a) * sp * 0.6, { ...base, intensity: base.intensity * gain, toward: p });
-        } else spawn(m, p[0], p[1], Math.cos(a) * sp, Math.sin(a) * sp, { ...base, intensity: base.intensity * gain });
+        } else spawn(m, p[0], p[1], Math.cos(a) * sp, Math.sin(a) * sp, { ...base, intensity: base.intensity * gain, ...swirlLook });
       }
       if (m.smoke) for (let i = 0; i < 10; i++) spawn(m, p[0], p[1], (rnd() - 0.5) * 60, (rnd() - 0.5) * 60, { blend: "alpha", cols: [[70, 62, 58], [65, 58, 54], [55, 50, 46]], alpha: 0.2, size: 20, size1: 50, life: 1.6, buoy: -25 });
       // aft operators (SRS §8.2)
@@ -394,7 +412,7 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
       actors.push({
         update(dt) {
           t += dt;
-          const ang = sweep * rad(35) * Math.sin((t / dur) * Math.PI);
+          const ang = sweep * rad(35) * Math.sin((t / dur) * Math.PI) + rad(2 * spinDeg) * t; // spin: sweep at 2ρ °/s
           const d = rot(fore, ang), side = [-d[1], d[0]];
           const rate = (260 + 200 * intensity) * gain * widen;
           const emit = Math.round(rate * dt);
@@ -429,7 +447,7 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
             const vx = side[0] * along * stretchX + fore[0] * across, vy = side[1] * along * stretchX + fore[1] * across;
             const sp = radius * (1.6 + rnd() * 1.4);
             if (sgn < 0) spawn(m, p[0] + vx * radius, p[1] + vy * radius, -vx * sp * 0.7, -vy * sp * 0.7, { ...base, intensity: base.intensity * gain, toward: p });
-            else spawn(m, p[0], p[1], vx * sp, vy * sp, { ...base, intensity: base.intensity * gain });
+            else spawn(m, p[0], p[1], vx * sp, vy * sp, { ...base, intensity: base.intensity * gain, ...swirlLook });
           }
           if (t > dur) { if (beh.stagger) shockwave(p, gain, 1 + 0.5 * beh.stagger); return false; }
         },
@@ -471,7 +489,8 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
               const a = rnd() * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
               const x = origin[0] + (side[0] * c * wallK + fore[0] * sn) * r, y = origin[1] + (side[1] * c * wallK + fore[1] * sn) * r;
               const tang = [-(y - origin[1]), x - origin[0]], tl = Math.hypot(...tang) || 1;
-              spawn(m, x, y, (tang[0] / tl) * 30 * sgn, (tang[1] / tl) * 30 * sgn, { ...base, intensity: base.intensity * gain * 0.7, buoy: m.buoy * 0.2, lifeMul: 0.8, toward: sgn < 0 && !turning ? origin : null });
+              const turn = 30 * (1 + 3 * Math.abs(spinK)) * (spinK < 0 ? -1 : 1);
+              spawn(m, x, y, (tang[0] / tl) * turn * sgn, (tang[1] / tl) * turn * sgn, { ...base, intensity: base.intensity * gain * 0.7, buoy: m.buoy * 0.2, lifeMul: 0.8, toward: sgn < 0 && !turning ? origin : null });
             }
           }
           return t <= dur;

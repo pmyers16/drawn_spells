@@ -893,6 +893,7 @@ WebGL 1 was chosen over WebGL 2 for the widest support; nothing in the prototype
 | Operators | Split, shatter, widen, echo, pulse, orbit, brace, stagger (shockwave rings), wall. |
 | Polarity | Inflow particles are steered toward the sigil (beams drain back, impacts and bursts implode, cones pull in through the mouth). Turning flips the sign every half second. |
 | Leak | Spray from the gap at half intensity; Inflow spray heads back toward the caster (below the sigil); raw sigils spray all round. |
+| Spin (SRS §12.2) | From the reading's spin (rotation past the ±10° dead zone; none for Lumen; Rime ±30°). Projectiles: a two-strand corkscrew trail and a twisting head, winding faster with more spin. Beams: sweep at 2ρ °/s. Bursts and impacts: particles curl as streaks into a pinwheel. Wards: turn faster in the spin's direction. Spin is visual only, as in the SRS: it never changes where a spell goes. |
 | Quality and hand | Jitter and flicker grow as Q falls; Masterwork trails throw gold sparks; Fizzle is a grey ink spatter only. Hot casts are brighter (and faster, through the launch speed); cold ones dimmer. |
 | Ink charge | The drawn strokes light up in drawing order for 0.5 s before release. |
 | Determinism | Seeded from cores, carriers, behaviours and Q. |
