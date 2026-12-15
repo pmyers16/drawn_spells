@@ -14,6 +14,43 @@
 // Rendering: WebGL point sprites (additive + alpha passes), with a Canvas 2D fallback.
 
 // ---------------------------------------------------------------------------
+// FX_TUNE — every effect number in one place (SDS §24.13 is the catalogue).
+// Units: px are CSS pixels; R is the sigil's outer vessel radius on screen; "a + b·i" pairs
+// are [a, b] with i the cast's intensity (≈ √(potency / 18), clamped 0.55–1.8).
+// ---------------------------------------------------------------------------
+export const FX_TUNE = {
+  stage: {
+    dim: 0.66, dimIn: 3, dimOut: 1.5,      // darkening while a spell plays: level, fade in / out per second
+    sizeScale: 1.4,                         // every particle's size ×
+    maxWebGL: 6000, maxWebGLReduced: 2500, max2D: 1500, max2DReduced: 700,
+    thinFrom: 0.6,                          // emission starts thinning when the pool passes this share of the cap
+    reachMin: 180, reachMaxFrac: 0.55,      // how far a projectile flies, px (and fraction of the stage height)
+  },
+  intensity: { potencyRef: 18, min: 0.55, max: 1.8 },
+  quality: { jitterPx: 5, flicker: 0.9 },   // × (1 − Q)
+  hand: { hot: 1.2, cold: 0.85 },           // brightness ×
+  charge: { dur: 0.5, every: 3, size: [9, 3], life: [0.45, 0.75], alpha: 0.75 },
+  projectile: { speed: 520, trail: [110, 80], curveGain: 1.3, lobGrow: 1.4, maxFlight: 3, headSize: 1.8, headLife: 0.12, braceHead: 0.4, smokeAlpha: 0.18, masterworkSparks: 0.5 },
+  impact: { count: [90, 60], speed: [60, 280], braceSpeed: 1.3, implodeRadius: [30, 80], smokePuffs: 10 },
+  shatter: { speed: 380, range: 0.3, size: 0.55, fan: 0.7, gain: 0.5 },
+  pulse: { interval: 1.0, gain: 0.8 },
+  echo: { interval: 0.4, falloff: 0.7 },
+  beam: { dur: 1.5, sustainedDur: 3.5, rate: [260, 200], width: 10, flow: 160, lanceSweepDeg: 35, endGain: 0.6, rangeMin: 0.4, rangeMax: 1.6 },
+  burst: { radius: 1.9, dur: 0.45, rate: [700, 400], speed: [1.6, 3.0], wallStretch: 0.9, bias: 0.5 },
+  cone: { dur: 0.9, fountainDur: 3.5, rate: [420, 240], speed: [260, 520], extraWidthDeg: 20, halfMinDeg: 15, halfMaxDeg: 90 },
+  ward: { dur: 4, shell: [1.15, 0.22], rate: [180, 80], wallStretch: 0.6, turn: 30, gain: 0.7 },
+  sentinel: { wardGain: 0.6, dur: 3.6, shots: 3, firstShot: 0.5, interval: 1.0, shotGain: 0.8 },
+  spray: { rate: 500, dur: 0.6, speed: [180, 380], gain: 0.5, casterDist: 3.2 },
+  orbit: { radius: 1.35, speed: 3, dur: 3, life: 0.35, size: 1.2 },
+  shockwave: { rings: 3, size: [20, 160], life: 0.5, perRing: 0.12, alpha: 0.7, perStagger: 0.5 },
+  spin: { swirl: 4.5, helixOmega: 14, helix: [11, 16], wardTurn: 3, beamSweepPerDeg: 2 },
+  modifiers: { widen: 0.3, brace: 0.75 },
+  sparks: { speed: [80, 220], size: [5, 1], life: 0.3 },  // a material's "spark" is the chance per frame
+  fizzle: { count: 70, speed: [40, 200], fall: 140 },
+};
+const T = FX_TUNE;
+
+// ---------------------------------------------------------------------------
 // materials (SDS §24.4). Colours follow the doc's category colours.
 // ---------------------------------------------------------------------------
 // cols: hot → mid → end colour over a particle's life. blend: "add" glows, "alpha" smoke/ink.
@@ -181,7 +218,7 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
   if (!forceCanvas2D) { try { renderer = makeGL(canvas); } catch (e) { console.warn("WebGL unavailable:", e); renderer = null; } }
   if (!renderer) renderer = make2D(canvas);
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-  const MAX = renderer.kind === "webgl" ? (reduced ? 2500 : 6000) : (reduced ? 700 : 1500);
+  const MAX = renderer.kind === "webgl" ? (reduced ? T.stage.maxWebGLReduced : T.stage.maxWebGL) : (reduced ? T.stage.max2DReduced : T.stage.max2D);
 
   let W = 0, H = 0, dpr = 1;
   const resize = () => {
@@ -194,14 +231,15 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
   resize();
 
   let parts = [], actors = [], events = [], time = 0, running = false, last = 0, rnd = Math.random, dim = 0;
-  const DIM = 0.66, SIZE = 1.4; // stage darkening while a spell plays; overall particle scale for tablet screens
+  const DIM = T.stage.dim, SIZE = T.stage.sizeScale;
   let lastCast = null;
   const stats = { peak: 0, spawned: 0 };
 
   // -- particles ------------------------------------------------------------------
   function spawn(m, x, y, vx, vy, o = {}) {
     // budget (SDS §24.7): emission thins out as the pool fills, instead of overflowing
-    if (parts.length >= MAX || (parts.length > MAX * 0.6 && rnd() < (parts.length - MAX * 0.6) / (MAX * 0.4))) return null;
+    const soft = MAX * T.stage.thinFrom;
+    if (parts.length >= MAX || (parts.length > soft && rnd() < (parts.length - soft) / (MAX - soft))) return null;
     const life = (o.life ?? lerp(m.life[0], m.life[1], rnd())) * (o.lifeMul ?? 1);
     const p = {
       x, y, vx, vy, t: 0, life, m,
@@ -264,7 +302,7 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
     for (let i = actors.length - 1; i >= 0; i--) if (actors[i].update(dt) === false) actors.splice(i, 1);
     stepParticles(dt);
     const busy = actors.length || events.length || parts.length > 30;
-    dim = busy ? Math.min(DIM, dim + dt * 3) : Math.max(0, dim - dt * 1.5);
+    dim = busy ? Math.min(DIM, dim + dt * T.stage.dimIn) : Math.max(0, dim - dt * T.stage.dimOut);
     renderer.draw(parts, W, H, dpr, dim);
     if (busy || parts.length || dim > 0) requestAnimationFrame(loop);
     else { running = false; renderer.draw([], W, H, dpr, 0); }
@@ -286,21 +324,21 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
     const m = resolveMaterial(spell, parse);
     const inflow = spell.polarity === "Inflow", turning = spell.polarity === "Turning";
     const Q = spell.Q;
-    const jitter = (1 - Q) * 5;                       // quality → noise (SDS §24.4)
-    const flicker = Math.max(m.flicker, (1 - Q) * 0.9);
+    const jitter = (1 - Q) * T.quality.jitterPx;      // quality → noise (SDS §24.4)
+    const flicker = Math.max(m.flicker, (1 - Q) * T.quality.flicker);
     const hot = spell.hand.temperament === "hot", cold = spell.hand.temperament === "cold";
-    const heat = hot ? 1.2 : cold ? 0.85 : 1;
-    const intensity = clamp(Math.sqrt((spell.payload.potency || 10) / 18), 0.55, 1.8);
+    const heat = hot ? T.hand.hot : cold ? T.hand.cold : 1;
+    const intensity = clamp(Math.sqrt((spell.payload.potency || 10) / T.intensity.potencyRef), T.intensity.min, T.intensity.max);
     const beh = Object.fromEntries(spell.behaviors.map((b) => [b.kind, b.n]));
-    const widen = 1 + 0.3 * (beh.widen || 0);
-    const brace = Math.pow(0.75, beh.brace || 0);
+    const widen = 1 + T.modifiers.widen * (beh.widen || 0);
+    const brace = Math.pow(T.modifiers.brace, beh.brace || 0);
     const rotDeg = parse.whole.rotation_deg || 0;     // the sigil's own tilt on screen
     const fore = rot([0, -1], rad(spell.aim.deflect_deg || 0)); // aim: up the screen, turned by shear
-    const reach = Math.max(180, Math.min(origin[1] - 50, H * 0.55));
+    const reach = Math.max(T.stage.reachMin, Math.min(origin[1] - 50, H * T.stage.reachMaxFrac));
     const masterwork = spell.stamp === "Masterwork";
     // spin (SRS §12.2): the reader already applies the dead zone, Lumen's no-spin and Rime's ±30°
     const spinDeg = spell.aim.spin_deg || 0, spinK = clamp(spinDeg / 90, -1, 1);
-    const swirl = 4.5 * spinK; // rad/s for bursts and impacts
+    const swirl = T.spin.swirl * spinK; // rad/s for bursts and impacts
     const swirlLook = spinK ? { swirl, shape: 3, stretch: 2.4 } : {}; // streaks, so the curl reads
     const base = { jitter, flicker, intensity: intensity * heat };
     const sign = () => (turning ? (Math.floor(time * 2) % 2 ? -1 : 1) : inflow ? -1 : 1);
@@ -317,23 +355,27 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
     };
     // echo: the whole cast repeats, 0.4 s apart, 70% each time (SRS §8.2)
     const echoes = beh.echo || 0;
-    for (let k = 0; k <= echoes; k++) at(chargeT + 0.4 * k, () => release(k, Math.pow(0.7, k)));
+    for (let k = 0; k <= echoes; k++) at(chargeT + T.echo.interval * k, () => release(k, Math.pow(T.echo.falloff, k)));
 
     // ---- carrier rigs ----
     function carrier(c, k, gain) {
       const kind = c.kind;
       if (kind === "projectile") projectiles(c, gain);
-      else if (kind === "beam") beam(c, gain, 1.5);
-      else if (kind === "sustained") beam(c, gain, 3.5);
-      else if (kind === "burst") burst(origin, gain, R * 1.9 * widen);
-      else if (kind === "cone") cone(gain, 0.9);
-      else if (kind === "fountain") cone(gain, 3.5);
-      else if (kind === "ward") ward(gain, 4);
-      else if (kind === "sentinel") { ward(gain * 0.6, 3.6); for (let i = 0; i < 3; i++) at(0.5 + i * 1.0, () => projectiles({ ...c, count: 1 }, gain * 0.8)); }
+      else if (kind === "beam") beam(c, gain, T.beam.dur);
+      else if (kind === "sustained") beam(c, gain, T.beam.sustainedDur);
+      else if (kind === "burst") burst(origin, gain, R * T.burst.radius * widen);
+      else if (kind === "cone") cone(gain, T.cone.dur);
+      else if (kind === "fountain") cone(gain, T.cone.fountainDur);
+      else if (kind === "ward") ward(gain, T.ward.dur);
+      else if (kind === "sentinel") {
+        const S = T.sentinel;
+        ward(gain * S.wardGain, S.dur);
+        for (let i = 0; i < S.shots; i++) at(S.firstShot + i * S.interval, () => projectiles({ ...c, count: 1 }, gain * S.shotGain));
+      }
     }
     function projectiles(c, gain) {
       const n = c.count || 1, spread = rad(c.spread_deg || 0);
-      const speed = 520 * (c.speed || 1) * brace * m.speed;
+      const speed = T.projectile.speed * (c.speed || 1) * brace * m.speed;
       for (let i = 0; i < n; i++) {
         const off = n > 1 ? lerp(-spread / 2, spread / 2, i / (n - 1)) : 0;
         const d = rot(fore, off);
@@ -342,12 +384,12 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
     }
     function projectileActor(p, dir, speed, c, gain, n, { range = reach, small = 1 } = {}) {
       let t = 0, dist = 0, v = [dir[0] * speed, dir[1] * speed], phase = 0;
-      const omega = 14 * Math.sign(spinK) * (0.6 + Math.abs(spinK)), helix = 11 + 16 * Math.abs(spinK); // rad/s, px
+      const omega = T.spin.helixOmega * Math.sign(spinK) * (0.6 + Math.abs(spinK)), helix = T.spin.helix[0] + T.spin.helix[1] * Math.abs(spinK); // rad/s, px
       const side = [-dir[1], dir[0]];
-      const curveAcc = (c.curve || 0) * (speed * speed) / range * 1.3;
+      const curveAcc = (c.curve || 0) * (speed * speed) / range * T.projectile.curveGain;
       const loft = c.loft || 0;
       const aspect = spell.aim.aspect || 1;
-      const head = 1 + 0.4 * (beh.brace || 0);
+      const head = 1 + T.projectile.braceHead * (beh.brace || 0);
       return {
         update(dt) {
           t += dt;
@@ -355,8 +397,8 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
           const step = Math.hypot(v[0], v[1]) * dt;
           p[0] += v[0] * dt; p[1] += v[1] * dt; dist += step;
           const u = Math.min(1, dist / range);
-          const lift = 1 + loft * 1.4 * Math.sin(Math.PI * u); // a lob grows as it rises toward the viewer
-          const rate = (110 + 80 * intensity) * gain * (1 / Math.sqrt(n));
+          const lift = 1 + loft * T.projectile.lobGrow * Math.sin(Math.PI * u); // a lob grows as it rises toward the viewer
+          const rate = (T.projectile.trail[0] + T.projectile.trail[1] * intensity) * gain * (1 / Math.sqrt(n));
           const emit = Math.max(1, Math.round(rate * dt * (spinK ? 0.8 : 2))); // spinning: the corkscrew carries the trail
           phase += omega * dt;
           if (spinK) { // two strands wound round the flight path: a corkscrew trail
@@ -373,99 +415,109 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
             spawn(m, p[0] + (rnd() - 0.5) * 6 * aspect, p[1] + (rnd() - 0.5) * 6, back[0], back[1],
               { ...base, intensity: base.intensity * gain, sizeMul: lift * small * head, toward: inflow ? origin : null });
           }
-          spawn(m, p[0], p[1], 0, 0, { ...base, intensity: gain, sizeMul: 1.8 * lift * small * head, life: 0.12, shape: m.shape === 3 ? 0 : m.shape, stretch: aspect > 1.1 ? aspect : spinK ? 1.6 : 1, ang: phase, spin: omega });
-          if (m.smoke && rnd() < m.smoke) spawn(m, p[0], p[1], (rnd() - 0.5) * 20, (rnd() - 0.5) * 20, { blend: "alpha", cols: [[80, 70, 65], [70, 62, 58], [60, 55, 50]], alpha: 0.18, size: 14, size1: 30, life: 1.2, buoy: -30 });
-          if (masterwork && rnd() < 0.5) spawn(m, p[0], p[1], (rnd() - 0.5) * 90, (rnd() - 0.5) * 90, { cols: [[255, 245, 200], [255, 210, 90], [200, 150, 30]], size: 5, size1: 1, life: 0.5, shape: 0 });
-          if (dist >= range || t > 3) { impact(p.slice(), dir, gain, small); return false; }
+          spawn(m, p[0], p[1], 0, 0, { ...base, intensity: gain, sizeMul: T.projectile.headSize * lift * small * head, life: T.projectile.headLife, shape: m.shape === 3 ? 0 : m.shape, stretch: aspect > 1.1 ? aspect : spinK ? 1.6 : 1, ang: phase, spin: omega });
+          if (m.smoke && rnd() < m.smoke) spawn(m, p[0], p[1], (rnd() - 0.5) * 20, (rnd() - 0.5) * 20, { blend: "alpha", cols: [[80, 70, 65], [70, 62, 58], [60, 55, 50]], alpha: T.projectile.smokeAlpha, size: 14, size1: 30, life: 1.2, buoy: -30 });
+          if (m.spark && rnd() < m.spark) { // material sparks: small, bright, quick, thrown sideways
+            const a = rnd() * Math.PI * 2, sp = lerp(T.sparks.speed[0], T.sparks.speed[1], rnd());
+            spawn(m, p[0], p[1], Math.cos(a) * sp, Math.sin(a) * sp, { cols: [[255, 255, 255], m.cols[0], m.cols[1]], size: T.sparks.size[0], size1: T.sparks.size[1], life: T.sparks.life, shape: 0, turb: 0, drag: 3 });
+          }
+          if (masterwork && rnd() < T.projectile.masterworkSparks) spawn(m, p[0], p[1], (rnd() - 0.5) * 90, (rnd() - 0.5) * 90, { cols: [[255, 245, 200], [255, 210, 90], [200, 150, 30]], size: 5, size1: 1, life: 0.5, shape: 0 });
+          if (dist >= range || t > T.projectile.maxFlight) { impact(p.slice(), dir, gain, small); return false; }
         },
       };
     }
     function impact(p, dir, gain, small = 1) {
-      const n = Math.round((90 + 60 * intensity) * gain * small);
+      const I = T.impact;
+      const n = Math.round((I.count[0] + I.count[1] * intensity) * gain * small);
       const sgn = sign();
       for (let i = 0; i < n; i++) {
-        const a = rnd() * Math.PI * 2, sp = (60 + rnd() * 220) * (beh.brace ? 1.3 : 1);
+        const a = rnd() * Math.PI * 2, sp = lerp(I.speed[0], I.speed[1], rnd()) * (beh.brace ? I.braceSpeed : 1);
         if (sgn < 0) { // Inflow: implode
-          const r = 30 + rnd() * 50;
+          const r = lerp(I.implodeRadius[0], I.implodeRadius[1], rnd());
           spawn(m, p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r, -Math.cos(a) * sp * 0.6, -Math.sin(a) * sp * 0.6, { ...base, intensity: base.intensity * gain, toward: p });
         } else spawn(m, p[0], p[1], Math.cos(a) * sp, Math.sin(a) * sp, { ...base, intensity: base.intensity * gain, ...swirlLook });
       }
-      if (m.smoke) for (let i = 0; i < 10; i++) spawn(m, p[0], p[1], (rnd() - 0.5) * 60, (rnd() - 0.5) * 60, { blend: "alpha", cols: [[70, 62, 58], [65, 58, 54], [55, 50, 46]], alpha: 0.2, size: 20, size1: 50, life: 1.6, buoy: -25 });
+      if (m.smoke) for (let i = 0; i < I.smokePuffs; i++) spawn(m, p[0], p[1], (rnd() - 0.5) * 60, (rnd() - 0.5) * 60, { blend: "alpha", cols: [[70, 62, 58], [65, 58, 54], [55, 50, 46]], alpha: 0.2, size: 20, size1: 50, life: 1.6, buoy: -25 });
       // aft operators (SRS §8.2)
-      if (beh.stagger) shockwave(p, gain, 1 + 0.5 * beh.stagger);
+      if (beh.stagger) shockwave(p, gain, 1 + T.shockwave.perStagger * beh.stagger);
       if (beh.shatter && small >= 1) {
+        const X = T.shatter;
         const k = beh.shatter + 1;
         for (let i = 0; i < k; i++) {
-          const d = rot(dir, lerp(-0.7, 0.7, k > 1 ? i / (k - 1) : 0.5));
-          actors.push(projectileActor(p.slice(), d, 380, { curve: 0, loft: 0 }, gain * 0.5, k, { range: reach * 0.3, small: 0.55 }));
+          const d = rot(dir, lerp(-X.fan, X.fan, k > 1 ? i / (k - 1) : 0.5));
+          actors.push(projectileActor(p.slice(), d, X.speed, { curve: 0, loft: 0 }, gain * X.gain, k, { range: reach * X.range, small: X.size }));
         }
       }
-      if (beh.pulse && small >= 1) for (let i = 1; i <= beh.pulse; i++) at(i * 1.0, () => impact(p, dir, gain * 0.8, 0.99));
+      if (beh.pulse && small >= 1) for (let i = 1; i <= beh.pulse; i++) at(i * T.pulse.interval, () => impact(p, dir, gain * T.pulse.gain, 0.99));
     }
     function shockwave(p, gain, scale) {
-      for (let i = 0; i < 3; i++) spawn(m, p[0], p[1], 0, 0, { shape: 2, size: 20, size1: 160 * scale, life: 0.5 + i * 0.12, alpha: 0.7 * gain, drag: 0, turb: 0, buoy: 0, cols: [[255, 255, 255], m.cols[1], m.cols[2]] });
+      const SW = T.shockwave;
+      for (let i = 0; i < SW.rings; i++) spawn(m, p[0], p[1], 0, 0, { shape: 2, size: SW.size[0], size1: SW.size[1] * scale, life: SW.life + i * SW.perRing, alpha: SW.alpha * gain, drag: 0, turb: 0, buoy: 0, cols: [[255, 255, 255], m.cols[1], m.cols[2]] });
     }
     function beam(c, gain, dur) {
-      const range = reach * clamp((c.range_m || 6) / 6, 0.4, 1.6);
+      const B = T.beam;
+      const range = reach * clamp((c.range_m || 6) / 6, B.rangeMin, B.rangeMax);
       let t = 0;
       const sweep = c.sweep ? (c.sweep.includes("counter") ? -1 : 1) : 0;
       actors.push({
         update(dt) {
           t += dt;
-          const ang = sweep * rad(35) * Math.sin((t / dur) * Math.PI) + rad(2 * spinDeg) * t; // spin: sweep at 2ρ °/s
+          const ang = sweep * rad(B.lanceSweepDeg) * Math.sin((t / dur) * Math.PI) + rad(T.spin.beamSweepPerDeg * spinDeg) * t; // spin: sweep at 2ρ °/s
           const d = rot(fore, ang), side = [-d[1], d[0]];
-          const rate = (260 + 200 * intensity) * gain * widen;
+          const rate = (B.rate[0] + B.rate[1] * intensity) * gain * widen;
           const emit = Math.round(rate * dt);
           const sgn = sign();
           for (let i = 0; i < emit; i++) {
-            const u = rnd(), w = (rnd() - 0.5) * 10 * widen;
+            const u = rnd(), w = (rnd() - 0.5) * B.width * widen;
             const x = origin[0] + d[0] * range * u + side[0] * w, y = origin[1] + d[1] * range * u + side[1] * w;
-            const sp = 160 * sgn;
+            const sp = B.flow * sgn;
             spawn(m, x, y, d[0] * sp, d[1] * sp, { ...base, intensity: base.intensity * gain * 0.8, lifeMul: 0.5, toward: sgn < 0 ? origin : null });
           }
-          if (t > dur) { impact([origin[0] + d[0] * range, origin[1] + d[1] * range], d, gain * 0.6); return false; }
+          if (t > dur) { impact([origin[0] + d[0] * range, origin[1] + d[1] * range], d, gain * B.endGain); return false; }
         },
       });
     }
     function burst(p, gain, radius, { wall = beh.wall || 0 } = {}) {
       let t = 0;
-      const dur = 0.45, side = [-fore[1], fore[0]];
-      const stretchX = 1 + 0.9 * wall;
+      const U = T.burst;
+      const dur = U.dur, side = [-fore[1], fore[0]];
+      const stretchX = 1 + U.wallStretch * wall;
       const aspect = spell.aim.aspect || 1;
       const bias = parse.heart.length === 1 && parse.heart[0].offset > 0.05 ? screenDir(parse.heart[0].offset_clock + rotDeg) : [0, 0];
       actors.push({
         update(dt) {
           t += dt;
           const sgn = sign();
-          const emit = Math.round((700 + 400 * intensity) * gain * widen * dt);
+          const emit = Math.round((U.rate[0] + U.rate[1] * intensity) * gain * widen * dt);
           for (let i = 0; i < emit; i++) {
             const a = rnd() * Math.PI * 2;
             let dx = Math.cos(a) * aspect, dy = Math.sin(a);
-            dx += bias[0] * 0.5; dy += bias[1] * 0.5; // stronger toward the core's offset (SRS §12.2)
+            dx += bias[0] * U.bias; dy += bias[1] * U.bias; // stronger toward the core's offset (SRS §12.2)
             // wall: stretch along the line perpendicular to fore
             const along = dx * side[0] + dy * side[1], across = dx * fore[0] + dy * fore[1];
             const vx = side[0] * along * stretchX + fore[0] * across, vy = side[1] * along * stretchX + fore[1] * across;
-            const sp = radius * (1.6 + rnd() * 1.4);
+            const sp = radius * lerp(U.speed[0], U.speed[1], rnd());
             if (sgn < 0) spawn(m, p[0] + vx * radius, p[1] + vy * radius, -vx * sp * 0.7, -vy * sp * 0.7, { ...base, intensity: base.intensity * gain, toward: p });
             else spawn(m, p[0], p[1], vx * sp, vy * sp, { ...base, intensity: base.intensity * gain, ...swirlLook });
           }
-          if (t > dur) { if (beh.stagger) shockwave(p, gain, 1 + 0.5 * beh.stagger); return false; }
+          if (t > dur) { if (beh.stagger) shockwave(p, gain, 1 + T.shockwave.perStagger * beh.stagger); return false; }
         },
       });
-      if (beh.pulse) for (let i = 1; i <= beh.pulse; i++) at(i * 1.0, () => burst(p, gain * 0.8, radius, { wall }));
+      if (beh.pulse) for (let i = 1; i <= beh.pulse; i++) at(i * T.pulse.interval, () => burst(p, gain * T.pulse.gain, radius, { wall }));
     }
     function cone(gain, dur) {
       const g = screenDir(parse.vessel.gap_clock + rotDeg);
-      const half = rad(clamp((parse.vessel.gap_deg + 20) / 2, 15, 90)) * widen;
+      const C = T.cone;
+      const half = rad(clamp((parse.vessel.gap_deg + C.extraWidthDeg) / 2, C.halfMinDeg, C.halfMaxDeg)) * widen;
       const mouthPt = [origin[0] + g[0] * R, origin[1] + g[1] * R];
       let t = 0;
       actors.push({
         update(dt) {
           t += dt;
           const sgn = sign();
-          const emit = Math.round((420 + 240 * intensity) * gain * dt);
+          const emit = Math.round((C.rate[0] + C.rate[1] * intensity) * gain * dt);
           for (let i = 0; i < emit; i++) {
-            const d = rot(g, (rnd() - 0.5) * 2 * half), sp = 260 + rnd() * 260;
+            const d = rot(g, (rnd() - 0.5) * 2 * half), sp = lerp(C.speed[0], C.speed[1], rnd());
             if (sgn < 0) { const r = R * (2 + rnd() * 2); spawn(m, origin[0] + d[0] * r, origin[1] + d[1] * r, -d[0] * sp * 0.5, -d[1] * sp * 0.5, { ...base, intensity: base.intensity * gain, toward: mouthPt }); }
             else spawn(m, mouthPt[0], mouthPt[1], d[0] * sp, d[1] * sp, { ...base, intensity: base.intensity * gain });
           }
@@ -475,7 +527,8 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
     }
     function ward(gain, dur) {
       const tiers = parse.vessel.kind === "none" ? 1 : parse.vessel.tiers;
-      const wallK = 1 + 0.6 * (beh.wall || 0);
+      const D = T.ward;
+      const wallK = 1 + D.wallStretch * (beh.wall || 0);
       const side = [-fore[1], fore[0]];
       let t = 0;
       actors.push({
@@ -483,14 +536,14 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
           t += dt;
           const sgn = sign();
           for (let s = 0; s < tiers; s++) {
-            const r = R * (1.15 + 0.22 * s) * widen;
-            const emit = Math.round((180 + 80 * intensity) * gain * dt);
+            const r = R * (D.shell[0] + D.shell[1] * s) * widen;
+            const emit = Math.round((D.rate[0] + D.rate[1] * intensity) * gain * dt);
             for (let i = 0; i < emit; i++) {
               const a = rnd() * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
               const x = origin[0] + (side[0] * c * wallK + fore[0] * sn) * r, y = origin[1] + (side[1] * c * wallK + fore[1] * sn) * r;
               const tang = [-(y - origin[1]), x - origin[0]], tl = Math.hypot(...tang) || 1;
-              const turn = 30 * (1 + 3 * Math.abs(spinK)) * (spinK < 0 ? -1 : 1);
-              spawn(m, x, y, (tang[0] / tl) * turn * sgn, (tang[1] / tl) * turn * sgn, { ...base, intensity: base.intensity * gain * 0.7, buoy: m.buoy * 0.2, lifeMul: 0.8, toward: sgn < 0 && !turning ? origin : null });
+              const turn = D.turn * (1 + T.spin.wardTurn * Math.abs(spinK)) * (spinK < 0 ? -1 : 1);
+              spawn(m, x, y, (tang[0] / tl) * turn * sgn, (tang[1] / tl) * turn * sgn, { ...base, intensity: base.intensity * gain * D.gain, buoy: m.buoy * 0.2, lifeMul: 0.8, toward: sgn < 0 && !turning ? origin : null });
             }
           }
           return t <= dur;
@@ -501,21 +554,22 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
     function spray(L, gain) {
       const raw = parse.vessel.kind === "none";
       const g = raw ? null : screenDir(parse.vessel.gap_clock + rotDeg);
-      const caster = [origin[0], origin[1] + R * 3.2];
+      const Y = T.spray;
+      const caster = [origin[0], origin[1] + R * Y.casterDist];
       let t = 0;
       actors.push({
         update(dt) {
           t += dt;
-          const emit = Math.round(500 * L * gain * dt);
+          const emit = Math.round(Y.rate * L * gain * dt);
           for (let i = 0; i < emit; i++) {
             const d = raw ? screenDir(rnd() * 360) : rot(g, (rnd() - 0.5) * 0.9);
             const start = [origin[0] + d[0] * R, origin[1] + d[1] * R];
-            const sp = 180 + rnd() * 200;
+            const sp = lerp(Y.speed[0], Y.speed[1], rnd());
             // spray is visibly weaker: half intensity (SDS §24.6)
-            if (inflow && !raw) spawn(m, start[0], start[1], d[0] * sp * 0.3, d[1] * sp * 0.3, { ...base, intensity: base.intensity * 0.5 * gain, toward: caster, lifeMul: 1.4 });
-            else spawn(m, start[0], start[1], d[0] * sp, d[1] * sp, { ...base, intensity: base.intensity * 0.5 * gain });
+            if (inflow && !raw) spawn(m, start[0], start[1], d[0] * sp * 0.3, d[1] * sp * 0.3, { ...base, intensity: base.intensity * Y.gain * gain, toward: caster, lifeMul: 1.4 });
+            else spawn(m, start[0], start[1], d[0] * sp, d[1] * sp, { ...base, intensity: base.intensity * Y.gain * gain });
           }
-          return t <= 0.6;
+          return t <= Y.dur;
         },
       });
     }
@@ -526,24 +580,25 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
         update(dt) {
           t += dt;
           for (let k = 0; k < n; k++) {
-            const a = t * 3 + (k / n) * Math.PI * 2, r = R * 1.35;
-            spawn(m, origin[0] + Math.cos(a) * r, origin[1] + Math.sin(a) * r, 0, 0, { ...base, intensity: gain, life: 0.35, sizeMul: 1.2, turb: 0, buoy: 0 });
+            const O = T.orbit, a = t * O.speed + (k / n) * Math.PI * 2, r = R * O.radius;
+            spawn(m, origin[0] + Math.cos(a) * r, origin[1] + Math.sin(a) * r, 0, 0, { ...base, intensity: gain, life: O.life, sizeMul: O.size, turb: 0, buoy: 0 });
           }
-          return t <= 3;
+          return t <= T.orbit.dur;
         },
       });
     }
     function fizzle(p, R) {
-      for (let i = 0; i < 70; i++) {
-        const a = rnd() * Math.PI * 2, sp = 40 + rnd() * 160;
-        spawn(m, p[0], p[1], Math.cos(a) * sp, Math.sin(a) * sp, { blend: "alpha", cols: [[42, 33, 25], [60, 50, 40], [107, 93, 79]], alpha: 0.85, size: 7, size1: 3, life: 0.6 + rnd() * 0.5, buoy: 140, turb: 0, drag: 2, shape: 0 });
+      const Z = T.fizzle;
+      for (let i = 0; i < Z.count; i++) {
+        const a = rnd() * Math.PI * 2, sp = lerp(Z.speed[0], Z.speed[1], rnd());
+        spawn(m, p[0], p[1], Math.cos(a) * sp, Math.sin(a) * sp, { blend: "alpha", cols: [[42, 33, 25], [60, 50, 40], [107, 93, 79]], alpha: 0.85, size: 7, size1: 3, life: 0.6 + rnd() * 0.5, buoy: Z.fall, turb: 0, drag: 2, shape: 0 });
       }
     }
     // ---- the charge: ink lights up along the drawn strokes, in order ----
     function charge(strokes, m) {
-      const dur = 0.5;
+      const CH = T.charge, dur = CH.dur;
       const pts = [];
-      for (const s of strokes) for (let i = 0; i < s.pts.length; i += 3) pts.push(s.pts[i]);
+      for (const s of strokes) for (let i = 0; i < s.pts.length; i += CH.every) pts.push(s.pts[i]);
       if (!pts.length) return 0;
       let t = 0, idx = 0;
       actors.push({
@@ -552,7 +607,7 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
           const upto = Math.min(pts.length, Math.ceil((t / dur) * pts.length));
           for (; idx < upto; idx++) {
             const q = pts[idx];
-            spawn(m, q.x, q.y, (rnd() - 0.5) * 12, (rnd() - 0.5) * 12, { cols: [[255, 255, 245], m.cols[1], m.cols[2]], size: 9, size1: 3, life: 0.45 + rnd() * 0.3, turb: 0, buoy: 0, shape: 0, alpha: 0.75, jitter: 0, flicker: 0 });
+            spawn(m, q.x, q.y, (rnd() - 0.5) * 12, (rnd() - 0.5) * 12, { cols: [[255, 255, 245], m.cols[1], m.cols[2]], size: CH.size[0], size1: CH.size[1], life: lerp(CH.life[0], CH.life[1], rnd()), turb: 0, buoy: 0, shape: 0, alpha: CH.alpha, jitter: 0, flicker: 0 });
           }
           return t <= dur;
         },

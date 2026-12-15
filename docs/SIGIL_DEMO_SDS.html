@@ -1578,7 +1578,7 @@ Spray = Potency-before-leak × L × 0.5</p>
 <hr />
 <h2 id="24-visual-effects-procedural-composition">24. Visual effects: procedural composition</h2>
 <blockquote>
-<p><strong>Status:</strong> design, with a web prototype built on the <code>fx_layer</code> branch as a second page of the demo (<code>/fx</code>). As-built notes are in SDS §24.12.</p>
+<p><strong>Status:</strong> design, with a web prototype built on the <code>fx_layer</code> branch as a second page of the demo (<code>/fx</code>). As-built notes are in SDS §24.12; the catalogue of every effect and its tuning numbers is SDS §24.13.</p>
 </blockquote>
 <h3 id="241-the-problem">24.1 The problem</h3>
 <p>Emergent spells rule out authoring an animation per spell. With 7 cores, 21 compounds, both polarities, 8 carriers, 9 modifier behaviours in 3 sectors with counts, tiers, gaps and the hand, the space of readable spells runs into the millions. Most combinations will never have been seen by a designer, but every one must still look like <em>itself</em>.</p>
@@ -1934,4 +1934,467 @@ Spray = Potency-before-leak × L × 0.5</p>
 <p><strong>Tools for review.</strong> <strong>Replay</strong> (R) replays the last cast with the same seed. <strong>Surprise</strong> rolls a random v1 sigil, draws it as ink and Strikes it, as a manual version of the contact-sheet review in SDS §24.9.</p>
 <p><strong>Checked</strong> in headless Chrome (software WebGL and Canvas 2D) on: Ember Dart, Shard Fan with aft spoke (split + shatter), Steam (override), Siphon (Inflow beam), Hailmouth (cone from a mouth), Bulwark (walled ward), curving Lumen shot with flank beads (curve + orbit), and a Span shot with a leak (hops + spray). Not yet checked on a real iPad for frame rate.</p>
 <p><strong>Not in the prototype:</strong> decals (scorch, frost), screen-space distortion, lights, sound, Bloom's growing vines, residue, and the game's 3D framing. Each is a later step of SDS §24.4.</p>
+<h3 id="2413-effect-catalogue-and-tuning-reference">24.13 Effect catalogue and tuning reference</h3>
+<p>Every number an effect uses lives in one of three tables at the top of <code>demo/fx.js</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Table</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FX_TUNE</code></td>
+<td>Timings, rates, speeds, sizes and gains for every rig and operator, grouped by effect (keys below)</td>
+</tr>
+<tr>
+<td><code>MATERIALS</code></td>
+<td>One preset per core: the look and motion of its particles</td>
+</tr>
+<tr>
+<td><code>OVERRIDES</code></td>
+<td>Authored materials that replace the procedural blend for a compound (the fallback chain, SDS §24.5)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Conventions.</strong> Distances are CSS px unless marked <strong>R</strong> (the sigil's outer vessel radius on screen). A pair written <code>[a, b]</code> under "rate" or "count" means <em>a + b × intensity</em>, where intensity = √(potency ÷ 18), clamped 0.55–1.8 (<code>FX_TUNE.intensity</code>). Other pairs are a random range <code>[min, max]</code>. Rates are particles per second; gains multiply brightness and particle count.</p>
+<p><strong>How to tune.</strong>
+1. Run locally (<code>cd demo &amp;&amp; python3 -m http.server</code>) and open <code>index.html?fx</code>, or edit and deploy.
+2. Draw the spell once, or press <strong>🎲 Surprise</strong> until one comes up, then press <strong>↻ Replay</strong> (R) after each edit and reload. Replay reuses the same seed, so only your change differs.
+3. Check the fallback with <code>?fx&amp;canvas2d</code>, and the budget with the device's <em>reduce motion</em> setting on.</p>
+<h4 id="effects-by-trigger">Effects by trigger</h4>
+<table>
+<thead>
+<tr>
+<th>Effect</th>
+<th>Plays when the reading has</th>
+<th>Function in <code>fx.js</code></th>
+<th><code>FX_TUNE</code> keys</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stage dim</td>
+<td>any cast</td>
+<td><code>loop</code></td>
+<td><code>stage.dim</code>, <code>dimIn</code>, <code>dimOut</code></td>
+<td>Dark wash so light reads on paper</td>
+</tr>
+<tr>
+<td>Charge</td>
+<td>any cast (not a Fizzle)</td>
+<td><code>charge</code></td>
+<td><code>charge.*</code></td>
+<td>Your ink lights up in drawing order, then release</td>
+</tr>
+<tr>
+<td>Projectile</td>
+<td>carrier <code>projectile</code> (Ring + Barb)</td>
+<td><code>projectiles</code>, <code>projectileActor</code></td>
+<td><code>projectile.*</code>, <code>stage.reachMin</code>, <code>reachMaxFrac</code></td>
+<td>Count and fan from the split; speed × launch speed × material <code>speed</code>; curve and lob from the barb's angle</td>
+</tr>
+<tr>
+<td>Impact</td>
+<td>a projectile or beam ending</td>
+<td><code>impact</code></td>
+<td><code>impact.*</code></td>
+<td>Outward burst, or an implosion for Inflow; smoke if the material has it</td>
+</tr>
+<tr>
+<td>Beam</td>
+<td>carrier <code>beam</code> (Ring + Lance)</td>
+<td><code>beam</code></td>
+<td><code>beam.*</code> (<code>dur</code>)</td>
+<td>Length from the lance (6 m = full reach); lance bend sweeps it</td>
+</tr>
+<tr>
+<td>Sustained beam</td>
+<td>carrier <code>sustained</code> (Seat + Lance)</td>
+<td><code>beam</code></td>
+<td><code>beam.sustainedDur</code></td>
+<td>The same rig, held</td>
+</tr>
+<tr>
+<td>Burst</td>
+<td>carrier <code>burst</code> (Ring, no form)</td>
+<td><code>burst</code></td>
+<td><code>burst.*</code></td>
+<td>Radius in R; ellipse from stretch; stronger toward the core's offset</td>
+</tr>
+<tr>
+<td>Cone</td>
+<td>carrier <code>cone</code> (Ring + Mouth)</td>
+<td><code>cone</code></td>
+<td><code>cone.*</code> (<code>dur</code>)</td>
+<td>Out of the gap's clock angle, width = gap + <code>extraWidthDeg</code></td>
+</tr>
+<tr>
+<td>Fountain</td>
+<td>carrier <code>fountain</code> (Seat + Mouth)</td>
+<td><code>cone</code></td>
+<td><code>cone.fountainDur</code></td>
+<td>The cone, held</td>
+</tr>
+<tr>
+<td>Ward</td>
+<td>carrier <code>ward</code> (Seat, no form)</td>
+<td><code>ward</code></td>
+<td><code>ward.*</code></td>
+<td>One shell per tier, at <code>shell[0] + shell[1] × tier</code> R</td>
+</tr>
+<tr>
+<td>Sentinel</td>
+<td>carrier <code>sentinel</code> (Seat + Barb)</td>
+<td><code>carrier</code> → <code>ward</code> + <code>projectiles</code></td>
+<td><code>sentinel.*</code></td>
+<td>Small ward plus <code>shots</code> single projectiles</td>
+</tr>
+<tr>
+<td>Leak spray</td>
+<td>gap leak L &gt; 0 (or a raw sigil)</td>
+<td><code>spray</code></td>
+<td><code>spray.*</code></td>
+<td>Rate × L; half intensity; Inflow heads back to the caster, <code>casterDist</code> R below</td>
+</tr>
+<tr>
+<td>Split</td>
+<td>fore Spoke</td>
+<td><code>projectiles</code></td>
+<td>—</td>
+<td>Count and spread come straight from the reading</td>
+</tr>
+<tr>
+<td>Shatter</td>
+<td>aft Spoke</td>
+<td><code>impact</code></td>
+<td><code>shatter.*</code></td>
+<td>n + 1 small projectiles fanned ±<code>fan</code> rad</td>
+</tr>
+<tr>
+<td>Widen</td>
+<td>flank Spoke</td>
+<td>everywhere</td>
+<td><code>modifiers.widen</code></td>
+<td>Width and area × (1 + widen × n)</td>
+</tr>
+<tr>
+<td>Echo</td>
+<td>fore Bead</td>
+<td><code>compose</code></td>
+<td><code>echo.*</code></td>
+<td>The whole cast again, <code>interval</code> s apart, × <code>falloff</code> each</td>
+</tr>
+<tr>
+<td>Pulse</td>
+<td>aft Bead</td>
+<td><code>impact</code>, <code>burst</code></td>
+<td><code>pulse.*</code></td>
+<td>Impact again, <code>interval</code> s apart</td>
+</tr>
+<tr>
+<td>Orbit</td>
+<td>flank Bead</td>
+<td><code>orbit</code></td>
+<td><code>orbit.*</code></td>
+<td>Motes circling the sigil</td>
+</tr>
+<tr>
+<td>Brace</td>
+<td>fore Bar</td>
+<td><code>projectileActor</code>, <code>impact</code></td>
+<td><code>modifiers.brace</code>, <code>projectile.braceHead</code>, <code>impact.braceSpeed</code></td>
+<td>Slower (× brace per bar), bigger head, harder impact</td>
+</tr>
+<tr>
+<td>Stagger</td>
+<td>aft Bar</td>
+<td><code>shockwave</code></td>
+<td><code>shockwave.*</code></td>
+<td>Expanding rings, larger per bar</td>
+</tr>
+<tr>
+<td>Wall</td>
+<td>flank Bar</td>
+<td><code>burst</code>, <code>ward</code></td>
+<td><code>burst.wallStretch</code>, <code>ward.wallStretch</code></td>
+<td>Stretched sideways across fore</td>
+</tr>
+<tr>
+<td>Spin</td>
+<td>rotation past the dead zone</td>
+<td><code>projectileActor</code>, <code>beam</code>, <code>burst</code>, <code>impact</code>, <code>ward</code></td>
+<td><code>spin.*</code></td>
+<td>Corkscrew trail, beam sweep at 2ρ °/s, pinwheel bursts, faster wards</td>
+</tr>
+<tr>
+<td>Inflow</td>
+<td>ccw vessel</td>
+<td>all rigs (<code>toward</code>)</td>
+<td>—</td>
+<td>Particles steered back to the sigil</td>
+</tr>
+<tr>
+<td>Turning</td>
+<td>mixed directions</td>
+<td>all rigs (<code>sign</code>)</td>
+<td>—</td>
+<td>Flips direction every half second</td>
+</tr>
+<tr>
+<td>Quality noise</td>
+<td>Q &lt; 1</td>
+<td><code>compose</code></td>
+<td><code>quality.*</code></td>
+<td>Jitter (px) and flicker × (1 − Q)</td>
+</tr>
+<tr>
+<td>Masterwork</td>
+<td>Q ≥ 0.95</td>
+<td><code>projectileActor</code></td>
+<td><code>projectile.masterworkSparks</code></td>
+<td>Gold sparks on the trail</td>
+</tr>
+<tr>
+<td>Hand</td>
+<td>hot / cold temperament</td>
+<td><code>compose</code></td>
+<td><code>hand.*</code></td>
+<td>Brightness ×; speed already comes from the reading</td>
+</tr>
+<tr>
+<td>Material sparks</td>
+<td>material <code>spark</code> &gt; 0</td>
+<td><code>projectileActor</code></td>
+<td><code>sparks.*</code></td>
+<td>Chance per frame of a small bright spark</td>
+</tr>
+<tr>
+<td>Smoke</td>
+<td>material <code>smoke</code> &gt; 0</td>
+<td><code>projectileActor</code>, <code>impact</code></td>
+<td><code>projectile.smokeAlpha</code>, <code>impact.smokePuffs</code></td>
+<td>Dark alpha particles, drawn under the glow</td>
+</tr>
+<tr>
+<td>Fizzle</td>
+<td>Q &lt; 0.25</td>
+<td><code>fizzle</code></td>
+<td><code>fizzle.*</code></td>
+<td>Grey ink spatter only; nothing else plays</td>
+</tr>
+<tr>
+<td>Budget</td>
+<td>always</td>
+<td><code>spawn</code></td>
+<td><code>stage.max*</code>, <code>thinFrom</code></td>
+<td>Emission thins past <code>thinFrom</code> × cap</td>
+</tr>
+</tbody>
+</table>
+<h4 id="material-fields">Material fields</h4>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>cols</code></td>
+<td>Three RGB colours a particle passes through over its life: birth → middle → death</td>
+</tr>
+<tr>
+<td><code>shape</code></td>
+<td>0 soft glow · 1 shard · 2 ring · 3 streak (stretched along its motion) · 4 leaf</td>
+</tr>
+<tr>
+<td><code>size</code></td>
+<td><code>[at birth, at death]</code>, px before <code>stage.sizeScale</code></td>
+</tr>
+<tr>
+<td><code>life</code></td>
+<td>Random lifetime range, seconds</td>
+</tr>
+<tr>
+<td><code>buoy</code></td>
+<td>Vertical pull, px/s² (negative rises, like fire; positive falls, like frost)</td>
+</tr>
+<tr>
+<td><code>turb</code></td>
+<td>Turbulence strength (noise-field push), px/s²</td>
+</tr>
+<tr>
+<td><code>drag</code></td>
+<td>How fast particles slow (per second)</td>
+</tr>
+<tr>
+<td><code>flicker</code></td>
+<td>0–1 random brightness loss per frame</td>
+</tr>
+<tr>
+<td><code>speed</code></td>
+<td>Projectile speed ×</td>
+</tr>
+<tr>
+<td><code>smoke</code></td>
+<td>Chance per frame of a smoke puff on a projectile; also enables impact smoke</td>
+</tr>
+<tr>
+<td><code>spark</code></td>
+<td>Chance per frame of a bright spark on a projectile</td>
+</tr>
+<tr>
+<td><code>hop</code></td>
+<td>Particles move in jumps instead of smoothly (Span)</td>
+</tr>
+<tr>
+<td><code>blend</code>, <code>alpha</code></td>
+<td>Overrides only: <code>"alpha"</code> for opaque things like steam (default additive glow), and their opacity</td>
+</tr>
+</tbody>
+</table>
+<h4 id="material-presets-current-values">Material presets (current values)</h4>
+<table>
+<thead>
+<tr>
+<th>Core</th>
+<th>Colours (birth → death)</th>
+<th>Shape</th>
+<th>Size</th>
+<th>Life (s)</th>
+<th>Buoy</th>
+<th>Turb</th>
+<th>Drag</th>
+<th>Flicker</th>
+<th>Speed</th>
+<th>Smoke</th>
+<th>Spark</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ember</td>
+<td>pale gold → orange → dark red</td>
+<td>glow</td>
+<td>15 → 4</td>
+<td>0.45–0.9</td>
+<td>−90</td>
+<td>70</td>
+<td>1.6</td>
+<td>0.5</td>
+<td>1.0</td>
+<td>0.25</td>
+<td>0.2</td>
+</tr>
+<tr>
+<td>Rime</td>
+<td>white → ice blue → deep blue</td>
+<td>shard</td>
+<td>9 → 5</td>
+<td>0.6–1.2</td>
+<td>35</td>
+<td>6</td>
+<td>2.4</td>
+<td>0.05</td>
+<td>0.8</td>
+<td>0.1</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Force</td>
+<td>pale blue → indigo → navy</td>
+<td>ring</td>
+<td>12 → 18</td>
+<td>0.3–0.55</td>
+<td>0</td>
+<td>0</td>
+<td>3.5</td>
+<td>0</td>
+<td>1.35</td>
+<td>0</td>
+<td>0.3</td>
+</tr>
+<tr>
+<td>Gale</td>
+<td>mint → teal → deep teal</td>
+<td>streak</td>
+<td>10 → 6</td>
+<td>0.7–1.4</td>
+<td>−10</td>
+<td>160</td>
+<td>0.7</td>
+<td>0</td>
+<td>1.15</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Lumen</td>
+<td>white → gold → amber</td>
+<td>glow</td>
+<td>22 → 8</td>
+<td>0.5–1.0</td>
+<td>0</td>
+<td>4</td>
+<td>4</td>
+<td>0.15</td>
+<td>1.2</td>
+<td>0</td>
+<td>0.15</td>
+</tr>
+<tr>
+<td>Bloom</td>
+<td>pale green → green → dark green</td>
+<td>leaf</td>
+<td>9 → 7</td>
+<td>0.8–1.5</td>
+<td>20</td>
+<td>25</td>
+<td>1.8</td>
+<td>0</td>
+<td>0.75</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Span</td>
+<td>lilac → violet → deep purple</td>
+<td>ring (hops)</td>
+<td>8 → 14</td>
+<td>0.35–0.7</td>
+<td>0</td>
+<td>0</td>
+<td>2</td>
+<td>0.3</td>
+<td>1.1</td>
+<td>0</td>
+<td>0.1</td>
+</tr>
+</tbody>
+</table>
+<p>Compounds blend the two presets by drawn area: numbers and colours interpolate; <code>shape</code> and <code>hop</code> come from the larger core.</p>
+<h4 id="overrides-current">Overrides (current)</h4>
+<table>
+<thead>
+<tr>
+<th>Compound</th>
+<th>Look</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Steam</td>
+<td>White-to-grey soft puffs, alpha-blended (not glowing), large (18 → 30), rising, turbulent</td>
+</tr>
+<tr>
+<td>Hardlight</td>
+<td>White-blue crisp streaks, fast, high drag, sparky</td>
+</tr>
+</tbody>
+</table>
+<p>To add one: add an entry to <code>OVERRIDES</code> keyed by the compound's name in lower case without spaces (<code>gravitywell</code>, <code>cinderseed</code>), with the material fields above. It replaces the blend for every carrier of that compound. Per-carrier or per-spell hero effects (SDS §24.5, steps 1–2) aren't in the prototype yet.</p>
 </main></body></html>

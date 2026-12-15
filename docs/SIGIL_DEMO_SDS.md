@@ -736,7 +736,7 @@ All in `TUNE` (or beside it) in `engine.js`. SRS values are unchanged; demo valu
 
 ## 24. Visual effects: procedural composition
 
-> **Status:** design, with a web prototype built on the `fx_layer` branch as a second page of the demo (`/fx`). As-built notes are in SDS §24.12.
+> **Status:** design, with a web prototype built on the `fx_layer` branch as a second page of the demo (`/fx`). As-built notes are in SDS §24.12; the catalogue of every effect and its tuning numbers is SDS §24.13.
 
 ### 24.1 The problem
 
@@ -908,3 +908,97 @@ WebGL 1 was chosen over WebGL 2 for the widest support; nothing in the prototype
 **Checked** in headless Chrome (software WebGL and Canvas 2D) on: Ember Dart, Shard Fan with aft spoke (split + shatter), Steam (override), Siphon (Inflow beam), Hailmouth (cone from a mouth), Bulwark (walled ward), curving Lumen shot with flank beads (curve + orbit), and a Span shot with a leak (hops + spray). Not yet checked on a real iPad for frame rate.
 
 **Not in the prototype:** decals (scorch, frost), screen-space distortion, lights, sound, Bloom's growing vines, residue, and the game's 3D framing. Each is a later step of SDS §24.4.
+
+### 24.13 Effect catalogue and tuning reference
+
+Every number an effect uses lives in one of three tables at the top of `demo/fx.js`:
+
+| Table | What it holds |
+|---|---|
+| `FX_TUNE` | Timings, rates, speeds, sizes and gains for every rig and operator, grouped by effect (keys below) |
+| `MATERIALS` | One preset per core: the look and motion of its particles |
+| `OVERRIDES` | Authored materials that replace the procedural blend for a compound (the fallback chain, SDS §24.5) |
+
+**Conventions.** Distances are CSS px unless marked **R** (the sigil's outer vessel radius on screen). A pair written `[a, b]` under "rate" or "count" means *a + b × intensity*, where intensity = √(potency ÷ 18), clamped 0.55–1.8 (`FX_TUNE.intensity`). Other pairs are a random range `[min, max]`. Rates are particles per second; gains multiply brightness and particle count.
+
+**How to tune.**
+1. Run locally (`cd demo && python3 -m http.server`) and open `index.html?fx`, or edit and deploy.
+2. Draw the spell once, or press **🎲 Surprise** until one comes up, then press **↻ Replay** (R) after each edit and reload. Replay reuses the same seed, so only your change differs.
+3. Check the fallback with `?fx&canvas2d`, and the budget with the device's *reduce motion* setting on.
+
+#### Effects by trigger
+
+| Effect | Plays when the reading has | Function in `fx.js` | `FX_TUNE` keys | Notes |
+|---|---|---|---|---|
+| Stage dim | any cast | `loop` | `stage.dim`, `dimIn`, `dimOut` | Dark wash so light reads on paper |
+| Charge | any cast (not a Fizzle) | `charge` | `charge.*` | Your ink lights up in drawing order, then release |
+| Projectile | carrier `projectile` (Ring + Barb) | `projectiles`, `projectileActor` | `projectile.*`, `stage.reachMin`, `reachMaxFrac` | Count and fan from the split; speed × launch speed × material `speed`; curve and lob from the barb's angle |
+| Impact | a projectile or beam ending | `impact` | `impact.*` | Outward burst, or an implosion for Inflow; smoke if the material has it |
+| Beam | carrier `beam` (Ring + Lance) | `beam` | `beam.*` (`dur`) | Length from the lance (6 m = full reach); lance bend sweeps it |
+| Sustained beam | carrier `sustained` (Seat + Lance) | `beam` | `beam.sustainedDur` | The same rig, held |
+| Burst | carrier `burst` (Ring, no form) | `burst` | `burst.*` | Radius in R; ellipse from stretch; stronger toward the core's offset |
+| Cone | carrier `cone` (Ring + Mouth) | `cone` | `cone.*` (`dur`) | Out of the gap's clock angle, width = gap + `extraWidthDeg` |
+| Fountain | carrier `fountain` (Seat + Mouth) | `cone` | `cone.fountainDur` | The cone, held |
+| Ward | carrier `ward` (Seat, no form) | `ward` | `ward.*` | One shell per tier, at `shell[0] + shell[1] × tier` R |
+| Sentinel | carrier `sentinel` (Seat + Barb) | `carrier` → `ward` + `projectiles` | `sentinel.*` | Small ward plus `shots` single projectiles |
+| Leak spray | gap leak L > 0 (or a raw sigil) | `spray` | `spray.*` | Rate × L; half intensity; Inflow heads back to the caster, `casterDist` R below |
+| Split | fore Spoke | `projectiles` | — | Count and spread come straight from the reading |
+| Shatter | aft Spoke | `impact` | `shatter.*` | n + 1 small projectiles fanned ±`fan` rad |
+| Widen | flank Spoke | everywhere | `modifiers.widen` | Width and area × (1 + widen × n) |
+| Echo | fore Bead | `compose` | `echo.*` | The whole cast again, `interval` s apart, × `falloff` each |
+| Pulse | aft Bead | `impact`, `burst` | `pulse.*` | Impact again, `interval` s apart |
+| Orbit | flank Bead | `orbit` | `orbit.*` | Motes circling the sigil |
+| Brace | fore Bar | `projectileActor`, `impact` | `modifiers.brace`, `projectile.braceHead`, `impact.braceSpeed` | Slower (× brace per bar), bigger head, harder impact |
+| Stagger | aft Bar | `shockwave` | `shockwave.*` | Expanding rings, larger per bar |
+| Wall | flank Bar | `burst`, `ward` | `burst.wallStretch`, `ward.wallStretch` | Stretched sideways across fore |
+| Spin | rotation past the dead zone | `projectileActor`, `beam`, `burst`, `impact`, `ward` | `spin.*` | Corkscrew trail, beam sweep at 2ρ °/s, pinwheel bursts, faster wards |
+| Inflow | ccw vessel | all rigs (`toward`) | — | Particles steered back to the sigil |
+| Turning | mixed directions | all rigs (`sign`) | — | Flips direction every half second |
+| Quality noise | Q < 1 | `compose` | `quality.*` | Jitter (px) and flicker × (1 − Q) |
+| Masterwork | Q ≥ 0.95 | `projectileActor` | `projectile.masterworkSparks` | Gold sparks on the trail |
+| Hand | hot / cold temperament | `compose` | `hand.*` | Brightness ×; speed already comes from the reading |
+| Material sparks | material `spark` > 0 | `projectileActor` | `sparks.*` | Chance per frame of a small bright spark |
+| Smoke | material `smoke` > 0 | `projectileActor`, `impact` | `projectile.smokeAlpha`, `impact.smokePuffs` | Dark alpha particles, drawn under the glow |
+| Fizzle | Q < 0.25 | `fizzle` | `fizzle.*` | Grey ink spatter only; nothing else plays |
+| Budget | always | `spawn` | `stage.max*`, `thinFrom` | Emission thins past `thinFrom` × cap |
+
+#### Material fields
+
+| Field | Meaning |
+|---|---|
+| `cols` | Three RGB colours a particle passes through over its life: birth → middle → death |
+| `shape` | 0 soft glow · 1 shard · 2 ring · 3 streak (stretched along its motion) · 4 leaf |
+| `size` | `[at birth, at death]`, px before `stage.sizeScale` |
+| `life` | Random lifetime range, seconds |
+| `buoy` | Vertical pull, px/s² (negative rises, like fire; positive falls, like frost) |
+| `turb` | Turbulence strength (noise-field push), px/s² |
+| `drag` | How fast particles slow (per second) |
+| `flicker` | 0–1 random brightness loss per frame |
+| `speed` | Projectile speed × |
+| `smoke` | Chance per frame of a smoke puff on a projectile; also enables impact smoke |
+| `spark` | Chance per frame of a bright spark on a projectile |
+| `hop` | Particles move in jumps instead of smoothly (Span) |
+| `blend`, `alpha` | Overrides only: `"alpha"` for opaque things like steam (default additive glow), and their opacity |
+
+#### Material presets (current values)
+
+| Core | Colours (birth → death) | Shape | Size | Life (s) | Buoy | Turb | Drag | Flicker | Speed | Smoke | Spark |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Ember | pale gold → orange → dark red | glow | 15 → 4 | 0.45–0.9 | −90 | 70 | 1.6 | 0.5 | 1.0 | 0.25 | 0.2 |
+| Rime | white → ice blue → deep blue | shard | 9 → 5 | 0.6–1.2 | 35 | 6 | 2.4 | 0.05 | 0.8 | 0.1 | 0 |
+| Force | pale blue → indigo → navy | ring | 12 → 18 | 0.3–0.55 | 0 | 0 | 3.5 | 0 | 1.35 | 0 | 0.3 |
+| Gale | mint → teal → deep teal | streak | 10 → 6 | 0.7–1.4 | −10 | 160 | 0.7 | 0 | 1.15 | 0 | 0 |
+| Lumen | white → gold → amber | glow | 22 → 8 | 0.5–1.0 | 0 | 4 | 4 | 0.15 | 1.2 | 0 | 0.15 |
+| Bloom | pale green → green → dark green | leaf | 9 → 7 | 0.8–1.5 | 20 | 25 | 1.8 | 0 | 0.75 | 0 | 0 |
+| Span | lilac → violet → deep purple | ring (hops) | 8 → 14 | 0.35–0.7 | 0 | 0 | 2 | 0.3 | 1.1 | 0 | 0.1 |
+
+Compounds blend the two presets by drawn area: numbers and colours interpolate; `shape` and `hop` come from the larger core.
+
+#### Overrides (current)
+
+| Compound | Look |
+|---|---|
+| Steam | White-to-grey soft puffs, alpha-blended (not glowing), large (18 → 30), rising, turbulent |
+| Hardlight | White-blue crisp streaks, fast, high drag, sparky |
+
+To add one: add an entry to `OVERRIDES` keyed by the compound's name in lower case without spaces (`gravitywell`, `cinderseed`), with the material fields above. It replaces the blend for every carrier of that compound. Per-carrier or per-spell hero effects (SDS §24.5, steps 1–2) aren't in the prototype yet.

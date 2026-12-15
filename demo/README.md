@@ -17,6 +17,9 @@ from quality). **↻ Replay** (R) plays the last cast again; **🎲 Surprise** d
 random sigil. Uses WebGL where available and falls back to Canvas 2D (force it with
 `?fx&canvas2d`). Locally, open `index.html?fx`.
 
+To fine-tune the effects, every number is in `FX_TUNE`, `MATERIALS` and `OVERRIDES` at the top of
+`fx.js`; the catalogue of which effect uses which key is SDS §24.13.
+
 ## Using it
 
 1. **Ink on** (default): draw with the Apple Pencil or a finger. Once the Pencil has touched
