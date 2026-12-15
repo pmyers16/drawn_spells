@@ -1,6 +1,6 @@
 // Known-answer tests: ideal specs (and the doc's distortions) drawn as strokes, read back.
 // Run: node demo/tests/run.js
-import { sigilStrokes, applyFlaws, toScreenStrokes, specFromAttributes, randomAttributes } from "../sigil.js";
+import { sigilStrokes, applyFlaws, toScreenStrokes, specFromAttributes, randomAttributes, clock, tangentCw } from "../sigil.js";
 import { read, expectedFromSpec, summarize } from "../engine.js";
 import { plainText, spellName, isDiscovery } from "../describe.js";
 import { pageFromReading, strokesFromPage, specFromParse, castFromPage, signatureOf } from "../book.js";
@@ -8,6 +8,7 @@ import { pageFromReading, strokesFromPage, specFromParse, castFromPage, signatur
 const SHORT = 800, R = SHORT * 0.25; // Arm class radius in px
 let pass = 0, fail = 0;
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const ok = (name, cond, detail = "") => { cond ? pass++ : fail++; console.log(`${cond ? "✓" : "✗"} ${name}${detail ? "\n    " + detail : ""}`); };
 
 function draw(spec, flaw, opts = {}) {
   const outer = spec.vessel === "none" ? 0.7 : 1 + 0.2 * ((spec.tiers || 1) - 1);
@@ -94,8 +95,30 @@ for (let i = 0; i < 24; i++) {
   const a = randomAttributes(rnd);
   check(`random #${i} (${a.vessel} t${a.tiers} ${a.core1}${a.core2 !== "none" ? "+" + a.core2 : ""} ${a.form} gap:${a.gap})`, specFromAttributes(a));
 }
+// --- rim marks as people draw them (a field report: a long-stemmed barb read as a lance) ---
+{
+  const mark = (theta, parts) => {
+    const u = clock(theta, 1), t = tangentCw(theta);
+    const P = (d, w = 0) => [u[0] * (1 + d) + t[0] * w, u[1] * (1 + d) + t[1] * w];
+    return parts(P).map((pts) => ({ kind: "line", role: "rim", pts }));
+  };
+  const base = sigilStrokes({ vessel: "ring", cores: [["ember", 1, [0.06, 0]]], rim: [] });
+  const cases = [
+    ["long-stemmed barb, separate lopsided head", "barb", mark(30, (P) => [[P(-0.05), P(0.3, 0.01), P(0.6)], [P(0.48, -0.2), P(0.6), P(0.5, 0.04)]])],
+    ["long-stemmed barb, one stroke, one arm", "barb", mark(30, (P) => [[P(-0.05), P(0.3, 0.01), P(0.6), P(0.49, -0.19)]])],
+    ["very long barb", "barb", mark(320, (P) => [[P(0), P(0.9)], [P(0.78, 0.13), P(0.9), P(0.78, -0.13)]])],
+    ["lance leaning off the radial", "lance", mark(30, (P) => [[P(0), P(0.4, 0.15), P(0.8, 0.3)]])],
+    ["curved lance", "lance", mark(0, (P) => [[P(0), P(0.5, 0.1), P(1.0, 0.35)]])],
+    ["shaky straight lance", "lance", mark(0, (P) => [[P(0), P(0.2, 0.02), P(0.4, -0.015), P(0.6, 0.02), P(0.8, -0.01)]])],
+  ];
+  for (const [name, want, strokes] of cases) {
+    const r = read(toScreenStrokes([...base, ...strokes], 500, 450, R), { shortSide: SHORT });
+    const got = r.ok ? r.parse.rim.map((m) => m.mark).join(",") : r.reason;
+    ok(`${name} → ${want}`, got === want, `got ${got}`);
+  }
+}
+
 // --- spellbook and words ---
-const ok = (name, cond, detail = "") => { cond ? pass++ : fail++; console.log(`${cond ? "✓" : "✗"} ${name}${detail ? "\n    " + detail : ""}`); };
 const bookSpecs = [
   { vessel: "ring", cores: [["ember"]], rim: [["barb", 0]] },
   { vessel: "ring", tiers: 2, cores: [["rime", 0.85, [-0.2, 0.04]], ["force", 0.62, [0.22, -0.06]]], rim: [["barb", 0], ["spoke", -28], ["spoke", 28]] },

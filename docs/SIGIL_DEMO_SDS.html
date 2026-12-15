@@ -546,7 +546,7 @@ h4{font-size:18px;margin:28px 0 6px}
 </tr>
 <tr>
 <td><strong>Barb</strong></td>
-<td>Tangential spread in the outer 35% over 0.35 × radial length, and length 0.15–0.8</td>
+<td>A <strong>head at the tip</strong>: ink within max(0.22, 0.3 × length) of the tip strays more than max(0.09, 0.2 × min(length, 0.5)) sideways from the stem's own direction (the principal axis of the inner 60%); length 0.15–1.3</td>
 </tr>
 <tr>
 <td><strong>Lance</strong></td>
@@ -562,6 +562,7 @@ h4{font-size:18px;margin:28px 0 6px}
 </tr>
 </tbody>
 </table>
+<p><strong>Decision: measure a barb's head at the tip, across the stem.</strong> The first rule compared the head's width with the whole mark's length, so a long-stemmed barb, or a small one-sided head, read as a Lance (a field report from the iPad: an Ember barb at 1 o'clock became a beam). Measuring sideways spread near the tip, against the stem's own direction, ignores stem length and head style, and still rejects a Lance that leans off the radial or curves (it stays on its line). The barb's quality template is also built with the drawn stem length and an ideal head, since the SRS fixes no stem length.</p>
 <p><strong>Decision: rules, not templates, for identity.</strong> Spoke and Lance are both straight lines; only length tells them apart, and a similarity fit throws length away. The rules mirror the SRS's own descriptions ("short radial tick", "long straight line … no head", "line parallel to the rim"). Templates are still fitted (similarity ICP against <code>rimMark()</code> at that angle) to give each mark's <strong>q</strong> and the overlay.</p>
 <p>The 0.45 Spoke / Lance threshold sits between the renderer's spoke (0.2) and its shortest lance in the figures (0.7 × length), and still holds on three-tier sigils, where marks shrink to 1 / 1.4 in outer-radius units.</p>
 <h3 id="103-lance-parameters">10.3 Lance parameters</h3>
@@ -1034,12 +1035,16 @@ Spray = Potency-before-leak × L × 0.5</p>
 <td>For four sigils: stored ink, redrawn at a different screen size, reads as the same spell; the trace guide rebuilt from the parse reads the same; a book cast is Arm class with Q unchanged</td>
 </tr>
 <tr>
+<td>Rim marks as drawn</td>
+<td>Long-stemmed and one-armed barbs read as barbs; leaning, curved and shaky lances stay lances</td>
+</tr>
+<tr>
 <td>Words</td>
 <td>Plain text and names for 40 random sigils (no gaps or undefined parts); §20.2 rule (plain dart no, Shard Fan yes); the generated name of a two-tier Shard Fan</td>
 </tr>
 </tbody>
 </table>
-<p><strong>Result:</strong> 66 of 66 pass. Most sigils read in 70–300 ms in Node; two-core compounds take up to about 1.2 s (heart segmentation dominates).</p>
+<p><strong>Result:</strong> 72 of 72 pass. Most sigils read in 70–300 ms in Node; two-core compounds take up to about 1.2 s (heart segmentation dominates).</p>
 <h3 id="172-bugs-the-tests-found">17.2 Bugs the tests found</h3>
 <p>The first run passed 35 of 49. Each fix is now a design rule above:</p>
 <ol>
