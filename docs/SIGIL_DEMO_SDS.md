@@ -347,10 +347,12 @@ Each group is measured in a frame at its centroid's clock angle θ: *u* is the d
 |---|---|
 | **Bead** | A dot between −0.05 and 0.5 outside the boundary |
 | **Bar** | Tangential extent over 1.4 × radial extent, and radial extent under 0.14 |
-| **Barb** | Tangential spread in the outer 35% over 0.35 × radial length, and length 0.15–0.8 |
+| **Barb** | A **head at the tip**: ink within max(0.22, 0.3 × length) of the tip strays more than max(0.09, 0.2 × min(length, 0.5)) sideways from the stem's own direction (the principal axis of the inner 60%); length 0.15–1.3 |
 | **Lance** | Straight, radial length ≥ **0.45** |
 | **Spoke** | Straight, radial length 0.05–0.45 |
 | stray | Anything else, or template ε over 0.45 |
+
+**Decision: measure a barb's head at the tip, across the stem.** The first rule compared the head's width with the whole mark's length, so a long-stemmed barb, or a small one-sided head, read as a Lance (a field report from the iPad: an Ember barb at 1 o'clock became a beam). Measuring sideways spread near the tip, against the stem's own direction, ignores stem length and head style, and still rejects a Lance that leans off the radial or curves (it stays on its line). The barb's quality template is also built with the drawn stem length and an ideal head, since the SRS fixes no stem length.
 
 **Decision: rules, not templates, for identity.** Spoke and Lance are both straight lines; only length tells them apart, and a similarity fit throws length away. The rules mirror the SRS's own descriptions ("short radial tick", "long straight line … no head", "line parallel to the rim"). Templates are still fitted (similarity ICP against `rimMark()` at that angle) to give each mark's **q** and the overlay.
 
@@ -558,9 +560,10 @@ The SRS's suggested next step is to treat its figures as known-answer tests ("a 
 | Real-hand traits | The §12 measure-figure distortion (shear, stretch, rotate, wobble); a ring drawn in two strokes **with the core drawn first** |
 | Round-trip | 24 seeded random crafted sigils |
 | Spellbook | For four sigils: stored ink, redrawn at a different screen size, reads as the same spell; the trace guide rebuilt from the parse reads the same; a book cast is Arm class with Q unchanged |
+| Rim marks as drawn | Long-stemmed and one-armed barbs read as barbs; leaning, curved and shaky lances stay lances |
 | Words | Plain text and names for 40 random sigils (no gaps or undefined parts); §20.2 rule (plain dart no, Shard Fan yes); the generated name of a two-tier Shard Fan |
 
-**Result:** 66 of 66 pass. Most sigils read in 70–300 ms in Node; two-core compounds take up to about 1.2 s (heart segmentation dominates).
+**Result:** 72 of 72 pass. Most sigils read in 70–300 ms in Node; two-core compounds take up to about 1.2 s (heart segmentation dominates).
 
 ### 17.2 Bugs the tests found
 

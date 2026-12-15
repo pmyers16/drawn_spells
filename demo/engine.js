@@ -298,6 +298,22 @@ for (const c of CORES) {
   const sc = strokes.map((s) => ({ ...s, pts: s.pts.map((p) => mul(p, 1 / R)), r: (s.r || 0) / R }));
   CORE_TEMPLATES[c] = { strokes: sc, pts: strokesToPoints(sc, 0.035), R };
 }
+// A barb's stem may be any length (the SRS fixes none): fit a template with the drawn stem
+// and a head of the ideal proportions, so a long stem isn't scored as a flaw.
+function barbTemplate(g, theta, r0, kind) {
+  const pts = g.flatMap((s) => s.F);
+  const u = clock(theta, 1), t = [Math.cos(rad(theta)), -Math.sin(rad(theta))];
+  const b = vesselBoundary(kind, theta, 1);
+  const L = Math.max(0.15, Math.max(...pts.map((p) => p[0] * u[0] + p[1] * u[1] - b)) - 0.04);
+  const h = Math.min(L, 0.42);
+  const P = (d, w = 0) => [u[0] * (r0 + d) + t[0] * w, u[1] * (r0 + d) + t[1] * w];
+  const tip = P(L);
+  const st = [
+    { kind: "line", pts: [P(0), tip] },
+    { kind: "line", pts: [P(L - (0.14 / 0.42) * h, (0.13 / 0.42) * h), tip, P(L - (0.14 / 0.42) * h, -(0.13 / 0.42) * h)] },
+  ];
+  return { strokes: st, pts: strokesToPoints(st, 0.015) };
+}
 function rimTemplate(kind, theta, r0) {
   const st = rimMark(kind, theta, r0);
   return { strokes: st, pts: strokesToPoints(st, 0.015) };
@@ -858,11 +874,10 @@ function classifyRim(g, kind) {
   const b = vesselBoundary(kind, theta, 1);
   const A = pts.map((p) => p[0] * u[0] + p[1] * u[1] - b), Tw = pts.map((p) => p[0] * t[0] + p[1] * t[1]);
   const amax = Math.max(...A), amin = Math.min(...A), dU = amax - amin, dT = Math.max(...Tw) - Math.min(...Tw);
-  const tip = Tw.filter((_, i) => A[i] > amax - 0.35 * dU);
-  const spread = tip.length ? Math.max(...tip) - Math.min(...tip) : 0;
+  const head = headSpread(pts, A, amin, dU);
   let mark;
   if (dT > 1.4 * dU && dU < 0.14) mark = "bar";
-  else if (spread > 0.35 * dU && dU > 0.15 && dU < 0.8) mark = "barb";
+  else if (dU > 0.15 && dU < 1.3 && head > Math.max(0.09, 0.2 * Math.min(dU, 0.5))) mark = "barb";
   else if (dU >= 0.45) mark = "lance";
   else if (dU > 0.05) mark = "spoke";
   else mark = "stray";
@@ -877,11 +892,35 @@ function classifyRim(g, kind) {
   if (m.eps > 0.45) return { mark: "stray" };
   return m;
 }
+// A barb's head, measured at its tip: how far the ink near the tip strays sideways from the
+// stem's own direction. Independent of stem length, of a one-sided or separate head, and of
+// a mark that leans off the radial (all of which a lance can't fake: it stays on its line).
+function headSpread(pts, A, amin, dU) {
+  const inner = pts.filter((_, i) => A[i] < amin + 0.6 * dU);
+  if (inner.length < 3) return 0;
+  const c = centroid(inner);
+  let sxx = 0, sxy = 0, syy = 0;
+  for (const p of inner) { const d = sub(p, c); sxx += d[0] * d[0]; sxy += d[0] * d[1]; syy += d[1] * d[1]; }
+  const ang = 0.5 * Math.atan2(2 * sxy, sxx - syy);
+  const perp = [-Math.sin(ang), Math.cos(ang)];
+  let ti = 0;
+  for (let i = 1; i < A.length; i++) if (A[i] > A[ti]) ti = i;
+  const tip = pts[ti], reach = Math.max(0.22, 0.3 * dU);
+  let lo = 0, hi = 0;
+  for (const p of pts) {
+    if (dist(p, tip) > reach) continue;
+    const w = (p[0] - tip[0]) * perp[0] + (p[1] - tip[1]) * perp[1];
+    lo = Math.min(lo, w); hi = Math.max(hi, w);
+  }
+  return hi - lo;
+}
+
 function markFromGroup(g, mark, kind, theta = null) {
   const pts = g.flatMap((s) => (s.isDot ? [s.Fc] : s.F));
   const th = theta ?? clockOf(centroid(pts));
   const r0 = vesselBoundary(kind, th, 1) + 0.04;
-  const tpl = rimTemplate(mark, th, r0);
+  let tpl = rimTemplate(mark, th, r0);
+  if (mark === "barb") tpl = barbTemplate(g, th, r0, kind);
   let fit = null, eps = 0;
   if (mark === "bead") {
     const c = centroid(pts), tc = tpl.pts[0];
