@@ -776,23 +776,37 @@ A core is not a look. It is a vector over seven **channels**, one per room resou
 | Force | mass +1 | mass (Crush) |
 | Gale | air +1 | air (Vacuum) |
 | Lumen | light +1 | light (Darkness) |
-| Bloom | life +1, heat +0.2 | life (Siphon) |
+| Bloom | life +1, heat +0.5 (living things are warm) | life (Siphon) |
 | Span | space +1 | space (Recall) |
 
 A rig emits particles of each core in the ratio of the drawn areas. A compound is nothing more than those particles in the same place. The particles meet in a coarse **field** (20 px cells) that every particle deposits its channels into each frame, and eight **laws** act on whatever meets there:
 
 | Law | Rule over channels | Compounds it produces (SRS §10) |
 |---|---|---|
-| **Phase** | Heat flows between everything that can hold it (water holds most; light, space and mass hold none). Water's state follows its heat: vapour above 0.1, ice below −0.25, fog between. Fire that meets water gives it heat and joins the cloud. | Steam, Shard, Blizzard, Prism, Rain; the blend continuum hot steam ↔ cold fog |
-| **Combustion** | Heat above 0.5 burns life: the life becomes flame and smoke, and the ash keeps a seed in the field. When the cell cools, seeds sprout. | Cinderseed (burns, then sprouts), fire through Bloom |
-| **Expansion** | Heat or vapour held in by mass bursts out: a flash (or a steam jet), rings, and a radial kick; the heat spent becomes motion. | Blast, and Geyser (Ember + Rime + Force) with no recipe |
-| **Advection** | Moving air carries every other particle along its flow; hot fire carried by wind spreads ahead of itself; a vacuum smothers fire; mass in strong wind rolls as a pressure front. | Wildfire, Blizzard, Spore, Shockwave |
-| **Refraction** | Light passing through ice splits into spectral rays; light in moving air shimmers into ghost copies. | Prism, Mirage |
-| **Rigidity** | Matter takes on the mass of its cell and holds a hard shape (no turbulence, sharp shapes). | Shard, Hardlight, Thornroot, Blast debris |
-| **Growth** | Life multiplies where there is liquid water or light, and life holds water liquid. | Rain (heals), Sunbloom |
-| **Transport** | Neighbours take on space and hop with it; space plus mass makes a well that everything falls into; space plus cold stops things in place and time. | Gravity well, Stasis, Hearthgate, Slipstream, Window, Graft |
+| **Mixing** | Heat flows to the mean of everything that can hold it (water holds most; light, space and mass hold none). A gas (Ember, Gale, and vapour) takes up the water around it. Water's state follows its heat: vapour above 0.1, ice below −0.25, liquid between. Liquid carried by a gas, or in a place that is mostly gas, stays aloft as mist; on its own it falls as drops. A dry gas above incandescence radiates. | Steam, Shard, Prism, Rain; hot steam ↔ cold fog |
+| **Combustion** | Heat above ignition (0.8) burns life: the life becomes heat and soot, and the ash keeps a seed in the field that sprouts when the place cools. Moving air feeds fire (it cools slower, burns faster); a vacuum starves it. | Cinderseed |
+| **Expansion** | Heat (above 0.6) or vapour held in by mass bursts out: a flash or a steam jet, rings, and a radial kick; the heat spent becomes motion. | Blast; Geyser with no recipe |
+| **Advection** | Moving air carries every other particle along its flow (mass resists). | (meant for Wildfire, Blizzard, Spore, Shockwave; see §24.14) |
+| **Refraction** | Light bends where the medium is dense, and splits into colour in proportion to the density: index = ice 1, liquid 0.5, vapour 0.25, moving air 0.35. | Prism (ice: rainbows), Mirage (air: pale ghost copies) |
+| **Rigidity** | Matter takes on the mass of its cell. (The looks then harden it.) | Shard, Hardlight, Thornroot, Blast debris |
+| **Growth** | Cool life multiplies where there is liquid water or light. | Rain (heals), Sunbloom |
+| **Transport** | Neighbours take on space and hop with it. Space folds toward mass (a well everything falls into). Space keeps the time of what is in it: cold slows the clock (things stop), heat hurries it. | Gravity well, Stasis, Hearthgate |
+| **Sink** | An Inflow particle drains its channel from what is around it. | Quench, Siphon, Darkness, Desiccate |
 
-**Look follows state.** A particle's appearance is computed every frame from its own channels (the "phase diagram" in `kindOf`): hot and dry is flame (black-body colour), wet and hot is vapour, wet and cold is ice, ice with mass is a shard, light with mass is hardlight, life with mass is thorn, burnt and cooled is smoke, and so on. Secondary channels tint without changing the motif (space adds violet and hops; air stretches into streaks; light brightens). Nothing is keyed to a compound's name.
+**Looks are composed, channel by channel.** *(v2. The first version had named looks for some pairs: light with mass was "hardlight", life with mass "thorn", and so on. Those were a pair table in disguise and are gone.)* Each channel contributes one motif with a weight equal to its amount, and the particle's colour, size, opacity, drag, turbulence and buoyancy are the weighted mix (forces add):
+
+| Channel | Motif |
+|---|---|
+| heat | black-body glow (only above incandescence, 0.7), rising, flicker |
+| water | its phase: vapour (white, rising, opaque), mist (pale, hanging), drops (blue streaks, falling), ice (crystals) |
+| mass | hardness: it turns whatever else the particle holds into a hard, long shard that keeps its momentum and ignores eddies; on its own, a ring of impulse |
+| air | streaks along the motion, strong turbulence |
+| light | emissive: it brightens and enlarges whatever carries it |
+| life | the leaf form |
+| space | violet, and motion in hops |
+| negative channels | spent colours: cold, dust, crush, still, darkness (it also dims nearby glow), withered, recall |
+
+So "hardlight" is light that has taken on mass, "thorn" is life that has, and a Blast's debris is heat that has. No rule mentions any of them.
 
 **Polarity → sign.** Inflow particles are sinks. They are drawn toward the sigil as before, but they also *change on the way*: each starts looking like the world's own stuff and ends spent (heat → cold blue, light → darkness, life → withered, water → dust), and in the field they drain their channel from whatever they pass, so Quench cast into a fire puts it out and it smokes. An Inflow sigil's cores are all sinks, so they drain the world rather than reacting with each other. Turning alternates the sign at the doc's pulse rhythm.
 
@@ -1003,35 +1017,65 @@ Every number an effect uses lives in one of four tables: three in `demo/fx.js`, 
 | Force | mass 1 | 1.35 | 0.3 |
 | Gale | air 1 | 1.15 | 0 |
 | Lumen | light 1 | 1.2 | 0.15 |
-| Bloom | life 1, heat 0.2 | 0.75 | 0 |
+| Bloom | life 1, heat 0.5 | 0.75 | 0 |
 | Span | space 1 | 1.1 | 0.1 |
 
-Heat capacity (how much a particle sets its cell's temperature) is 0.5·min(1, |heat|) + 1.5·|water| + |life| + 0.3·|air|. Light, space and mass have none, so they take a mixture's temperature without changing it. That is why a big Ember and a small Rime boil (mixture ≈ +0.6) while a small Ember and a big Rime don't (≈ −0.1, fog).
+Bloom's vector is now life 1, heat 0.5. Heat capacity (how much a particle sets its cell's temperature) is 0.5·min(1, |heat|) + 1.5·|water| + |life| + 0.3·|air|. Light, space and mass have none, so they take a mixture's temperature without changing it. That is why a big Ember and a small Rime boil (mixture ≈ +0.6) while a small Ember and a big Rime don't (≈ −0.1, fog).
 
 #### Laws (`LAW_TUNE`)
 
 | Key | Meaning |
 |---|---|
 | `cell` | Field cell size, px |
-| `phase.vapour`, `phase.ice` | Heat above which water is vapour, below which it is ice |
-| `phase.wet` | Water above this counts as water |
-| `phase.steamUp` | How fast fire standing in water takes it up and becomes vapour |
-| `conduct` | How fast a particle's heat moves to its cell's mean, per s |
-| `cool` | Heat a dry, hot particle loses per s |
-| `sink` | How fast an Inflow sink drains its channel from neighbours |
+| `phase.vapour`, `phase.ice`, `phase.wet` | Heat above which water is vapour, below which it is ice; water above `wet` counts |
+| `conduct`, `mixWater` | Mixing: how fast heat moves to the cell's mean; how fast a gas takes up the water around it |
+| `cool`, `glow` | Heat a dry hot gas radiates per s; heat above which it is incandescent |
+| `sink` | How fast an Inflow particle drains its channel nearby |
 | `bind` | How fast matter takes on the mass (or space) of its cell |
-| `combustion.heat`, `.rate`, `.sparks` | Cell heat needed to burn life; burn rate; spark chance |
+| `combustion.ignite`, `.rate`, `.sparks`, `.airFeeds`, `.vacuum` | Cell heat that burns life; burn rate; sparks; how much moving air feeds fire and a vacuum starves it |
 | `expansion.threshold`, `.minHeat`, `.vapourK` | Pressure needed: (heat − minHeat) × mass + vapourK × vapour × mass |
-| `expansion.radius`, `.kick`, `.cooldown`, `.spend` | Reach `[a, b]` = a + b√P px; kick speed; cooldown s; share of heat spent as motion |
-| `advection.k`, `.full`, `.spread`, `.smother`, `.wave` | Pull toward the flow; air amount for full strength; fire spread, smother and pressure-front rates |
-| `refraction.rays`, `.ghosts`, `.ice`, `.air` | Ray and ghost rates; ice and air needed |
-| `growth.rate`, `.maxGen`, `.sproutLife` | Growth chance; generations; sprout lifetime |
-| `seed.cool`, `.rate`, `.decay`, `.perSprout` | Field heat below which ash sprouts; rate; seed decay; seed spent per sprout |
-| `transport.stasisHeat`, `.stasisDrag`, `.stasisSlow` | Cold needed for stasis; how hard it stops motion and slows time |
+| `expansion.radius`, `.kick`, `.cooldown`, `.spend` | Reach a + b√P px; kick speed; cooldown s; share of heat spent as motion |
+| `advection.k`, `.full` | Pull toward the flow; air amount for full strength |
+| `refraction.rate`, `.index`, `.bend`, `.disperse` | Image rate; each medium's index; bend angle; colour split per unit of index |
+| `growth.rate`, `.maxGen`, `.sproutLife`, `.cool` | Growth chance; generations; sprout lifetime; heat above which life won't grow |
+| `seed.cool`, `.rate`, `.decay`, `.perSprout` | Field heat below which ash sprouts; rate; decay; seed spent per sprout |
+| `transport.clock`, `.minClock`, `.maxClock`, `.still` | Space's clock = 1 + clock × heat, clamped; how hard a slow clock stops motion |
 | `transport.gravity`, `.gravityR`, `.gravityMin` | Well strength, reach, and space × mass needed |
 
-#### Kinds (`KINDS`)
+#### Motifs (`MOTIFS`)
 
-Each kind has `cols` (birth → middle → death), `shape` (0 glow · 1 shard · 2 ring · 3 streak · 4 leaf), `size` `[birth, death]`, `blend` (`add` glows, `alpha` is opaque stuff), `alpha`, `buoy` (px/s², negative rises), `turb`, `drag`, `flicker`, and optionally `stretch`. Flame and debris take their colour from black-body heat instead of `cols`. The kinds are: flame, smoke, vapour, fog, rain, ice, shard, cold, dust, solid, debris, crush, light, flare, hardlight, dark, leaf, sunleaf, thorn, withered, air, still, space, recall. Which one a particle shows is decided by `kindOf()` from its channels; Inflow particles blend from the kind of what they draw in to the spent kind of their channel.
+One entry per channel motif (and per spent motif): `c` (birth and death colour; heat uses black-body instead), `emit` (glows if true, opaque if false), `alpha`, `size` `[birth, death]`, `drag`, `turb`, `buoy` (px/s², negative rises), `flicker`, and optionally `shape` (0 glow · 1 shard · 2 ring · 3 streak · 4 leaf) and `stretch`. `compose()` mixes them by weight; the heaviest motif's shape wins unless mass has hardened the particle.
 
-To change how something looks, change its kind. To change how things combine, change a law. Neither is ever keyed to a compound.
+To change how something looks, change its channel's motif. To change how things combine, change a law. Neither is ever keyed to a compound or a pair.
+
+### 24.14 Emergence test (held-out compounds)
+
+**Question.** Are the compounds emergent, or were all 21 pairs worked out by hand? v1 had about 12 interaction rules and 6 named looks for 21 pairs, all written with the compound table in view, so it was mostly the table reorganised by channel.
+
+**Method.** Nine compounds were held out: Hardlight, Thornroot, Blizzard, Mirage, Sunbloom, Spore, Shockwave, Stasis and Wildfire. Their checks (`demo/tests/heldout.js`) turn each one-line description from SRS §10 into a measurement that names no look or law: shapes, brightness, spread and speed, compared with each core on its own. The checks were committed (`1c0beae`) before the v2 redesign. v2 was then tuned only on the other compounds (`demo/tests/chemistry.js`) and committed (`053cd52`). The held-out checks were run once after that, and nothing has been tuned against them since.
+
+**Result: 5 of 9 pass.**
+
+| Held out | Result | Measured |
+|---|---|---|
+| Hardlight | pass | 100% of light particles hard |
+| Thornroot | pass | 95% of life particles hard |
+| Mirage | pass | 48 bent light images |
+| Sunbloom | pass | life 1.43× brighter, 2.9× more of it |
+| Stasis | pass | speed 0.03×, ageing 0.17× of Rime alone |
+| Blizzard | **fail** | ice 40%, but only 9% streaked, and spread 0.67× of Rime alone |
+| Spore | **fail** | life spread 0.94× of Bloom alone |
+| Shockwave | **fail** | mass spread 0.98× of Force alone |
+| Wildfire | **fail** | fire spread 1.06× of Ember alone |
+
+**Reading the result honestly.**
+
+- *Strongest evidence:* Hardlight and Thornroot. They come from one rule (mass hardens what it holds), which was tuned only on Shard.
+- *Weaker evidence:* Mirage, Sunbloom and Stasis pass, but the rules behind them (refraction through a medium, growth in light, space's clock) were written by someone who knew those compounds from the doc, so they aren't blind predictions.
+- *Leaks during the run:* one consistency test printed the looks of a held-out pair (Force + Bloom) once before that output was removed. And because ice counts as hard, the "mass-made shards are long" stretch was limited to mass so that ice alone wouldn't pass Blizzard's streak check without wind.
+- *All four failures are about air.* In this model, Gale is only a gas that moves with the burst. It has no property that makes it a carrier, so in a burst it moves things no further than they would go on their own. The checks also fire every spell as a windless burst, where "downwind" has no direction. Air needs a real property (sustained flow, momentum that outlasts the burst) rather than per-compound fixes.
+- *Next round:* fixing air would make these four training cases, so a real test then needs new held-out cases, for example the doc's three-core and Inflow variants (Spore's poison) and spell-on-spell meetings.
+
+The contact sheet of random three-core mixtures (`tools/fx_scenarios_random.json`) also shows a readability problem: several mixtures come out as generic sparkly mush. Composing every motif at once is honest, but it doesn't make one effect dominant.
+
+![Contact sheet: six random three-core mixtures and four held-out compounds](figures/fx_sheet_random.jpg)

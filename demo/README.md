@@ -86,6 +86,7 @@ The guide sigils, the random sigils and the tests all come from `sigil.js`, a po
 
 ```
 cd demo && node tests/run.js && node tests/chemistry.js
+node tests/heldout.js   # the held-out compounds: a report, currently 5 of 9 (SDS §24.14)
 ```
 
 Known-answer tests: the doc's worked examples, every core, the §12 distortions (a 14° shear
@@ -105,7 +106,9 @@ for every random sigil.
 | `vercel.json` | Serves `/fx` from the same `index.html` |
 | `sigil.js` | Ideal geometry (port of `tools/sigil_render.py`) for templates, guides and tests |
 | `tests/run.js` | Known-answer tests |
-| `tests/chemistry.js` | Every mixture and polarity simulated without a browser, checked against the doc |
+| `tests/chemistry.js` | Every mixture and polarity simulated without a browser; the training compounds |
+| `tests/heldout.js` | Nine compounds the laws were not tuned on (SDS §24.14) |
+| `tests/sim.js` | The headless simulation both use |
 | `tests/fx_frames.html` | Contact sheets with a stepped clock (driven by `tools/fx_frames.py`) |
 
 ## Running locally
