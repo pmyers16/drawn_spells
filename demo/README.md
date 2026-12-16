@@ -17,8 +17,9 @@ from quality). **↻ Replay** (R) plays the last cast again; **🎲 Surprise** d
 random sigil. Uses WebGL where available and falls back to Canvas 2D (force it with
 `?fx&canvas2d`). Locally, open `index.html?fx`.
 
-To fine-tune the effects, every number is in `FX_TUNE`, `MATERIALS` and `OVERRIDES` at the top of
-`fx.js`; the catalogue of which effect uses which key is SDS §24.13.
+To fine-tune the effects, rig and operator numbers are in `FX_TUNE` at the top of `fx.js`; what
+the cores are made of, the eight laws that combine them and the looks of each state are in
+`CORES`, `LAW_TUNE` and `KINDS` in `substance.js`. The catalogue is SDS §24.13.
 
 ## Using it
 
@@ -84,7 +85,7 @@ The guide sigils, the random sigils and the tests all come from `sigil.js`, a po
 ## Tests
 
 ```
-cd demo && node tests/run.js
+cd demo && node tests/run.js && node tests/chemistry.js
 ```
 
 Known-answer tests: the doc's worked examples, every core, the §12 distortions (a 14° shear
@@ -100,9 +101,12 @@ for every random sigil.
 | `describe.js` | Plain-language reading, generated names, the discovery rule |
 | `book.js` | Spellbook pages: storing ink, casting from a page, trace guides |
 | `fx.js` | The effects layer (loaded only on `/fx`) |
+| `substance.js` | What the cores are made of and the laws that combine them (used by `fx.js` and the readout) |
 | `vercel.json` | Serves `/fx` from the same `index.html` |
 | `sigil.js` | Ideal geometry (port of `tools/sigil_render.py`) for templates, guides and tests |
 | `tests/run.js` | Known-answer tests |
+| `tests/chemistry.js` | Every mixture and polarity simulated without a browser, checked against the doc |
+| `tests/fx_frames.html` | Contact sheets with a stepped clock (driven by `tools/fx_frames.py`) |
 
 ## Running locally
 

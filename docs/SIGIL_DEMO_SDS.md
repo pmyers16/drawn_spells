@@ -765,19 +765,43 @@ Nothing is authored per spell. The interpreter's spell description (SRS §23; `i
 
 The effect grammar mirrors the sigil's inside-out reading.
 
-**Heart → material.** Each core is a material preset. A compound blends two presets by the reading's blend ratio (numbers interpolate; colours mix; shape and motion come from the dominant core).
+**Heart → substance.** *(Revised: the first prototype gave each core a material preset and blended two presets for a compound. Averaging two looks doesn't make a compound: Ember + Rime averaged to dim, greyish fire, not steam, and every compound that should look like itself needed an authored override. The revision below replaces presets with substance and laws.)*
 
-| Core | Colour (from the doc's category colours) | Motion | Particle shape | Signature detail |
-|---|---|---|---|---|
-| Ember | #d4532a, through orange to dark smoke | Rises, turbulent, flickers | Soft blobs, embers | Smoke trail; scorch decal |
-| Rime | #2f9fd6, white highlights | Slow, heavy, little turbulence | Hard shards, streaks | Shatters into crystals; frost decal |
-| Force | #4d5fb8 | Fast, straight, no drift | Rings, debris | Screen-space distortion; shockwave ring |
-| Gale | #3fa592, pale | Long and sweeping, strong curl noise | Ribbons, streaks | Leaves streamlines behind |
-| Lumen | #d9a514, white core | Still, radiant | Glows, rays | Light bloom; lights the scene |
-| Bloom | #4f9a34 | Grows rather than flies | Leaves, motes | Procedural vines (L-system) on impact |
-| Span | #9a4fcb | Jumps; appears and vanishes | Rings, sparks | Space warp; motion in discrete hops |
+A core is not a look. It is a vector over seven **channels**, one per room resource (SRS §14.3), and polarity is the sign (Law VII):
 
-**Polarity → sign.** Inflow runs the same emitters with velocities reversed toward the sigil (or toward the caster where the SRS says Inflow pulls toward the caster): a burst implodes, a beam drains back along itself, spray leaves backward (§7). Turning alternates the sign at the doc's pulse rhythm. One parameter, not a second set of effects.
+| Core | Outflow: adds to the world | Inflow: drains from the world (a *sink*) |
+|---|---|---|
+| Ember | heat +3 | heat (Quench) |
+| Rime | water +1, heat −0.35 | water (Desiccate) |
+| Force | mass +1 | mass (Crush) |
+| Gale | air +1 | air (Vacuum) |
+| Lumen | light +1 | light (Darkness) |
+| Bloom | life +1, heat +0.2 | life (Siphon) |
+| Span | space +1 | space (Recall) |
+
+A rig emits particles of each core in the ratio of the drawn areas. A compound is nothing more than those particles in the same place. The particles meet in a coarse **field** (20 px cells) that every particle deposits its channels into each frame, and eight **laws** act on whatever meets there:
+
+| Law | Rule over channels | Compounds it produces (SRS §10) |
+|---|---|---|
+| **Phase** | Heat flows between everything that can hold it (water holds most; light, space and mass hold none). Water's state follows its heat: vapour above 0.1, ice below −0.25, fog between. Fire that meets water gives it heat and joins the cloud. | Steam, Shard, Blizzard, Prism, Rain; the blend continuum hot steam ↔ cold fog |
+| **Combustion** | Heat above 0.5 burns life: the life becomes flame and smoke, and the ash keeps a seed in the field. When the cell cools, seeds sprout. | Cinderseed (burns, then sprouts), fire through Bloom |
+| **Expansion** | Heat or vapour held in by mass bursts out: a flash (or a steam jet), rings, and a radial kick; the heat spent becomes motion. | Blast, and Geyser (Ember + Rime + Force) with no recipe |
+| **Advection** | Moving air carries every other particle along its flow; hot fire carried by wind spreads ahead of itself; a vacuum smothers fire; mass in strong wind rolls as a pressure front. | Wildfire, Blizzard, Spore, Shockwave |
+| **Refraction** | Light passing through ice splits into spectral rays; light in moving air shimmers into ghost copies. | Prism, Mirage |
+| **Rigidity** | Matter takes on the mass of its cell and holds a hard shape (no turbulence, sharp shapes). | Shard, Hardlight, Thornroot, Blast debris |
+| **Growth** | Life multiplies where there is liquid water or light, and life holds water liquid. | Rain (heals), Sunbloom |
+| **Transport** | Neighbours take on space and hop with it; space plus mass makes a well that everything falls into; space plus cold stops things in place and time. | Gravity well, Stasis, Hearthgate, Slipstream, Window, Graft |
+
+**Look follows state.** A particle's appearance is computed every frame from its own channels (the "phase diagram" in `kindOf`): hot and dry is flame (black-body colour), wet and hot is vapour, wet and cold is ice, ice with mass is a shard, light with mass is hardlight, life with mass is thorn, burnt and cooled is smoke, and so on. Secondary channels tint without changing the motif (space adds violet and hops; air stretches into streaks; light brightens). Nothing is keyed to a compound's name.
+
+**Polarity → sign.** Inflow particles are sinks. They are drawn toward the sigil as before, but they also *change on the way*: each starts looking like the world's own stuff and ends spent (heat → cold blue, light → darkness, life → withered, water → dust), and in the field they drain their channel from whatever they pass, so Quench cast into a fire puts it out and it smokes. An Inflow sigil's cores are all sinks, so they drain the world rather than reacting with each other. Turning alternates the sign at the doc's pulse rhythm.
+
+**Decisions.**
+
+- **Heterogeneous particles, not a pre-mixed one.** Each particle is one core's substance and the mixture happens where they meet. This shows the reaction (fire hitting water and steaming off) and uses the same code path when two different spells meet: Ember fired into a standing fog boils it.
+- **The field is visual physics only** (SDS §24.3). It never writes gameplay state. Gameplay can adopt the same laws later at spell resolution, not per particle.
+- **The engine predicts the laws too.** `predictLaws()` works out the mixture's temperature and channels without simulating, and the readout lists the laws a compound sets off. The chemistry tests check that the simulation agrees with every prediction.
+- **Compound names stay as labels.** `COMPOUNDS` in `engine.js` still names the 21 pairs for the readout and the spellbook, but no behaviour or look depends on it.
 
 **Vessel and form → carrier rig.** One authored rig per carrier (§8.3), taking a material and parameters:
 
@@ -826,10 +850,10 @@ The effect grammar mirrors the sigil's inside-out reading.
 Pure procedural output risks looking generic. The design is a hybrid, using the same idea as the SRS's authored recipes for three-core blends (§10):
 
 1. **Hero effect** for an exact spell, if one is authored (signature spells, tutorial spells).
-2. **Override** for a compound or a compound × carrier pair (Steam, Hardlight, Hearthgate, …).
+2. **Override** for a compound or a compound × carrier pair, only where the laws fall short.
 3. **Procedural composition** (SDS §24.4).
 
-The first match wins. Artists polish what players see most; the long tail of emergent spells still works and looks consistent.
+The first match wins. Artists polish what players see most; the long tail of emergent spells still works and looks consistent. With substance and laws, the prototype needs no overrides: the two it had (Steam and Hardlight) now emerge and were removed. Heroes remain the place for signature and tutorial spells.
 
 ### 24.6 Readability rules
 
@@ -887,8 +911,8 @@ WebGL 1 was chosen over WebGL 2 for the widest support; nothing in the prototype
 
 | Layer | As built |
 |---|---|
-| Materials | All 7 presets (colour ramp, shape, size, life, buoyancy, turbulence, drag, flicker, speed, smoke, sparks; Span moves in hops). Compounds blend the two presets by area. |
-| Fallback chain | Two authored overrides, **Steam** and **Hardlight**, beat the blend; everything else is procedural. No hero effects yet. |
+| Substance | `demo/substance.js`: the seven core vectors, the eight laws over a 20 px field, and the look-from-state function. Rigs emit one core per particle in the drawn ratio; compounds, three-core blends and spell-on-spell meetings all come from the laws. |
+| Fallback chain | No overrides or hero effects: every look is procedural. |
 | Carrier rigs | Projectile (count, spread, speed, curve, lob, stretch), beam (range, sweep, 1.5 s), sustained beam (3.5 s), burst (radius, wall stretch, core-offset bias), cone and fountain (from the gap's clock angle and width), ward (one shell per tier, wall stretch, 4 s), sentinel (small ward + three shots). |
 | Operators | Split, shatter, widen, echo, pulse, orbit, brace, stagger (shockwave rings), wall. |
 | Polarity | Inflow particles are steered toward the sigil (beams drain back, impacts and bursts implode, cones pull in through the mouth). Turning flips the sign every half second. |
@@ -907,17 +931,24 @@ WebGL 1 was chosen over WebGL 2 for the widest support; nothing in the prototype
 
 **Checked** in headless Chrome (software WebGL and Canvas 2D) on: Ember Dart, Shard Fan with aft spoke (split + shatter), Steam (override), Siphon (Inflow beam), Hailmouth (cone from a mouth), Bulwark (walled ward), curving Lumen shot with flank beads (curve + orbit), and a Span shot with a leak (hops + spray). Not yet checked on a real iPad for frame rate.
 
+**Chemistry, as built.** The laws run on the CPU once per frame before the particles move: deposit, then per-cell laws (Expansion, gravity wells), then per-particle laws, then the persistent field (seeds). At the 6,000-particle cap this costs about 6 ms a frame on a desktop CPU in node; not yet measured on an iPad. `node demo/tests/chemistry.js` simulates every pair in both polarities without a browser, checks that each law `predictLaws()` names fires, and checks 25 promises from the doc: Steam is vapour, a big Rime makes cold fog instead, Blast and Geyser expand, Cinderseed sprouts after it burns, Quench ends cold, Quench into fire puts it out, Ember into fog boils it, and so on. `python3 tools/fx_frames.py scenarios.json sheet.jpg` renders contact sheets in headless Chrome with a stepped clock (SDS §24.9); `tools/fx_scenarios.json` holds the scenarios below.
+
+![Contact sheet: Ember, hot steam, cold fog, Quench, Geyser and Blast, four moments each](figures/fx_sheet_mixtures.jpg)
+
+![Contact sheet: an Ember dart into a fog ward, Cinderseed, Shard fan, Rain, Prism beam, Siphon, Wildfire and a gravity well](figures/fx_sheet_compounds.jpg)
+
 **Not in the prototype:** decals (scorch, frost), screen-space distortion, lights, sound, Bloom's growing vines, residue, and the game's 3D framing. Each is a later step of SDS §24.4.
 
 ### 24.13 Effect catalogue and tuning reference
 
-Every number an effect uses lives in one of three tables at the top of `demo/fx.js`:
+Every number an effect uses lives in one of four tables: three in `demo/fx.js`, one in `demo/substance.js`:
 
 | Table | What it holds |
 |---|---|
 | `FX_TUNE` | Timings, rates, speeds, sizes and gains for every rig and operator, grouped by effect (keys below) |
-| `MATERIALS` | One preset per core: the look and motion of its particles |
-| `OVERRIDES` | Authored materials that replace the procedural blend for a compound (the fallback chain, SDS §24.5) |
+| `CORES` (substance.js) | Each core's channel vector, launch speed and spark chance |
+| `LAW_TUNE` (substance.js) | Every threshold and rate the eight laws use |
+| `KINDS` (substance.js) | The look of each state a particle can be in (flame, vapour, ice, shard, …) |
 
 **Conventions.** Distances are CSS px unless marked **R** (the sigil's outer vessel radius on screen). A pair written `[a, b]` under "rate" or "count" means *a + b × intensity*, where intensity = √(potency ÷ 18), clamped 0.55–1.8 (`FX_TUNE.intensity`). Other pairs are a random range `[min, max]`. Rates are particles per second; gains multiply brightness and particle count.
 
@@ -957,48 +988,50 @@ Every number an effect uses lives in one of three tables at the top of `demo/fx.
 | Quality noise | Q < 1 | `compose` | `quality.*` | Jitter (px) and flicker × (1 − Q) |
 | Masterwork | Q ≥ 0.95 | `projectileActor` | `projectile.masterworkSparks` | Gold sparks on the trail |
 | Hand | hot / cold temperament | `compose` | `hand.*` | Brightness ×; speed already comes from the reading |
-| Material sparks | material `spark` > 0 | `projectileActor` | `sparks.*` | Chance per frame of a small bright spark |
-| Smoke | material `smoke` > 0 | `projectileActor`, `impact` | `projectile.smokeAlpha`, `impact.smokePuffs` | Dark alpha particles, drawn under the glow |
+| Sparks | a core's `spark` > 0 | `projectileActor` | `sparks.*` | Chance per frame of a small bright spark |
+| Smoke | fire that cools, or is put out | `look` (kind `smoke`) | `KINDS.smoke` | No longer emitted on purpose: it is what burnt particles become |
+| Law products | the laws (substance.js) | `product` | `products.*`, `LAW_TUNE.*` | Expansion flashes, steam jets and rings; refraction rays and ghosts; sprouts; wind-spread fire |
 | Fizzle | Q < 0.25 | `fizzle` | `fizzle.*` | Grey ink spatter only; nothing else plays |
 | Budget | always | `spawn` | `stage.max*`, `thinFrom` | Emission thins past `thinFrom` × cap |
 
-#### Material fields
+#### Core vectors (`CORES`)
 
-| Field | Meaning |
+| Core | Channels (Outflow; Inflow negates them) | Speed | Spark |
+|---|---|---|---|
+| Ember | heat 3 | 1.0 | 0.2 |
+| Rime | water 1, heat −0.35 | 0.8 | 0 |
+| Force | mass 1 | 1.35 | 0.3 |
+| Gale | air 1 | 1.15 | 0 |
+| Lumen | light 1 | 1.2 | 0.15 |
+| Bloom | life 1, heat 0.2 | 0.75 | 0 |
+| Span | space 1 | 1.1 | 0.1 |
+
+Heat capacity (how much a particle sets its cell's temperature) is 0.5·min(1, |heat|) + 1.5·|water| + |life| + 0.3·|air|. Light, space and mass have none, so they take a mixture's temperature without changing it. That is why a big Ember and a small Rime boil (mixture ≈ +0.6) while a small Ember and a big Rime don't (≈ −0.1, fog).
+
+#### Laws (`LAW_TUNE`)
+
+| Key | Meaning |
 |---|---|
-| `cols` | Three RGB colours a particle passes through over its life: birth → middle → death |
-| `shape` | 0 soft glow · 1 shard · 2 ring · 3 streak (stretched along its motion) · 4 leaf |
-| `size` | `[at birth, at death]`, px before `stage.sizeScale` |
-| `life` | Random lifetime range, seconds |
-| `buoy` | Vertical pull, px/s² (negative rises, like fire; positive falls, like frost) |
-| `turb` | Turbulence strength (noise-field push), px/s² |
-| `drag` | How fast particles slow (per second) |
-| `flicker` | 0–1 random brightness loss per frame |
-| `speed` | Projectile speed × |
-| `smoke` | Chance per frame of a smoke puff on a projectile; also enables impact smoke |
-| `spark` | Chance per frame of a bright spark on a projectile |
-| `hop` | Particles move in jumps instead of smoothly (Span) |
-| `blend`, `alpha` | Overrides only: `"alpha"` for opaque things like steam (default additive glow), and their opacity |
+| `cell` | Field cell size, px |
+| `phase.vapour`, `phase.ice` | Heat above which water is vapour, below which it is ice |
+| `phase.wet` | Water above this counts as water |
+| `phase.steamUp` | How fast fire standing in water takes it up and becomes vapour |
+| `conduct` | How fast a particle's heat moves to its cell's mean, per s |
+| `cool` | Heat a dry, hot particle loses per s |
+| `sink` | How fast an Inflow sink drains its channel from neighbours |
+| `bind` | How fast matter takes on the mass (or space) of its cell |
+| `combustion.heat`, `.rate`, `.sparks` | Cell heat needed to burn life; burn rate; spark chance |
+| `expansion.threshold`, `.minHeat`, `.vapourK` | Pressure needed: (heat − minHeat) × mass + vapourK × vapour × mass |
+| `expansion.radius`, `.kick`, `.cooldown`, `.spend` | Reach `[a, b]` = a + b√P px; kick speed; cooldown s; share of heat spent as motion |
+| `advection.k`, `.full`, `.spread`, `.smother`, `.wave` | Pull toward the flow; air amount for full strength; fire spread, smother and pressure-front rates |
+| `refraction.rays`, `.ghosts`, `.ice`, `.air` | Ray and ghost rates; ice and air needed |
+| `growth.rate`, `.maxGen`, `.sproutLife` | Growth chance; generations; sprout lifetime |
+| `seed.cool`, `.rate`, `.decay`, `.perSprout` | Field heat below which ash sprouts; rate; seed decay; seed spent per sprout |
+| `transport.stasisHeat`, `.stasisDrag`, `.stasisSlow` | Cold needed for stasis; how hard it stops motion and slows time |
+| `transport.gravity`, `.gravityR`, `.gravityMin` | Well strength, reach, and space × mass needed |
 
-#### Material presets (current values)
+#### Kinds (`KINDS`)
 
-| Core | Colours (birth → death) | Shape | Size | Life (s) | Buoy | Turb | Drag | Flicker | Speed | Smoke | Spark |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Ember | pale gold → orange → dark red | glow | 15 → 4 | 0.45–0.9 | −90 | 70 | 1.6 | 0.5 | 1.0 | 0.25 | 0.2 |
-| Rime | white → ice blue → deep blue | shard | 9 → 5 | 0.6–1.2 | 35 | 6 | 2.4 | 0.05 | 0.8 | 0.1 | 0 |
-| Force | pale blue → indigo → navy | ring | 12 → 18 | 0.3–0.55 | 0 | 0 | 3.5 | 0 | 1.35 | 0 | 0.3 |
-| Gale | mint → teal → deep teal | streak | 10 → 6 | 0.7–1.4 | −10 | 160 | 0.7 | 0 | 1.15 | 0 | 0 |
-| Lumen | white → gold → amber | glow | 22 → 8 | 0.5–1.0 | 0 | 4 | 4 | 0.15 | 1.2 | 0 | 0.15 |
-| Bloom | pale green → green → dark green | leaf | 9 → 7 | 0.8–1.5 | 20 | 25 | 1.8 | 0 | 0.75 | 0 | 0 |
-| Span | lilac → violet → deep purple | ring (hops) | 8 → 14 | 0.35–0.7 | 0 | 0 | 2 | 0.3 | 1.1 | 0 | 0.1 |
+Each kind has `cols` (birth → middle → death), `shape` (0 glow · 1 shard · 2 ring · 3 streak · 4 leaf), `size` `[birth, death]`, `blend` (`add` glows, `alpha` is opaque stuff), `alpha`, `buoy` (px/s², negative rises), `turb`, `drag`, `flicker`, and optionally `stretch`. Flame and debris take their colour from black-body heat instead of `cols`. The kinds are: flame, smoke, vapour, fog, rain, ice, shard, cold, dust, solid, debris, crush, light, flare, hardlight, dark, leaf, sunleaf, thorn, withered, air, still, space, recall. Which one a particle shows is decided by `kindOf()` from its channels; Inflow particles blend from the kind of what they draw in to the spent kind of their channel.
 
-Compounds blend the two presets by drawn area: numbers and colours interpolate; `shape` and `hop` come from the larger core.
-
-#### Overrides (current)
-
-| Compound | Look |
-|---|---|
-| Steam | White-to-grey soft puffs, alpha-blended (not glowing), large (18 → 30), rising, turbulent |
-| Hardlight | White-blue crisp streaks, fast, high drag, sparky |
-
-To add one: add an entry to `OVERRIDES` keyed by the compound's name in lower case without spaces (`gravitywell`, `cinderseed`), with the material fields above. It replaces the blend for every carrier of that compound. Per-carrier or per-spell hero effects (SDS §24.5, steps 1–2) aren't in the prototype yet.
+To change how something looks, change its kind. To change how things combine, change a law. Neither is ever keyed to a compound.

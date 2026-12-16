@@ -16,6 +16,7 @@
 //   9. Interpret      §11.3 steps, carrier table §8.3, modifiers §8.2, budget §14.2
 //  10. Readout        §11.4
 
+import { mixOf, predictLaws } from "./substance.js";
 import {
   CORES, CAT, CAT_NAME, RESOURCE, glyph, rimMark, RIM_EXTENT, squarePt, clock, vesselBoundary,
 } from "./sigil.js";
@@ -1178,8 +1179,12 @@ export function interpret(parse, opts = {}) {
   if (stamp === "Unstable" || stamp === "Fizzle" || stamp === "Rough") notes.push(`Weakest part: ${worst.name} (q ${worst.q.toFixed(2)}).`);
   if (w.hesitations) notes.push(`${w.hesitations} hesitation${w.hesitations > 1 ? "s" : ""}: +${(0.1 * w.hesitations).toFixed(1)} s release jitter.`);
   if (w.overshoot_deg > 10) notes.push(`Overshoot of ${w.overshoot_deg}° at the closure: stray sparks there (5% power).`);
+  // what the heart is made of, and which laws of the mixture it sets off (substance.js, SDS §24.4)
+  const substance = predictLaws(mixOf(parse), polarity);
+  if (!fizzle && (uniq.length > 1 || polarity !== "Outflow")) notes.push("Laws: " + substance.laws.map((l) => `${l.law} (${l.text})`).join("; ") + ".");
   return {
     name: payloadName, verb, polarity, persistence, stamp, Q: round(Q, 3), fizzle,
+    substance: { laws: substance.laws.map((l) => l.law), H: round(substance.H, 2), phase: substance.phase },
     carriers: carriers.map((c) => ({ kind: c.kind, count: c.count || 1, spread_deg: c.spread_deg || 0, curve: c.curve || 0, loft: c.loft || 0, range_m: c.range_m, speed: round(launch, 2) })),
     payload: { compound: compound ? compound[0].toLowerCase() : null, blend, polarity: polarity.toLowerCase(), potency: round(potency, 1), per_shot: round(perShot, 1) },
     behaviors,

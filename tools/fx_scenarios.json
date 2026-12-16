@@ -1,0 +1,520 @@
+[
+ {
+  "name": "Ember burst",
+  "casts": [
+   {
+    "spec": {
+     "vessel": "ring",
+     "cores": [
+      [
+       "ember"
+      ]
+     ],
+     "rim": []
+    }
+   }
+  ],
+  "shots": [
+   0.65,
+   0.85,
+   1.1,
+   1.5
+  ]
+ },
+ {
+  "name": "Hot steam (big Ember)",
+  "casts": [
+   {
+    "spec": {
+     "vessel": "ring",
+     "cores": [
+      [
+       "ember",
+       0.9,
+       [
+        -0.2,
+        0.04
+       ]
+      ],
+      [
+       "rime",
+       0.55,
+       [
+        0.24,
+        -0.04
+       ]
+      ]
+     ],
+     "rim": []
+    }
+   }
+  ],
+  "shots": [
+   0.65,
+   0.85,
+   1.1,
+   1.5
+  ]
+ },
+ {
+  "name": "Cold fog (big Rime)",
+  "casts": [
+   {
+    "spec": {
+     "vessel": "ring",
+     "cores": [
+      [
+       "ember",
+       0.45,
+       [
+        -0.25,
+        0.04
+       ]
+      ],
+      [
+       "rime",
+       0.9,
+       [
+        0.2,
+        -0.04
+       ]
+      ]
+     ],
+     "rim": []
+    }
+   }
+  ],
+  "shots": [
+   0.65,
+   0.85,
+   1.1,
+   1.5
+  ]
+ },
+ {
+  "name": "Quench (Inflow Ember)",
+  "casts": [
+   {
+    "spec": {
+     "vessel": "ring",
+     "direction": "ccw",
+     "cores": [
+      [
+       "ember"
+      ]
+     ],
+     "rim": []
+    }
+   }
+  ],
+  "shots": [
+   0.65,
+   0.85,
+   1.1,
+   1.5
+  ]
+ },
+ {
+  "name": "Geyser (Ember+Rime+Force)",
+  "casts": [
+   {
+    "spec": {
+     "vessel": "ring",
+     "cores": [
+      [
+       "ember",
+       0.6,
+       [
+        -0.25,
+        0.15
+       ]
+      ],
+      [
+       "rime",
+       0.6,
+       [
+        0.25,
+        0.15
+       ]
+      ],
+      [
+       "force",
+       0.55,
+       [
+        0,
+        -0.3
+       ]
+      ]
+     ],
+     "rim": []
+    }
+   }
+  ],
+  "shots": [
+   0.65,
+   0.85,
+   1.1,
+   1.5
+  ]
+ },
+ {
+  "name": "Blast (Ember+Force)",
+  "casts": [
+   {
+    "spec": {
+     "vessel": "ring",
+     "cores": [
+      [
+       "ember",
+       0.75,
+       [
+        -0.2,
+        0.04
+       ]
+      ],
+      [
+       "force",
+       0.7,
+       [
+        0.24,
+        -0.04
+       ]
+      ]
+     ],
+     "rim": []
+    }
+   }
+  ],
+  "shots": [
+   0.65,
+   0.85,
+   1.1,
+   1.5
+  ]
+ },
+ {
+  "name": "Ember dart into a cold-fog ward",
+  "casts": [
+   {
+    "spec": {
+     "vessel": "seat",
+     "cores": [
+      [
+       "rime",
+       0.9,
+       [
+        0.2,
+        -0.04
+       ]
+      ],
+      [
+       "ember",
+       0.4,
+       [
+        -0.25,
+        0.04
+       ]
+      ]
+     ],
+     "rim": []
+    },
+    "x": 450,
+    "y": 250,
+    "R": 70
+   },
+   {
+    "spec": {
+     "vessel": "ring",
+     "cores": [
+      [
+       "ember"
+      ]
+     ],
+     "rim": [
+      [
+       "barb",
+       0
+      ]
+     ]
+    },
+    "x": 450,
+    "y": 650,
+    "R": 55,
+    "at": 1.0
+   }
+  ],
+  "shots": [
+   0.9,
+   1.75,
+   1.95,
+   2.3
+  ]
+ },
+ {
+  "name": "Cinderseed (Ember+Bloom)",
+  "casts": [
+   {
+    "spec": {
+     "vessel": "ring",
+     "cores": [
+      [
+       "ember",
+       0.75,
+       [
+        -0.2,
+        0.04
+       ]
+      ],
+      [
+       "bloom",
+       0.75,
+       [
+        0.24,
+        -0.04
+       ]
+      ]
+     ],
+     "rim": []
+    }
+   }
+  ],
+  "shots": [
+   0.7,
+   1.1,
+   1.8,
+   2.6
+  ]
+ },
+ {
+  "name": "Shard fan",
+  "casts": [
+   {
+    "spec": {
+     "vessel": "ring",
+     "cores": [
+      [
+       "rime",
+       0.85,
+       [
+        -0.2,
+        0.04
+       ]
+      ],
+      [
+       "force",
+       0.62,
+       [
+        0.22,
+        -0.06
+       ]
+      ]
+     ],
+     "rim": [
+      [
+       "barb",
+       0
+      ],
+      [
+       "spoke",
+       -28
+      ],
+      [
+       "spoke",
+       28
+      ]
+     ]
+    }
+   }
+  ],
+  "shots": [
+   0.65,
+   0.8,
+   1.0,
+   1.3
+  ]
+ },
+ {
+  "name": "Rain (Rime+Bloom)",
+  "casts": [
+   {
+    "spec": {
+     "vessel": "ring",
+     "cores": [
+      [
+       "rime",
+       0.75,
+       [
+        -0.2,
+        0.04
+       ]
+      ],
+      [
+       "bloom",
+       0.75,
+       [
+        0.24,
+        -0.04
+       ]
+      ]
+     ],
+     "rim": []
+    }
+   }
+  ],
+  "shots": [
+   0.7,
+   0.9,
+   1.2,
+   1.6
+  ]
+ },
+ {
+  "name": "Prism beam (Rime+Lumen)",
+  "casts": [
+   {
+    "spec": {
+     "vessel": "ring",
+     "cores": [
+      [
+       "rime",
+       0.75,
+       [
+        -0.2,
+        0.04
+       ]
+      ],
+      [
+       "lumen",
+       0.75,
+       [
+        0.24,
+        -0.04
+       ]
+      ]
+     ],
+     "rim": [
+      [
+       "lance",
+       0,
+       {
+        "length": 0.8
+       }
+      ]
+     ]
+    }
+   }
+  ],
+  "shots": [
+   0.7,
+   1.0,
+   1.4,
+   2.0
+  ]
+ },
+ {
+  "name": "Siphon beam (Inflow Bloom)",
+  "casts": [
+   {
+    "spec": {
+     "vessel": "ring",
+     "direction": "ccw",
+     "cores": [
+      [
+       "bloom"
+      ]
+     ],
+     "rim": [
+      [
+       "lance",
+       0,
+       {
+        "length": 0.8
+       }
+      ]
+     ]
+    }
+   }
+  ],
+  "shots": [
+   0.7,
+   1.0,
+   1.4,
+   2.0
+  ]
+ },
+ {
+  "name": "Wildfire shot (Ember+Gale)",
+  "casts": [
+   {
+    "spec": {
+     "vessel": "ring",
+     "cores": [
+      [
+       "ember",
+       0.75,
+       [
+        -0.2,
+        0.04
+       ]
+      ],
+      [
+       "gale",
+       0.75,
+       [
+        0.24,
+        -0.04
+       ]
+      ]
+     ],
+     "rim": [
+      [
+       "barb",
+       0
+      ]
+     ]
+    }
+   }
+  ],
+  "shots": [
+   0.65,
+   0.8,
+   1.0,
+   1.4
+  ]
+ },
+ {
+  "name": "Gravity well (Force+Span)",
+  "casts": [
+   {
+    "spec": {
+     "vessel": "ring",
+     "cores": [
+      [
+       "force",
+       0.75,
+       [
+        -0.2,
+        0.04
+       ]
+      ],
+      [
+       "span",
+       0.75,
+       [
+        0.24,
+        -0.04
+       ]
+      ]
+     ],
+     "rim": []
+    }
+   }
+  ],
+  "shots": [
+   0.65,
+   0.85,
+   1.1,
+   1.5
+  ]
+ }
+]

@@ -5,13 +5,17 @@
 //   fx.replay()
 //
 // effect = compose(spell description, seed). Nothing here is authored per spell:
-//   heart  → material   (7 presets; compounds blend two; a few authored overrides)
+//   heart  → substance  (each particle is made of one core's channels, in the drawn ratio;
+//                         the laws in substance.js combine them where they meet, and every
+//                         particle's look follows from its state: no presets, no overrides)
 //   vessel → carrier rig (projectile, beam, burst, cone, ward, sentinel, sustained, fountain)
 //   rim    → operators   (split, shatter, widen, echo, pulse, orbit, brace, stagger, wall)
-//   polarity → direction of flow; leak → spray emitter; Q and the hand → noise; ink → the charge
+//   polarity → the sign of the substance (Inflow drains its channels) and the direction of flow;
+//   leak → spray emitter; Q and the hand → noise; ink → the charge
 //
 // The stage is read top-down: fore is "up the screen" from the sigil, turned by the aim.
 // Rendering: WebGL point sprites (additive + alpha passes), with a Canvas 2D fallback.
+import { createChemistry, newState, look, mixOf, predictLaws, CORES } from "./substance.js";
 
 // ---------------------------------------------------------------------------
 // FX_TUNE — every effect number in one place (SDS §24.13 is the catalogue).
@@ -47,55 +51,41 @@ export const FX_TUNE = {
   modifiers: { widen: 0.3, brace: 0.75 },
   sparks: { speed: [80, 220], size: [5, 1], life: 0.3 },  // a material's "spark" is the chance per frame
   fizzle: { count: 70, speed: [40, 200], fall: 140 },
+  substance: { life: [0.45, 1.1] },      // a substance particle's lifetime, s (the laws can stretch it: stasis)
+  products: { flash: 14, steamJet: 22 }, // particles per √pressure in an Expansion: a hot flash, or a steam jet
 };
 const T = FX_TUNE;
 
-// ---------------------------------------------------------------------------
-// materials (SDS §24.4). Colours follow the doc's category colours.
-// ---------------------------------------------------------------------------
-// cols: hot → mid → end colour over a particle's life. blend: "add" glows, "alpha" smoke/ink.
-// shape: 0 soft glow, 1 shard, 2 ring, 3 streak, 4 leaf.  buoy: px/s² (negative rises).
-const MATERIALS = {
-  ember: { cols: [[255, 238, 170], [245, 120, 40], [120, 40, 25]], shape: 0, size: [15, 4], life: [0.45, 0.9], buoy: -90, turb: 70, drag: 1.6, flicker: 0.5, speed: 1.0, smoke: 0.25, spark: 0.2 },
-  rime: { cols: [[245, 252, 255], [130, 205, 245], [40, 110, 175]], shape: 1, size: [9, 5], life: [0.6, 1.2], buoy: 35, turb: 6, drag: 2.4, flicker: 0.05, speed: 0.8, smoke: 0.1, spark: 0 },
-  force: { cols: [[225, 230, 255], [110, 130, 235], [45, 55, 140]], shape: 2, size: [12, 18], life: [0.3, 0.55], buoy: 0, turb: 0, drag: 3.5, flicker: 0, speed: 1.35, smoke: 0, spark: 0.3 },
-  gale: { cols: [[235, 255, 248], [130, 225, 195], [40, 140, 120]], shape: 3, size: [10, 6], life: [0.7, 1.4], buoy: -10, turb: 160, drag: 0.7, flicker: 0, speed: 1.15, smoke: 0, spark: 0 },
-  lumen: { cols: [[255, 255, 240], [255, 222, 120], [210, 150, 20]], shape: 0, size: [22, 8], life: [0.5, 1.0], buoy: 0, turb: 4, drag: 4, flicker: 0.15, speed: 1.2, smoke: 0, spark: 0.15 },
-  bloom: { cols: [[225, 255, 190], [115, 195, 75], [40, 100, 30]], shape: 4, size: [9, 7], life: [0.8, 1.5], buoy: 20, turb: 25, drag: 1.8, flicker: 0, speed: 0.75, smoke: 0, spark: 0 },
-  span: { cols: [[248, 225, 255], [175, 105, 225], [70, 30, 115]], shape: 2, size: [8, 14], life: [0.35, 0.7], buoy: 0, turb: 0, drag: 2, flicker: 0.3, speed: 1.1, smoke: 0, spark: 0.1, hop: true },
-};
-// The fallback chain (SDS §24.5): an authored override beats the procedural blend.
-const OVERRIDES = {
-  steam: { cols: [[255, 255, 255], [215, 220, 225], [150, 155, 160]], shape: 0, size: [18, 30], life: [0.7, 1.4], buoy: -55, turb: 90, drag: 1.8, flicker: 0, speed: 0.75, smoke: 0, spark: 0, blend: "alpha", alpha: 0.22 },
-  hardlight: { cols: [[255, 255, 255], [190, 210, 255], [120, 140, 255]], shape: 3, size: [12, 10], life: [0.35, 0.6], buoy: 0, turb: 0, drag: 5, flicker: 0, speed: 1.4, smoke: 0, spark: 0.4 },
-};
+// Fixed looks for the pieces that aren't substance: law products and the ink.
+const FIXED = { cols: [[255, 255, 245], [255, 255, 245], [200, 200, 200]], shape: 0, size: [9, 3], life: [0.4, 0.8], buoy: 0, turb: 0, drag: 2, flicker: 0, alpha: 0.9 };
+const RING = { ...FIXED, cols: [[255, 255, 255], [235, 225, 210], [150, 140, 130]], shape: 2, size: [16, 120], life: [0.4, 0.4], drag: 0, alpha: 0.7 };
+const FLASH = { ...FIXED, cols: [[255, 255, 255], [255, 220, 140], [230, 110, 40]], size: [46, 14], life: [0.18, 0.4], drag: 3 };
+const SPARK = { ...FIXED, size: [5, 1], life: [0.25, 0.4], drag: 3 };
+const RAY = { ...FIXED, shape: 3, size: [9, 6], life: [0.35, 0.6], drag: 0.6, stretch: 3, alpha: 0.85 };
+const GHOST = { ...FIXED, life: [0.3, 0.45], drag: 1, alpha: 0.28 };
+function spectral(h) { // a rainbow hue for light split through ice
+  const c = (n) => { const k = (n + h * 6) % 6; return 255 * (1 - Math.max(0, Math.min(k, 4 - k, 1))) * 0.6 + 100; };
+  const rgb = [c(5), c(3), c(1)];
+  return [rgb.map((v) => Math.min(255, v + 60)), rgb, rgb.map((v) => v * 0.6)];
+}
 
+// ---------------------------------------------------------------------------
+// substance (SDS §24.4): the heart is a mixture, not a look. substance.js holds the cores'
+// channel vectors, the eight laws and the look-from-state function; here we only pick which
+// core each new particle is made of, in the ratio of the drawn areas.
+// ---------------------------------------------------------------------------
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const rad = (d) => (d * Math.PI) / 180;
 
-function blendMaterials(a, b, w) { // w = share of a
-  const out = {};
-  for (const k of Object.keys(a)) {
-    if (k === "cols") out.cols = a.cols.map((c, i) => c.map((v, j) => lerp(b.cols[i][j], v, w)));
-    else if (Array.isArray(a[k])) out[k] = a[k].map((v, i) => lerp(b[k][i], v, w));
-    else if (typeof a[k] === "number") out[k] = lerp(b[k] ?? 0, a[k], w);
-    else out[k] = w >= 0.5 ? a[k] : b[k] ?? a[k];
-  }
-  out.shape = w >= 0.5 ? a.shape : b.shape;
-  out.hop = (w >= 0.5 ? a : b).hop || false;
-  return out;
-}
-export function resolveMaterial(spell, parse) {
-  const name = spell.payload.compound;
-  if (name && OVERRIDES[name.replace(/\s+/g, "")]) return { ...OVERRIDES[name.replace(/\s+/g, "")], source: "override" };
-  const cores = parse.heart.slice().sort((x, y) => y.area - x.area);
-  let m = { ...MATERIALS[cores[0].core] };
-  if (cores.length > 1 && cores[1].core !== cores[0].core) {
-    const w = cores[0].area / (cores[0].area + cores[1].area);
-    m = blendMaterials(MATERIALS[cores[0].core], MATERIALS[cores[1].core], w);
-  }
-  return { ...m, source: cores.length > 1 ? "blend" : "core" };
+export function resolveMix(spell, parse) {
+  const mix = mixOf(parse);
+  const speed = mix.reduce((a, m) => a + CORES[m.core].speed * m.share, 0);
+  const spark = mix.reduce((a, m) => a + CORES[m.core].spark * m.share, 0);
+  // colours for the fixed-look pieces (the ink charge, shockwave rings, sparks): the dominant core's own look
+  const probe = { st: newState(mix[0].core, 1) };
+  const cols = [0, 0.5, 1].map((u) => { look(probe, u); return [probe.r, probe.g, probe.b]; });
+  return { mix, speed, spark, cols, predicted: predictLaws(mix, spell.polarity) };
 }
 
 // ---------------------------------------------------------------------------
@@ -226,40 +216,82 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
     dpr = Math.min(2, window.devicePixelRatio || 1);
     W = r.width; H = r.height;
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    chem.resize(W, H);
   };
   new ResizeObserver(resize).observe(stage);
-  resize();
 
   let parts = [], actors = [], events = [], time = 0, running = false, last = 0, rnd = Math.random, dim = 0;
+  // the chemistry (SDS §24.4): a coarse field the particles meet in; its laws spawn products here
+  const chem = createChemistry({ emit: product, rnd: () => rnd() });
+  resize();
+
   const DIM = T.stage.dim, SIZE = T.stage.sizeScale;
   let lastCast = null;
-  const stats = { peak: 0, spawned: 0 };
+  const stats = { peak: 0, spawned: 0, get laws() { return chem.stats.laws; } };
+  const P = T.products;
+  // products of the laws: new substance, or fixed-look flashes, rings, rays, ghosts and sparks
+  function product(kind, x, y, vx, vy, o = {}) {
+    if (kind === "state") return spawn({ st: o.st }, x, y, vx, vy, { life: o.life, sizeMul: o.sizeMul, intensity: 0.9 });
+    if (kind === "ring") return spawn(RING, x, y, vx, vy, { size: o.size?.[0], size1: o.size?.[1], life: o.life });
+    if (kind === "spark") return spawn(SPARK, x, y, vx, vy, { cols: [[255, 255, 255], o.col, o.col.map((v) => v * 0.5)] });
+    if (kind === "ray") return spawn(RAY, x, y, vx, vy, { cols: spectral(o.hue) });
+    if (kind === "ghost") return spawn(GHOST, x, y, vx, vy, { cols: [o.col, o.col, o.col], size: o.size, size1: o.size * 1.3 });
+    if (kind === "flash") { // Expansion: the heat (or steam) held in by mass bursts out
+      const k = Math.sqrt(o.P);
+      if (o.steam) for (let i = 0; i < P.steamJet * k; i++) {
+        const st = newState("rime", 1); st.h = 0.6;
+        const a = -Math.PI / 2 + (rnd() - 0.5) * 1.4, sp = 120 + rnd() * 260 * k / 3;
+        spawn({ st }, x, y, Math.cos(a) * sp, Math.sin(a) * sp, { life: 0.8 + rnd() * 0.8, sizeMul: 1.3 });
+      }
+      else for (let i = 0; i < P.flash * k; i++) spawn(FLASH, x + (rnd() - 0.5) * 10, y + (rnd() - 0.5) * 10, (rnd() - 0.5) * 120, (rnd() - 0.5) * 120, { sizeMul: 0.6 + 0.4 * k / 3 });
+      for (let i = 0; i < 2; i++) spawn(RING, x, y, 0, 0, { size: 16, size1: o.r * 2.2, life: 0.35 + 0.12 * i, cols: o.out ? undefined : [[150, 160, 230], [80, 90, 180], [30, 35, 90]] });
+    }
+  }
 
   // -- particles ------------------------------------------------------------------
+  // m is either { st } (a particle of substance: its look follows its state every frame) or a
+  // fixed look (cols, shape, …) for products such as the ink charge, rings, rays and sparks.
   function spawn(m, x, y, vx, vy, o = {}) {
     // budget (SDS §24.7): emission thins out as the pool fills, instead of overflowing
     const soft = MAX * T.stage.thinFrom;
     if (parts.length >= MAX || (parts.length > soft && rnd() < (parts.length - soft) / (MAX - soft))) return null;
-    const life = (o.life ?? lerp(m.life[0], m.life[1], rnd())) * (o.lifeMul ?? 1);
+    const st = m.st || null;
+    const lifeR = st ? T.substance.life : m.life;
+    const life = (o.life ?? lerp(lifeR[0], lifeR[1], rnd())) * (o.lifeMul ?? 1);
     const p = {
-      x, y, vx, vy, t: 0, life, m,
-      s0: (o.size ?? m.size[0]) * (o.sizeMul ?? 1) * SIZE, s1: (o.size1 ?? m.size[1]) * (o.sizeMul ?? 1) * SIZE,
-      cols: o.cols ?? m.cols, a0: (o.alpha ?? m.alpha ?? 0.9) * (o.intensity ?? 1),
-      shape: o.shape ?? m.shape, blend: o.blend ?? m.blend ?? "add",
-      ang: o.ang ?? rnd() * Math.PI * 2, spin: o.spin ?? (rnd() - 0.5) * 4, stretch: o.stretch ?? (m.shape === 3 ? 3 : 1),
-      drag: o.drag ?? m.drag, buoy: o.buoy ?? m.buoy, turb: o.turb ?? m.turb, flicker: o.flicker ?? m.flicker,
-      jitter: o.jitter ?? 0, hop: o.hop ?? m.hop, toward: o.toward || null, swirl: o.swirl ?? 0,
+      x, y, vx, vy, t: 0, life, st,
+      ang: o.ang ?? rnd() * Math.PI * 2, spin: o.spin ?? (rnd() - 0.5) * 4,
+      jitter: o.jitter ?? 0, toward: o.toward || null, swirl: o.swirl ?? 0, qflicker: o.flicker ?? 0,
       r: 0, g: 0, b: 0, a: 0, sz: 0,
     };
+    if (st) {
+      p.gain = o.intensity ?? 1; p.sizeMul = (o.sizeMul ?? 1) * SIZE;
+      p.buoyMul = o.buoyMul ?? 1; p.turbMul = o.turbMul ?? 1;
+      p.shapeOv = o.shape ?? null; p.stretchOv = o.stretch ?? null; // a rig's motif (spin streaks) beats the substance's shape
+      look(p, 0);
+    } else {
+      Object.assign(p, {
+        s0: (o.size ?? m.size[0]) * (o.sizeMul ?? 1) * SIZE, s1: (o.size1 ?? m.size[1]) * (o.sizeMul ?? 1) * SIZE,
+        cols: o.cols ?? m.cols, a0: (o.alpha ?? m.alpha ?? 0.9) * (o.intensity ?? 1),
+        shape: o.shape ?? m.shape, blend: o.blend ?? m.blend ?? "add", stretch: o.stretch ?? (m.shape === 3 ? 3 : 1),
+        drag: o.drag ?? m.drag, buoy: o.buoy ?? m.buoy, turb: o.turb ?? m.turb, kflicker: m.flicker || 0, hop: o.hop ?? m.hop,
+      });
+    }
     parts.push(p); stats.spawned++;
     return p;
   }
   function stepParticles(dt) {
+    chem.step(parts, dt); // the laws (substance.js) run first: they change state and push particles
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i];
       p.t += dt;
       const u = p.t / p.life;
       if (u >= 1) { parts[i] = parts[parts.length - 1]; parts.pop(); continue; }
+      if (p.st) {
+        look(p, u); p.buoy *= p.buoyMul; p.turb *= p.turbMul; p.kflicker = p.flicker;
+        if (p.shapeOv !== null) p.shape = p.shapeOv;
+        if (p.stretchOv !== null) p.stretch = p.stretchOv;
+      }
       if (p.toward) { // Inflow: steer toward a point
         const dx = p.toward[0] - p.x, dy = p.toward[1] - p.y, d = Math.hypot(dx, dy) || 1;
         const sp = Math.hypot(p.vx, p.vy) * 0.9 + 60;
@@ -282,12 +314,18 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
       else { p.x += p.vx * dt; p.y += p.vy * dt; }
       if (p.jitter) { p.x += (rnd() - 0.5) * p.jitter; p.y += (rnd() - 0.5) * p.jitter; }
       p.ang += p.spin * dt;
-      if (p.shape === 3) p.ang = Math.atan2(p.vy, p.vx) + Math.PI / 2; // streaks follow their motion
-      const c = u < 0.5 ? p.cols[0].map((v, j) => lerp(v, p.cols[1][j], u * 2)) : p.cols[1].map((v, j) => lerp(v, p.cols[2][j], (u - 0.5) * 2));
-      p.r = c[0]; p.g = c[1]; p.b = c[2];
+      if (p.shape === 3 || p.shape === 1 && p.stretch > 1.2) p.ang = Math.atan2(p.vy, p.vx) + Math.PI / 2; // streaks and long shards follow their motion
       const fade = u < 0.12 ? u / 0.12 : 1 - (u - 0.12) / 0.88;
-      p.a = p.a0 * fade * (p.flicker ? 1 - p.flicker * rnd() : 1);
-      p.sz = lerp(p.s0, p.s1, u);
+      const fl = Math.max(p.qflicker, p.kflicker);
+      if (p.st) {
+        p.a = p.alpha * p.gain * fade * (fl ? 1 - fl * rnd() : 1);
+        p.sz = lerp(p.szA, p.szB, u) * p.sizeMul;
+      } else {
+        const c = u < 0.5 ? p.cols[0].map((v, j) => lerp(v, p.cols[1][j], u * 2)) : p.cols[1].map((v, j) => lerp(v, p.cols[2][j], (u - 0.5) * 2));
+        p.r = c[0]; p.g = c[1]; p.b = c[2];
+        p.a = p.a0 * fade * (fl ? 1 - fl * rnd() : 1);
+        p.sz = lerp(p.s0, p.s1, u);
+      }
     }
     stats.peak = Math.max(stats.peak, parts.length);
   }
@@ -321,7 +359,9 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
     const sig = JSON.stringify([parse.heart.map((h) => h.core), spell.carriers.map((c) => c.kind), spell.behaviors.map((b) => b.kind + b.n), spell.Q]);
     rnd = mulberry32(hashString(sig) + (opts.castIndex || 0));
     const origin = opts.origin, R = opts.R;
-    const m = resolveMaterial(spell, parse);
+    const mixInfo = resolveMix(spell, parse);
+    // fixed-look pieces (charge, rings, sparks) take the dominant core's colours
+    const m = { ...FIXED, cols: mixInfo.cols, speed: mixInfo.speed, spark: mixInfo.spark };
     const inflow = spell.polarity === "Inflow", turning = spell.polarity === "Turning";
     const Q = spell.Q;
     const jitter = (1 - Q) * T.quality.jitterPx;      // quality → noise (SDS §24.4)
@@ -342,6 +382,13 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
     const swirlLook = spinK ? { swirl, shape: 3, stretch: 2.4 } : {}; // streaks, so the curl reads
     const base = { jitter, flicker, intensity: intensity * heat };
     const sign = () => (turning ? (Math.floor(time * 2) % 2 ? -1 : 1) : inflow ? -1 : 1);
+    // S(): a new particle of substance, made of one of the heart's cores in the drawn ratio,
+    // signed by polarity (Inflow particles are sinks: they drain their channels on the way in)
+    const S = () => {
+      let r = rnd(), core = mixInfo.mix[0].core;
+      for (const x of mixInfo.mix) { if (r < x.share) { core = x.core; break; } r -= x.share; }
+      return { st: newState(core, sign()) };
+    };
 
     if (spell.fizzle) { fizzle(origin, R); return; }
 
@@ -405,18 +452,17 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
             const vl = Math.hypot(v[0], v[1]) || 1, sd = [-v[1] / vl, v[0] / vl];
             for (const strand of [0, Math.PI]) {
               const o = helix * Math.sin(phase + strand) * lift;
-              spawn(m, p[0] + sd[0] * o, p[1] + sd[1] * o, -v[0] * 0.05, -v[1] * 0.05,
+              spawn(S(), p[0] + sd[0] * o, p[1] + sd[1] * o, -v[0] * 0.05, -v[1] * 0.05,
                 { ...base, intensity: base.intensity * gain * 1.1, sizeMul: 0.9 * lift * small, lifeMul: 0.9, spin: omega });
             }
           }
           for (let i = 0; i < emit; i++) {
             const back = [-v[0] * 0.08 + (rnd() - 0.5) * 50, -v[1] * 0.08 + (rnd() - 0.5) * 50];
             if (inflow || (turning && sign() < 0)) { back[0] = -v[0] * 0.25; back[1] = -v[1] * 0.25; }
-            spawn(m, p[0] + (rnd() - 0.5) * 6 * aspect, p[1] + (rnd() - 0.5) * 6, back[0], back[1],
+            spawn(S(), p[0] + (rnd() - 0.5) * 6 * aspect, p[1] + (rnd() - 0.5) * 6, back[0], back[1],
               { ...base, intensity: base.intensity * gain, sizeMul: lift * small * head, toward: inflow ? origin : null });
           }
-          spawn(m, p[0], p[1], 0, 0, { ...base, intensity: gain, sizeMul: T.projectile.headSize * lift * small * head, life: T.projectile.headLife, shape: m.shape === 3 ? 0 : m.shape, stretch: aspect > 1.1 ? aspect : spinK ? 1.6 : 1, ang: phase, spin: omega });
-          if (m.smoke && rnd() < m.smoke) spawn(m, p[0], p[1], (rnd() - 0.5) * 20, (rnd() - 0.5) * 20, { blend: "alpha", cols: [[80, 70, 65], [70, 62, 58], [60, 55, 50]], alpha: T.projectile.smokeAlpha, size: 14, size1: 30, life: 1.2, buoy: -30 });
+          spawn(S(), p[0], p[1], 0, 0, { ...base, intensity: gain, sizeMul: T.projectile.headSize * lift * small * head, life: T.projectile.headLife, ang: phase, spin: omega });
           if (m.spark && rnd() < m.spark) { // material sparks: small, bright, quick, thrown sideways
             const a = rnd() * Math.PI * 2, sp = lerp(T.sparks.speed[0], T.sparks.speed[1], rnd());
             spawn(m, p[0], p[1], Math.cos(a) * sp, Math.sin(a) * sp, { cols: [[255, 255, 255], m.cols[0], m.cols[1]], size: T.sparks.size[0], size1: T.sparks.size[1], life: T.sparks.life, shape: 0, turb: 0, drag: 3 });
@@ -434,10 +480,9 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
         const a = rnd() * Math.PI * 2, sp = lerp(I.speed[0], I.speed[1], rnd()) * (beh.brace ? I.braceSpeed : 1);
         if (sgn < 0) { // Inflow: implode
           const r = lerp(I.implodeRadius[0], I.implodeRadius[1], rnd());
-          spawn(m, p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r, -Math.cos(a) * sp * 0.6, -Math.sin(a) * sp * 0.6, { ...base, intensity: base.intensity * gain, toward: p });
-        } else spawn(m, p[0], p[1], Math.cos(a) * sp, Math.sin(a) * sp, { ...base, intensity: base.intensity * gain, ...swirlLook });
+          spawn(S(), p[0] + Math.cos(a) * r, p[1] + Math.sin(a) * r, -Math.cos(a) * sp * 0.6, -Math.sin(a) * sp * 0.6, { ...base, intensity: base.intensity * gain, toward: p });
+        } else spawn(S(), p[0], p[1], Math.cos(a) * sp, Math.sin(a) * sp, { ...base, intensity: base.intensity * gain, ...swirlLook });
       }
-      if (m.smoke) for (let i = 0; i < I.smokePuffs; i++) spawn(m, p[0], p[1], (rnd() - 0.5) * 60, (rnd() - 0.5) * 60, { blend: "alpha", cols: [[70, 62, 58], [65, 58, 54], [55, 50, 46]], alpha: 0.2, size: 20, size1: 50, life: 1.6, buoy: -25 });
       // aft operators (SRS §8.2)
       if (beh.stagger) shockwave(p, gain, 1 + T.shockwave.perStagger * beh.stagger);
       if (beh.shatter && small >= 1) {
@@ -471,7 +516,7 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
             const u = rnd(), w = (rnd() - 0.5) * B.width * widen;
             const x = origin[0] + d[0] * range * u + side[0] * w, y = origin[1] + d[1] * range * u + side[1] * w;
             const sp = B.flow * sgn;
-            spawn(m, x, y, d[0] * sp, d[1] * sp, { ...base, intensity: base.intensity * gain * 0.8, lifeMul: 0.5, toward: sgn < 0 ? origin : null });
+            spawn(S(), x, y, d[0] * sp, d[1] * sp, { ...base, intensity: base.intensity * gain * 0.8, lifeMul: 0.5, toward: sgn < 0 ? origin : null });
           }
           if (t > dur) { impact([origin[0] + d[0] * range, origin[1] + d[1] * range], d, gain * B.endGain); return false; }
         },
@@ -497,8 +542,8 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
             const along = dx * side[0] + dy * side[1], across = dx * fore[0] + dy * fore[1];
             const vx = side[0] * along * stretchX + fore[0] * across, vy = side[1] * along * stretchX + fore[1] * across;
             const sp = radius * lerp(U.speed[0], U.speed[1], rnd());
-            if (sgn < 0) spawn(m, p[0] + vx * radius, p[1] + vy * radius, -vx * sp * 0.7, -vy * sp * 0.7, { ...base, intensity: base.intensity * gain, toward: p });
-            else spawn(m, p[0], p[1], vx * sp, vy * sp, { ...base, intensity: base.intensity * gain, ...swirlLook });
+            if (sgn < 0) spawn(S(), p[0] + vx * radius, p[1] + vy * radius, -vx * sp * 0.7, -vy * sp * 0.7, { ...base, intensity: base.intensity * gain, toward: p });
+            else spawn(S(), p[0], p[1], vx * sp, vy * sp, { ...base, intensity: base.intensity * gain, ...swirlLook });
           }
           if (t > dur) { if (beh.stagger) shockwave(p, gain, 1 + T.shockwave.perStagger * beh.stagger); return false; }
         },
@@ -518,8 +563,8 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
           const emit = Math.round((C.rate[0] + C.rate[1] * intensity) * gain * dt);
           for (let i = 0; i < emit; i++) {
             const d = rot(g, (rnd() - 0.5) * 2 * half), sp = lerp(C.speed[0], C.speed[1], rnd());
-            if (sgn < 0) { const r = R * (2 + rnd() * 2); spawn(m, origin[0] + d[0] * r, origin[1] + d[1] * r, -d[0] * sp * 0.5, -d[1] * sp * 0.5, { ...base, intensity: base.intensity * gain, toward: mouthPt }); }
-            else spawn(m, mouthPt[0], mouthPt[1], d[0] * sp, d[1] * sp, { ...base, intensity: base.intensity * gain });
+            if (sgn < 0) { const r = R * (2 + rnd() * 2); spawn(S(), origin[0] + d[0] * r, origin[1] + d[1] * r, -d[0] * sp * 0.5, -d[1] * sp * 0.5, { ...base, intensity: base.intensity * gain, toward: mouthPt }); }
+            else spawn(S(), mouthPt[0], mouthPt[1], d[0] * sp, d[1] * sp, { ...base, intensity: base.intensity * gain });
           }
           return t <= dur;
         },
@@ -543,7 +588,7 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
               const x = origin[0] + (side[0] * c * wallK + fore[0] * sn) * r, y = origin[1] + (side[1] * c * wallK + fore[1] * sn) * r;
               const tang = [-(y - origin[1]), x - origin[0]], tl = Math.hypot(...tang) || 1;
               const turn = D.turn * (1 + T.spin.wardTurn * Math.abs(spinK)) * (spinK < 0 ? -1 : 1);
-              spawn(m, x, y, (tang[0] / tl) * turn * sgn, (tang[1] / tl) * turn * sgn, { ...base, intensity: base.intensity * gain * D.gain, buoy: m.buoy * 0.2, lifeMul: 0.8, toward: sgn < 0 && !turning ? origin : null });
+              spawn(S(), x, y, (tang[0] / tl) * turn * sgn, (tang[1] / tl) * turn * sgn, { ...base, intensity: base.intensity * gain * D.gain, buoyMul: 0.2, lifeMul: 0.8, toward: sgn < 0 && !turning ? origin : null });
             }
           }
           return t <= dur;
@@ -566,8 +611,8 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
             const start = [origin[0] + d[0] * R, origin[1] + d[1] * R];
             const sp = lerp(Y.speed[0], Y.speed[1], rnd());
             // spray is visibly weaker: half intensity (SDS §24.6)
-            if (inflow && !raw) spawn(m, start[0], start[1], d[0] * sp * 0.3, d[1] * sp * 0.3, { ...base, intensity: base.intensity * Y.gain * gain, toward: caster, lifeMul: 1.4 });
-            else spawn(m, start[0], start[1], d[0] * sp, d[1] * sp, { ...base, intensity: base.intensity * Y.gain * gain });
+            if (inflow && !raw) spawn(S(), start[0], start[1], d[0] * sp * 0.3, d[1] * sp * 0.3, { ...base, intensity: base.intensity * Y.gain * gain, toward: caster, lifeMul: 1.4 });
+            else spawn(S(), start[0], start[1], d[0] * sp, d[1] * sp, { ...base, intensity: base.intensity * Y.gain * gain });
           }
           return t <= Y.dur;
         },
@@ -581,7 +626,7 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
           t += dt;
           for (let k = 0; k < n; k++) {
             const O = T.orbit, a = t * O.speed + (k / n) * Math.PI * 2, r = R * O.radius;
-            spawn(m, origin[0] + Math.cos(a) * r, origin[1] + Math.sin(a) * r, 0, 0, { ...base, intensity: gain, life: O.life, sizeMul: O.size, turb: 0, buoy: 0 });
+            spawn(S(), origin[0] + Math.cos(a) * r, origin[1] + Math.sin(a) * r, 0, 0, { ...base, intensity: gain, life: O.life, sizeMul: O.size, turbMul: 0, buoyMul: 0 });
           }
           return t <= T.orbit.dur;
         },
@@ -633,6 +678,6 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
       return true;
     },
     clear() { parts = []; actors = []; events = []; },
-    material: resolveMaterial,
+    mix: resolveMix,
   };
 }

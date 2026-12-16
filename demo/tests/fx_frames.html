@@ -1,0 +1,69 @@
+<!doctype html>
+<!-- Contact sheets of the effects layer (SDS §24.9), rendered with a stepped clock.
+     Serve demo/ (python3 -m http.server) and open tests/fx_frames.html#<scenario JSON>, or run
+     tools/fx_frames.sh. Each scenario is { name, casts: [{ spec, at, x, y }], shots: [seconds] }. -->
+<meta charset="utf-8">
+<body style="margin:0;background:#222">
+<div id="stage" style="position:relative;width:900px;height:760px"></div>
+<img id="sheet">
+<script type="module">
+let now = 1000; const q = [];
+window.requestAnimationFrame = (f) => { q.push(f); return q.length; };
+performance.now = () => now;
+const { createFx } = await import("../fx.js");
+const { read } = await import("../engine.js");
+const { sigilStrokes, toScreenStrokes } = await import("../sigil.js");
+const scenarios = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+const W = 900, H = 760, S = 0.5; // frames are drawn at half size
+const stage = document.getElementById("stage");
+const frames = [];
+for (const sc of scenarios) {
+  stage.innerHTML = "";
+  const fx = createFx(stage, { forceCanvas2D: !!sc.canvas2d });
+  const fxCanvas = stage.querySelector("canvas");
+  const casts = sc.casts.map((c) => {
+    const outer = c.spec.vessel === "none" ? 0.7 : 1 + 0.2 * ((c.spec.tiers || 1) - 1);
+    const strokes = toScreenStrokes(sigilStrokes(c.spec), c.x ?? W / 2, c.y ?? H * 0.7, (c.R || 95) / outer);
+    return { ...c, strokes, res: read(strokes, { shortSide: 800 }) };
+  });
+  const row = [];
+  let t = 0; const dt = 1 / 60, end = Math.max(...sc.shots) + 0.001;
+  const shots = sc.shots.slice();
+  const done = new Set();
+  while (t < end) {
+    for (const [i, c] of casts.entries()) if (!done.has(i) && t >= (c.at || 0)) {
+      done.add(i);
+      if (c.res.ok) fx.play(c.res, c.strokes, { origin: [c.res.heart.c.x, c.res.heart.c.y], R: c.res.frame.Rpx, castIndex: 0 });
+      else console.log("not read:", c.res.reason);
+    }
+    now += dt * 1000; t += dt;
+    const fs = q.splice(0); for (const f of fs) f(now);
+    if (shots.length && t >= shots[0]) {
+      shots.shift();
+      const cv = document.createElement("canvas"); cv.width = W * S; cv.height = H * S;
+      const g = cv.getContext("2d");
+      g.fillStyle = "#f4ecdc"; g.fillRect(0, 0, cv.width, cv.height);
+      g.scale(S, S);
+      g.strokeStyle = "#2a2119"; g.lineWidth = 3; g.lineCap = "round";
+      for (const c of casts) if (done.has(casts.indexOf(c))) for (const s of c.strokes) { g.beginPath(); s.pts.forEach((p, k) => (k ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y))); g.stroke(); }
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.drawImage(fxCanvas, 0, 0, cv.width, cv.height);
+      g.fillStyle = "#fff"; g.font = "15px sans-serif";
+      g.fillText(`${sc.name}  t=${t.toFixed(2)}s`, 8, 18);
+      if (row.length === 0) g.fillText((casts[0].res.readout || "").replace(/\*/g, "").slice(0, 70), 8, 36);
+      row.push(cv);
+    }
+  }
+  frames.push({ row, laws: { ...fx.stats.laws }, readouts: casts.map((c) => c.res.readout) });
+  fx.clear();
+}
+const cols = Math.max(...frames.map((f) => f.row.length));
+const sheet = document.createElement("canvas"); sheet.width = cols * W * S; sheet.height = frames.length * H * S;
+const sg = sheet.getContext("2d");
+frames.forEach((f, r) => f.row.forEach((cv, c) => sg.drawImage(cv, c * W * S, r * H * S)));
+document.getElementById("sheet").src = sheet.toDataURL("image/jpeg", 0.85);
+document.title = "done";
+const pre = document.createElement("pre"); pre.id = "laws";
+pre.textContent = JSON.stringify(frames.map((f) => ({ laws: Object.fromEntries(Object.entries(f.laws).map(([k, v]) => [k, Math.round(v)])), readouts: f.readouts })));
+document.body.appendChild(pre);
+</script>
