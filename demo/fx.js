@@ -234,8 +234,10 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
     if (kind === "state") return spawn({ st: o.st }, x, y, vx, vy, { life: o.life, sizeMul: o.sizeMul, intensity: 0.9 });
     if (kind === "ring") return spawn(RING, x, y, vx, vy, { size: o.size?.[0], size1: o.size?.[1], life: o.life });
     if (kind === "spark") return spawn(SPARK, x, y, vx, vy, { cols: [[255, 255, 255], o.col, o.col.map((v) => v * 0.5)] });
-    if (kind === "ray") return spawn(RAY, x, y, vx, vy, { cols: spectral(o.hue) });
-    if (kind === "ghost") return spawn(GHOST, x, y, vx, vy, { cols: [o.col, o.col, o.col], size: o.size, size1: o.size * 1.3 });
+    if (kind === "image") { // Refraction: a bent copy of the light, split into colour by a dense medium
+      const sp = spectral(o.hue), c = sp.map((col) => col.map((v, j) => lerp(o.col[j], v, o.disperse)));
+      return spawn(o.disperse > 0.5 ? RAY : GHOST, x, y, vx, vy, { cols: c, size: o.disperse > 0.5 ? undefined : o.size, size1: o.disperse > 0.5 ? undefined : o.size * 1.3, alpha: 0.3 + 0.55 * o.disperse });
+    }
     if (kind === "flash") { // Expansion: the heat (or steam) held in by mass bursts out
       const k = Math.sqrt(o.P);
       if (o.steam) for (let i = 0; i < P.steamJet * k; i++) {
