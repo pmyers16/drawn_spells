@@ -1041,7 +1041,16 @@ export function interpret(parse, opts = {}) {
     }
     if (f?.mark === "lance") {
       car.range_m = round(6 * f.length, 1);
-      if (Math.abs(f.bend) > 0.08) car.sweep = f.bend > 0 ? "sweeps clockwise" : "sweeps counter-clockwise";
+      // sweep (§8.1): a bent lance sweeps toward its bend; the fore lance's own position
+      // sweeps toward its side, like a barb's curve: strength sin(β), dead zone ±10° at the crown
+      let k = Math.abs(f.bend) > 0.08 ? Math.sign(f.bend) : 0;
+      if (f === primary) {
+        let beta = wrap180(f.clock);
+        if (Math.abs(beta) <= 10) beta = 0;
+        k += Math.sin(rad(beta));
+      }
+      k = round(clamp(k, -1, 1), 2);
+      if (k) { car.sweep_k = k; car.sweep = `sweeps ${k > 0 ? "right" : "left"}`; }
     }
     carriers.push(car);
   }
@@ -1185,7 +1194,7 @@ export function interpret(parse, opts = {}) {
   return {
     name: payloadName, verb, polarity, persistence, stamp, Q: round(Q, 3), fizzle,
     substance: { laws: substance.laws.map((l) => l.law), H: round(substance.H, 2), phase: substance.phase },
-    carriers: carriers.map((c) => ({ kind: c.kind, count: c.count || 1, spread_deg: c.spread_deg || 0, curve: c.curve || 0, loft: c.loft || 0, range_m: c.range_m, speed: round(launch, 2) })),
+    carriers: carriers.map((c) => ({ kind: c.kind, count: c.count || 1, spread_deg: c.spread_deg || 0, curve: c.curve || 0, loft: c.loft || 0, sweep: c.sweep_k || 0, range_m: c.range_m, speed: round(launch, 2) })),
     payload: { compound: compound ? compound[0].toLowerCase() : null, blend, polarity: polarity.toLowerCase(), potency: round(potency, 1), per_shot: round(perShot, 1) },
     behaviors,
     aim: { deflect_deg: round(deflect, 1), spin_deg: spin, shape, aspect },

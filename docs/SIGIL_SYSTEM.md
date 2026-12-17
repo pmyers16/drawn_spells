@@ -240,6 +240,8 @@ The rim is divided into four 90° sectors around the **fore** direction:
 
 The **barb's own position** relative to the crown is the curve technique: a barb at 12 flies straight; at 3 it curves right; at 9, left; at 6 it's **lobbed** (rises, then drops, useful over walls and into pits). In between, curve strength = sin(β) and loft = max(0, −cos β), where β is the barb's clock angle from the crown. Because the fore sector turns with the barb, the meaning of every other mark turns with it too, so the drawing stays readable.
 
+A **lance's** position is the **sweep** technique, its beam's equivalent of the curve: a lance at 12 holds straight; at 3 the beam sweeps right as it fires; at 9, left. Sweep strength = sin(β), where β is the lance's clock angle from the crown (a lance at 6 holds straight), and a bent lance adds ±1 toward its bend; the total is clamped to ±1, a full 60° sweep over the beam's life. Only the fore lance sweeps by position.
+
 ### 8.2 The marks
 
 ![The nine rim marks](figures/rim_marks.svg)
@@ -249,7 +251,7 @@ The **barb's own position** relative to the crown is the curve technique: a barb
 | Mark | Drawn as | Carrier |
 |---|---|---|
 | **Barb** | An arrow pointing out of the rim | **Projectile**. Speed from stroke speed; size from vessel size. |
-| **Lance** | A long straight line out of the rim, no head | **Beam**. Range = 6 m × (lance length ÷ vessel radius). A curved lance sweeps the beam toward the curve's side. |
+| **Lance** | A long straight line out of the rim, no head | **Beam**. Range = 6 m × (lance length ÷ vessel radius). A curved lance, or one placed off the crown (§8.1), sweeps the beam toward that side. |
 | **Effigy** | A small figure: stem, arms, head loop | **Creature**: a summon made of the heart's substance (§18). |
 | *(none)* | — | **Burst**, centred on the sigil itself. Radius ≈ 10× the vessel radius. Bursts on air sigils go off in your face: they're mostly for traps, conduits and wards. |
 

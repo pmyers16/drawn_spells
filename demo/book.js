@@ -34,7 +34,7 @@ export function signatureOf(result) {
   return JSON.stringify({
     v: p.vessel.kind, t: p.vessel.kind === "none" ? 0 : p.vessel.tiers, pol: s.polarity,
     mouth: s.leak.mouth, cores: p.heart.map((h) => h.core).sort(),
-    car: s.carriers.map((c) => [c.kind, c.count, Math.sign(c.curve), c.loft > 0.5]),
+    car: s.carriers.map((c) => [c.kind, c.count, Math.sign(c.curve), c.loft > 0.5, ...(c.sweep ? [Math.sign(c.sweep)] : [])]),
     beh: s.behaviors.map((b) => b.kind + b.n).sort(),
   });
 }

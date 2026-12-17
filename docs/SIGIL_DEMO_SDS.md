@@ -822,7 +822,7 @@ So "hardlight" is light that has taken on mass, "thorn" is life that has, and a 
 | Rig | Parameters from the reading |
 |---|---|
 | Projectile | count, spread, speed (temperament, brace), curve and loft (barb angle), spin, stretch (crescent / long), size |
-| Beam | range (lance length), sweep (lance bend), width, 1.5 s duration |
+| Beam | range (lance length), sweep (lance bend and position, §8.1), width, 1.5 s duration |
 | Burst | radius ≈ 10 r, ellipse from stretch, bias toward core offset |
 | Cone | gap clock angle and width (+20°), leak fraction |
 | Ward / Field | size, tier count (shell layers), persistence |
@@ -979,7 +979,7 @@ Every number an effect uses lives in one of four tables: three in `demo/fx.js`, 
 | Charge | any cast (not a Fizzle) | `charge` | `charge.*` | Your ink lights up in drawing order, then release |
 | Projectile | carrier `projectile` (Ring + Barb) | `projectiles`, `projectileActor` | `projectile.*`, `stage.reachMin`, `reachMaxFrac` | Count and fan from the split; speed × launch speed × material `speed`; curve and lob from the barb's angle |
 | Impact | a projectile or beam ending | `impact` | `impact.*` | Outward burst, or an implosion for Inflow; smoke if the material has it |
-| Beam | carrier `beam` (Ring + Lance) | `beam` | `beam.*` (`dur`) | Length from the lance (6 m = full reach); lance bend sweeps it |
+| Beam | carrier `beam` (Ring + Lance) | `beam` | `beam.*` (`dur`) | Length from the lance (6 m = full reach); lance bend and an off-crown lance sweep it toward that side (`beam.lanceSweepDeg` at full strength) |
 | Sustained beam | carrier `sustained` (Seat + Lance) | `beam` | `beam.sustainedDur` | The same rig, held |
 | Burst | carrier `burst` (Ring, no form) | `burst` | `burst.*` | Radius in R; ellipse from stretch; stronger toward the core's offset |
 | Cone | carrier `cone` (Ring + Mouth) | `cone` | `cone.*` (`dur`) | Out of the gap's clock angle, width = gap + `extraWidthDeg` |

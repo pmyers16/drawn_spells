@@ -353,6 +353,11 @@ $("#modsTable").addEventListener("click", (e) => {
   m[k] = Math.max(0, Math.min(4, (m[k] || 0) + Number(b.dataset.d)));
   endTrace(false); syncForm(); refreshTarget();
 });
+const FORE_AT = {
+  0: ["12 (straight)", "12 (straight)"], 45: ["1:30 (curve right)", "1:30 (sweeps right)"], 90: ["3 (curve right)", "3 (sweeps right)"],
+  135: ["4:30", "4:30 (sweeps right)"], 180: ["6 (lobbed)", "6 (straight)"], 225: ["7:30", "7:30 (sweeps left)"],
+  270: ["9 (curve left)", "9 (sweeps left)"], 315: ["10:30 (curve left)", "10:30 (sweeps left)"],
+};
 function readForm() {
   const a = state.attrs;
   a.vessel = $("#fVessel").value;
@@ -372,6 +377,9 @@ function syncForm() {
   $("#fCore1").value = a.core1; $("#fCore2").value = a.core2;
   $("#fBlend").value = Math.round(a.blend * 100);
   $("#fForm").value = a.form; $("#fFormAt").value = String(a.formAngle);
+  // what the form mark's position does: a barb curves (§8.1), a lance sweeps its beam
+  const lance = a.form === "lance";
+  for (const o of $("#fFormAt").options) o.textContent = FORE_AT[o.value][lance ? 1 : 0];
   $("#blendNote").textContent = a.core2 === "none" ? "Only with two cores" : `${CAT_NAME[a.core1]} ${Math.round(a.blend * 100)} / ${CAT_NAME[a.core2]} ${100 - Math.round(a.blend * 100)} (drawn size)`;
   for (const st of document.querySelectorAll(".step")) st.querySelector("span").textContent = a.mods[st.dataset.s][st.dataset.k] || 0;
   const noVessel = a.vessel === "none";

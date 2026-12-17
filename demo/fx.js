@@ -43,7 +43,7 @@ export const FX_TUNE = {
   shatter: { speed: 380, range: 0.3, size: 0.55, fan: 0.7, gain: 0.5 },
   pulse: { interval: 1.0, gain: 0.8 },
   echo: { interval: 0.4, falloff: 0.7 },
-  beam: { dur: 1.5, sustainedDur: 3.5, rate: [260, 200], width: 10, flow: 160, lanceSweepDeg: 35, endGain: 0.6, rangeMin: 0.4, rangeMax: 1.6 },
+  beam: { dur: 1.5, sustainedDur: 3.5, rate: [260, 200], width: 10, flow: 160, lanceSweepDeg: 60, endGain: 0.6, rangeMin: 0.4, rangeMax: 1.6 },
   burst: { radius: 1.9, dur: 0.45, rate: [700, 400], speed: [1.6, 3.0], wallStretch: 0.9, bias: 0.5 },
   cone: { dur: 0.9, fountainDur: 3.5, rate: [420, 240], speed: [260, 520], extraWidthDeg: 20, halfMinDeg: 15, halfMaxDeg: 90 },
   ward: { dur: 4, shell: [1.15, 0.22], rate: [180, 80], wallStretch: 0.6, turn: 30, gain: 0.7 },
@@ -519,11 +519,12 @@ export function createFx(stage, { forceCanvas2D = false, scale: fixedScale = nul
       const B = T.beam;
       const range = reach * clamp((c.range_m || 6) / 6, B.rangeMin, B.rangeMax);
       let t = 0;
-      const sweep = c.sweep ? (c.sweep.includes("counter") ? -1 : 1) : 0;
+      const sweep = c.sweep || 0; // −1…1: toward the lance's side (right positive), 60° at full strength
       actors.push({
         update(dt) {
           t += dt;
-          const ang = sweep * rad(B.lanceSweepDeg) * Math.sin((t / dur) * Math.PI) + rad(T.spin.beamSweepPerDeg * spinDeg) * t; // spin: sweep at 2ρ °/s
+          const u = Math.min(1, t / dur), ease = u * u * (3 - 2 * u);
+          const ang = sweep * rad(B.lanceSweepDeg) * ease + rad(T.spin.beamSweepPerDeg * spinDeg) * t; // spin: sweep at 2ρ °/s
           const d = rot(fore, ang), side = [-d[1], d[0]];
           const rate = (B.rate[0] + B.rate[1] * intensity) * gain * widen;
           const emit = Math.round(rate * dt);

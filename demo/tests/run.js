@@ -67,6 +67,9 @@ check("ring only sheared → core flawed", dart, { shear: 18, only: ["vessel"] }
 check("heavy tremor 0.06 → lower Q", dart, { tremor: 0.06, seed: 3 }, { q: (r) => r.spell.Q < 0.97 || `Q ${r.spell.Q}` });
 check("gap 30° at 7 → leak", { ...dart, gap: [215, 30] }, null, { leak: near("spell.leak.fraction", 26 / 120, 0.04) });
 check("barb at 3 → curve right", { vessel: "ring", cores: [["ember"]], rim: [["barb", 90]] }, null, { curve: near("spell.carriers.0.curve", 1, 0.05) });
+check("lance at 3 → sweeps right", { vessel: "ring", cores: [["ember"]], rim: [["lance", 90]] }, null, { sweep: near("spell.carriers.0.sweep", 1, 0.05) });
+check("lance at 10:30 → sweeps left", { vessel: "ring", cores: [["ember"]], rim: [["lance", 315]] }, null, { sweep: near("spell.carriers.0.sweep", -0.71, 0.06) });
+check("lance at 12 → no sweep", { vessel: "ring", cores: [["ember"]], rim: [["lance", 0]] }, null, { sweep: near("spell.carriers.0.sweep", 0, 0.001) });
 check("barb at 6 → lobbed", { vessel: "ring", cores: [["ember"]], rim: [["barb", 180]] }, null, { loft: near("spell.carriers.0.loft", 1, 0.05) });
 check("rotated Rime keeps its identity", { vessel: "ring", cores: [["rime"]], rim: [] }, { rotate: 40, shear: 10 });
 check("Palm-sized dart", dart, null, { size: is("spell.size.class", "Palm") }, { radius: R * 0.5 });

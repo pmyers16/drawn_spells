@@ -48,6 +48,7 @@ export function spellName(spell, parse) {
   const c0 = spell.carriers[0];
   if (c0.curve && c0.loft <= 0.5) words.push("Curving");
   else if (c0.loft > 0.5) words.push("Lobbed");
+  else if (c0.sweep) words.push("Sweeping");
   if (spell.polarity === "Inflow") words.push("Hollow");
   if (spell.polarity === "Turning") words.push("Turning");
   const payload = spell.name.startsWith("Raw blend") ? "Wild" : spell.name;
@@ -75,14 +76,15 @@ export function plainText(spell, parse) {
   const c = spell.carriers[0];
   const many = spell.carriers.length > 1;
   const aimWord = c.curve && c.loft <= 0.5 ? ` that curves ${c.curve > 0 ? "right" : "left"}` : c.loft > 0.5 ? " lobbed up and over" : " straight out from the sigil";
+  const sweepWord = c.sweep ? `, sweeping to the ${c.sweep > 0 ? "right" : "left"}` : "";
   const phrase = {
     projectile: c.count > 1 ? `fires ${c.count} projectiles${of} in a ${c.spread_deg}° fan` : `fires a projectile${of}${aimWord}`,
-    beam: `throws a beam${of}${c.range_m ? ` about ${c.range_m} m long` : ""} for a second and a half`,
+    beam: `throws a beam${of}${c.range_m ? ` about ${c.range_m} m long` : ""} for a second and a half${sweepWord}`,
     burst: `bursts${wth} right where the sigil is (about ${Math.round((spell.size.cm / 100) * 10 * 2)} m across), so keep it away from yourself`,
     cone: `sprays${noun ? " " + noun : ""} out of the ring's open side as a cone`,
     ward: `raises a ward${of} that holds for as long as the room can pay for it`,
     sentinel: `holds in place and fires a projectile${of} every second`,
-    sustained: `holds a steady beam${of}, like a turret`,
+    sustained: `holds a steady beam${of}, like a turret${sweepWord}`,
     fountain: `holds a cone${of} open, spraying for as long as the room pays`,
   }[c.kind];
   out.push(`It ${phrase}${many ? `, and also makes a ${spell.carriers.slice(1).map((x) => x.kind).join(" and a ")}, with the energy split between them` : ""}.`);
