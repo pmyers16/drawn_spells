@@ -19,7 +19,7 @@ const stage = document.getElementById("stage");
 const frames = [];
 for (const sc of scenarios) {
   stage.innerHTML = "";
-  const fx = createFx(stage, { forceCanvas2D: !!sc.canvas2d });
+  const fx = createFx(stage, { forceCanvas2D: !!sc.canvas2d, scale: 1 });
   const fxCanvas = stage.querySelector("canvas");
   const casts = sc.casts.map((c) => {
     const outer = c.spec.vessel === "none" ? 0.7 : 1 + 0.2 * ((c.spec.tiers || 1) - 1);

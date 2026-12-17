@@ -17,6 +17,11 @@ from quality). **↻ Replay** (R) plays the last cast again; **🎲 Surprise** d
 random sigil. Uses WebGL where available and falls back to Canvas 2D (force it with
 `?fx&canvas2d`). Locally, open `index.html?fx`.
 
+Effects keep their size relative to the sigil on any screen: the numbers in `FX_TUNE` are in
+"tuning pixels" (a phone, short side `refShortSide` = 380 px), the effect is simulated in those
+units, and the renderer scales it up by the stage's short side ÷ 380, so on a monitor sizes,
+speeds and distances all grow with the sigil.
+
 To fine-tune the effects, rig and operator numbers are in `FX_TUNE` at the top of `fx.js`; what
 the cores are made of, the eight laws that combine them and the looks of each state are in
 `CORES`, `LAW_TUNE` and `KINDS` in `substance.js`. The catalogue is SDS §24.13.
@@ -33,6 +38,8 @@ the cores are made of, the eight laws that combine them and the looks of each st
    the ring's direction):
    - **Craft a spell**: pick v1 attributes and the guide redraws.
    - **Random sigil**: roll a random v1 sigil.
+   - **✍︎ Draw it for me** (`D`): inks the crafted or rolled sigil onto the canvas, drawn
+     perfectly at Arm size, and turns Ink off so one tap on the heart Strikes it.
    After a Strike, the panel compares your reading with the target.
 6. **Spellbook**: a working sigil with a compound or a modifier is a **discovery** (§20.2) and
    is recorded by itself under a generated name ("Greater Forked Shard-Shot"). **Inscribe**
@@ -43,7 +50,7 @@ the cores are made of, the eight laws that combine them and the looks of each st
    - **Renamed** or **deleted**.
    Pages are kept on this device; **Export** / **Import** move them as a JSON file.
 
-Desktop keys: `I` toggles ink, `Z` undoes, `C` clears, `Space` strikes the heart.
+Desktop keys: `I` toggles ink, `Z` undoes, `C` clears, `D` draws the crafted sigil, `Space` strikes the heart.
 
 ## v1 vocabulary
 

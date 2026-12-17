@@ -19,7 +19,9 @@ import { createChemistry, newState, look, mixOf, predictLaws, CORES } from "./su
 
 // ---------------------------------------------------------------------------
 // FX_TUNE — every effect number in one place (SDS §24.13 is the catalogue).
-// Units: px are CSS pixels; R is the sigil's outer vessel radius on screen; "a + b·i" pairs
+// Units: px are tuning pixels (CSS pixels on a phone, where a sigil at Arm size has R ≈ 95);
+// on a bigger stage the whole effect is simulated in these units and scaled up when drawn
+// (stage.refShortSide). R is the sigil's outer vessel radius; "a + b·i" pairs
 // are [a, b] with i the cast's intensity (≈ √(potency / 18), clamped 0.55–1.8).
 // ---------------------------------------------------------------------------
 export const FX_TUNE = {
@@ -29,6 +31,8 @@ export const FX_TUNE = {
     maxWebGL: 6000, maxWebGLReduced: 2500, max2D: 1500, max2DReduced: 700,
     thinFrom: 0.6,                          // emission starts thinning when the pool passes this share of the cap
     reachMin: 180, reachMaxFrac: 0.55,      // how far a projectile flies, px (and fraction of the stage height)
+    refShortSide: 380,                      // the stage's short side the numbers were tuned at (a phone); larger stages scale up
+    maxSpritePx: 340,                       // the largest sprite in tuning px (a stagger ring), to keep it under the GPU's point limit
   },
   intensity: { potencyRef: 18, min: 0.55, max: 1.8 },
   quality: { jitterPx: 5, flicker: 0.9 },   // × (1 − Q)
@@ -145,8 +149,10 @@ function makeGL(canvas) {
   const uRes = gl.getUniformLocation(prog, "u_res"), uDpr = gl.getUniformLocation(prog, "u_dpr");
   gl.enable(gl.BLEND);
   let data = new Float32Array(STRIDE * 6000);
+  const pointRange = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE);
   return {
     kind: "webgl",
+    maxPoint: pointRange ? pointRange[1] : 64,
     draw(parts, w, h, dpr, dim = 0) {
       gl.viewport(0, 0, canvas.width, canvas.height);
       // the room darkens while a spell plays (premultiplied dark brown), so light reads on paper
@@ -174,7 +180,7 @@ function makeGL(canvas) {
 function make2D(canvas) {
   const g = canvas.getContext("2d");
   return {
-    kind: "2d",
+    kind: "2d", maxPoint: Infinity,
     draw(parts, w, h, dpr, dim = 0) {
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, w, h);
@@ -199,7 +205,9 @@ function make2D(canvas) {
 // ---------------------------------------------------------------------------
 // the effect system
 // ---------------------------------------------------------------------------
-export function createFx(stage, { forceCanvas2D = false } = {}) {
+// scale: screen px per tuning px. Leave it out to follow the stage (short side ÷ refShortSide);
+// pass a number to pin it (the contact sheets use 1).
+export function createFx(stage, { forceCanvas2D = false, scale: fixedScale = null } = {}) {
   const canvas = document.createElement("canvas");
   canvas.id = "fxLayer";
   Object.assign(canvas.style, { position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none" });
@@ -210,12 +218,18 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   const MAX = renderer.kind === "webgl" ? (reduced ? T.stage.maxWebGLReduced : T.stage.maxWebGL) : (reduced ? T.stage.max2DReduced : T.stage.max2D);
 
-  let W = 0, H = 0, dpr = 1;
+  // W, H are the stage in tuning px; k is screen px per tuning px. Everything (positions,
+  // speeds, sizes, the chemistry field) lives in tuning px, so the effect keeps its size
+  // relative to the sigil on any screen; the renderer scales it up by k.
+  let W = 0, H = 0, dpr = 1, k = 1;
   const resize = () => {
     const r = stage.getBoundingClientRect();
-    dpr = Math.min(2, window.devicePixelRatio || 1);
-    W = r.width; H = r.height;
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    k = fixedScale || Math.max(0.5, Math.min(r.width, r.height) / T.stage.refShortSide) || 1;
+    // the canvas's own resolution: the device's, but never so fine that the biggest sprite
+    // passes the GPU's point-size limit (soft glows lose nothing at 1×)
+    dpr = Math.min(2, window.devicePixelRatio || 1, Math.max(1, renderer.maxPoint / (T.stage.maxSpritePx * k)));
+    W = r.width / k; H = r.height / k;
+    canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
     chem.resize(W, H);
   };
   new ResizeObserver(resize).observe(stage);
@@ -343,9 +357,9 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
     stepParticles(dt);
     const busy = actors.length || events.length || parts.length > 30;
     dim = busy ? Math.min(DIM, dim + dt * T.stage.dimIn) : Math.max(0, dim - dt * T.stage.dimOut);
-    renderer.draw(parts, W, H, dpr, dim);
+    renderer.draw(parts, W, H, dpr * k, dim);
     if (busy || parts.length || dim > 0) requestAnimationFrame(loop);
-    else { running = false; renderer.draw([], W, H, dpr, 0); }
+    else { running = false; renderer.draw([], W, H, dpr * k, 0); }
   }
   function kick() { if (!running) { running = true; last = performance.now(); requestAnimationFrame(loop); } }
 
@@ -663,22 +677,29 @@ export function createFx(stage, { forceCanvas2D = false } = {}) {
     }
   }
 
+  function run(res, strokes, opts) {
+    const origin = opts.origin ? [opts.origin[0] / k, opts.origin[1] / k] : [W / 2, H / 2];
+    const R = opts.R ? opts.R / k : 0.25 * Math.min(W, H);
+    const simStrokes = strokes && strokes.map((s) => ({ ...s, pts: s.pts.map((q) => ({ ...q, x: q.x / k, y: q.y / k })) }));
+    compose(res, simStrokes, { ...opts, origin, R });
+    kick();
+  }
+
   return {
     renderer: renderer.kind,
     stats,
+    // origin, R and the strokes come in screen px (CSS pixels of the stage)
     play(res, strokes, opts = {}) {
       lastCast = { res, strokes, opts };
-      const origin = opts.origin || [W / 2, H / 2];
-      const R = opts.R || 0.25 * Math.min(W, H);
-      compose(res, strokes, { ...opts, origin, R });
-      kick();
+      run(res, strokes, opts);
+      return true;
     },
     replay() {
       if (!lastCast) return false;
-      compose(lastCast.res, lastCast.strokes, { ...lastCast.opts, origin: lastCast.opts.origin || [W / 2, H / 2], R: lastCast.opts.R || 0.25 * Math.min(W, H), castIndex: (lastCast.opts.castIndex || 0) });
-      kick();
+      run(lastCast.res, lastCast.strokes, lastCast.opts);
       return true;
     },
+    get scale() { return k; },
     clear() { parts = []; actors = []; events = []; },
     mix: resolveMix,
   };

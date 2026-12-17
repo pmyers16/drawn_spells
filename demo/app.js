@@ -327,6 +327,7 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "i") setInk(!state.ink);
   else if (e.key === "z") $("#undoBtn").click();
   else if (e.key === "c") $("#clearBtn").click();
+  else if (e.key === "d") drawSpec();
   else if (e.key === " " && state.strokes.length) { // desktop convenience: Strike at the heart
     e.preventDefault();
     const res = read(state.strokes, { shortSide: shortSide() });
@@ -385,6 +386,18 @@ for (const r of document.querySelectorAll('input[name="mode"]')) r.addEventListe
   if (state.mode === "random") roll();
 });
 $("#rollBtn").onclick = roll;
+// Draw it for me: put the crafted (or rolled) sigil on the canvas as ink, drawn perfectly at
+// Arm size, and switch Ink off so a tap on the heart Strikes it.
+$("#drawSpecBtn").onclick = drawSpec;
+function drawSpec() {
+  const spec = specFromAttributes(state.attrs);
+  if (state.strokes.length && !confirm("Replace the ink on the canvas with this sigil?")) return;
+  const scale = (TUNE.armRadiusFrac * shortSide()) / outerRadius(spec);
+  state.strokes = toScreenStrokes(sigilStrokes(spec), state.w / 2, state.h / 2, scale, { speed: 0.6, pressure: 0.55 });
+  unseal(); draw();
+  setInk(false);
+  hint("Drawn. Tap the heart to Strike (Space on a keyboard), or turn Ink on to add to it.", 4000);
+}
 function roll() {
   endTrace(false);
   const a = randomAttributes();
