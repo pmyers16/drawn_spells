@@ -3,7 +3,7 @@
 import { sigilStrokes, applyFlaws, toScreenStrokes, specFromAttributes, randomAttributes, clock, tangentCw } from "../sigil.js";
 import { read, expectedFromSpec, summarize } from "../engine.js";
 import { plainText, spellName, isDiscovery } from "../describe.js";
-import { pageFromReading, strokesFromPage, specFromParse, castFromPage, signatureOf } from "../book.js";
+import { pageFromReading, pageFromFailure, strokesFromPage, specFromParse, castFromPage, signatureOf } from "../book.js";
 
 const SHORT = 800, R = SHORT * 0.25; // Arm class radius in px
 let pass = 0, fail = 0;
@@ -142,6 +142,27 @@ for (const spec of bookSpecs) {
   // §13: cast from the page is Arm class, quality locked
   const cast = castFromPage(page);
   ok(`page casts as Arm, Q locked: ${page.name}`, cast.spell.size.class === "Arm" && cast.spell.Q === res.spell.Q);
+}
+// labelled drawings (test cases): the intent is kept, checked against the target, and the ink survives
+{
+  const dartSpec = bookSpecs[0], fanSpec = bookSpecs[1];
+  const target = read(draw(dartSpec), { shortSide: SHORT });
+  const label = { intent: "Ember dart", intentSig: signatureOf(target) };
+  const strokes = draw(dartSpec, { shear: 6, wobble: 0.02, seed: 5 });
+  const hit = JSON.parse(JSON.stringify(pageFromReading(read(strokes, { shortSide: SHORT }), strokes, { label })));
+  ok("labelled page keeps its intent and reads as intended", hit.labelled && hit.intent === "Ember dart" && hit.asIntended === true, JSON.stringify([hit.intent, hit.asIntended]));
+  const other = draw(fanSpec);
+  const miss = pageFromReading(read(other, { shortSide: SHORT }), other, { label });
+  ok("labelled page that reads as another spell is marked not as intended", miss.asIntended === false);
+  const free = pageFromReading(read(strokes, { shortSide: SHORT }), strokes, { label: { intent: "my dart" } });
+  ok("a typed intent has no verdict", free.labelled && free.asIntended === null);
+  // a drawing the reader rejected is kept with the reason, and its ink reads back the same way
+  const squiggle = [{ pts: [0, 1, 2, 3, 4, 5].map((i) => ({ x: 300 + i * 12, y: 300 + (i % 2) * 20, t: i * 16, p: 0.5 })), pointerType: "pen" }];
+  const reason = "No vessel or heart found.";
+  const unread = JSON.parse(JSON.stringify(pageFromFailure(squiggle, reason, label)));
+  ok("unread labelled drawing is kept with its reason", unread.parse === null && unread.labelled && unread.readout === reason && unread.asIntended === false && unread.signature === null);
+  const back = strokesFromPage(unread, 400, 400, 30);
+  ok("unread drawing's ink round-trips", back.length === 1 && back[0].pts.length === 6 && Math.abs(back[0].pts[5].x - back[0].pts[0].x - 60) < 0.5, JSON.stringify(back[0].pts.map((q) => q.x)));
 }
 {
   let bad = 0;

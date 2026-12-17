@@ -1000,9 +1000,57 @@ Spray = Potency-before-leak × L × 0.5</p>
 <td>Moving a book between devices, backups, and collecting real drawings for tuning.</td>
 </tr>
 <tr>
+<td>Clear</td>
+<td><strong>Clear spellbook</strong> removes every page after a confirm; <strong>Clear unlabelled</strong> (shown when the book has labelled drawings) removes only the rest.</td>
+<td>Clearing play pages before a drawing session for the tuning corpus (SDS §23 item 1).</td>
+</tr>
+<tr>
 <td>Not in v1</td>
 <td>Flick release (§13), sharing (§22 of the SRS), drill stages beyond trace (fade, recall, freehand, pressure).</td>
 <td></td>
+</tr>
+</tbody>
+</table>
+<h3 id="165-labelled-drawings-test-cases">16.5 Labelled drawings (test cases)</h3>
+<p>For the v1.1 tuning pass (SDS §23 item 1), each real drawing needs a record of what the person meant to draw, kept as it was drawn.</p>
+<table>
+<thead>
+<tr>
+<th>Decision</th>
+<th>Detail</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>An intent, set before drawing</td>
+<td>A text field above the reading (kept on the device, so it survives a reload). <strong>Use practice target</strong> fills it with the target's generated name and stores the target's signature. Editing the text drops the signature.</td>
+<td>One label covers a run of attempts at the same spell. Typed intents cover things the craft form can't express ("freehand", "drawn fast", "left-handed").</td>
+</tr>
+<tr>
+<td>Saved by hand, one page each</td>
+<td>After each Strike, <strong>Save labelled drawing</strong> stores it as its own page: <code>labelled: true</code>, <code>intent</code>, <code>intentSig</code>, <code>asIntended</code>. Labelled pages are never merged with any other page, and ordinary pages ignore them when deduplicating.</td>
+<td>The spellbook normally keeps one page per spell, with its best ink. That would silently throw away test drawings, including the bad ones that matter most.</td>
+</tr>
+<tr>
+<td>Unread drawings are kept</td>
+<td>If the reader fails, the button reads <strong>Save unread drawing</strong>: the page has <code>parse: null</code>, stamp <code>Unread</code>, the reason as its readout, and ink framed on its bounding box. It can be Inked back, labelled, renamed or deleted, but not cast or traced. The keyboard Strike (Space) now goes through the same path.</td>
+<td>Failures to read are the most useful test cases.</td>
+</tr>
+<tr>
+<td>A verdict where it's knowable</td>
+<td><code>asIntended</code> = the reading's signature equals the target's; unread drawings with a target are ✗. Typed intents have no verdict (<code>null</code>). The page shows ✓ / ✗.</td>
+<td>Free text can't be checked automatically; a target signature can.</td>
+</tr>
+<tr>
+<td>No auto-discoveries while labelling</td>
+<td>Discoveries aren't recorded automatically while an intent is set.</td>
+<td>Keeps the test corpus separate from play, which was the clutter problem.</td>
+</tr>
+<tr>
+<td>Export</td>
+<td>Unchanged: labelled pages carry their full ink (positions, timing, pressure) and fields in the same JSON.</td>
+<td>A replay script can filter <code>labelled</code> pages and re-read them as regression tests.</td>
 </tr>
 </tbody>
 </table>
@@ -1040,7 +1088,7 @@ Spray = Potency-before-leak × L × 0.5</p>
 </tr>
 <tr>
 <td>Spellbook</td>
-<td>For four sigils: stored ink, redrawn at a different screen size, reads as the same spell; the trace guide rebuilt from the parse reads the same; a book cast is Arm class with Q unchanged</td>
+<td>For four sigils: stored ink, redrawn at a different screen size, reads as the same spell; the trace guide rebuilt from the parse reads the same; a book cast is Arm class with Q unchanged. Labelled drawings: the intent is kept, a target match is ✓ and a different spell ✗, a typed intent has no verdict, an unread drawing keeps its reason and its ink round-trips</td>
 </tr>
 <tr>
 <td>Rim marks as drawn</td>
@@ -1052,7 +1100,7 @@ Spray = Potency-before-leak × L × 0.5</p>
 </tr>
 </tbody>
 </table>
-<p><strong>Result:</strong> 75 of 75 pass (and 58 of 58 in <code>tests/chemistry.js</code>). Most sigils read in 70–300 ms in Node; two-core compounds take up to about 1.2 s (heart segmentation dominates).</p>
+<p><strong>Result:</strong> 80 of 80 pass (and 58 of 58 in <code>tests/chemistry.js</code>). Most sigils read in 70–300 ms in Node; two-core compounds take up to about 1.2 s (heart segmentation dominates).</p>
 <h3 id="172-bugs-the-tests-found">17.2 Bugs the tests found</h3>
 <p>The first run passed 35 of 49. Each fix is now a design rule above:</p>
 <ol>

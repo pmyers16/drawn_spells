@@ -85,6 +85,11 @@
   .page .pmeta { font-size: 13px; color: var(--ink-soft); margin: 2px 0 6px; }
   .page .row { gap: 5px; }
   .page .row button { min-height: 36px; padding: 4px 8px; font-size: 13px; }
+  .page .pintent { font-size: 13px; margin: 2px 0; }
+  .page .pintent .ok { color: #2f6f3f; font-weight: 700; } .page .pintent .no { color: #b2452b; font-weight: 700; }
+  .tag.lab { color: #2f5f8a; }
+  #labelBox > summary { font: 600 13px var(--sans); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-soft); margin: 4px 0 8px; }
+  #labelBox[open] > summary { margin-bottom: 0; }
   .tag { font: 600 11px var(--sans); text-transform: uppercase; letter-spacing: .06em; color: #a5770a; margin-left: 4px; }
   .note { font-size: 13px; color: var(--ink-soft); margin: 6px 0 0; }
   ul.notes { margin: 8px 0 0; padding-left: 18px; font-size: 14px; }
@@ -116,6 +121,8 @@
       <div class="row" style="margin-bottom:8px">
         <button id="exportBtn" class="panelbtn">Export</button>
         <button id="importBtn" class="panelbtn">Import</button>
+        <button id="clearUnlabelledBtn" class="panelbtn hidden">Clear unlabelled</button>
+        <button id="clearBookBtn" class="panelbtn">Clear spellbook</button>
         <input type="file" id="importFile" accept="application/json,.json" class="hidden">
       </div>
       <p class="note">Discoveries (a working sigil with a compound or a modifier) are recorded by themselves; use <b>Inscribe</b> to keep any other sealed sigil. Pages live on this device.</p>
@@ -183,6 +190,21 @@
     </section>
 
     <section>
+      <details id="labelBox">
+        <summary>Label drawings (test cases) <span class="muted" id="labelState"></span></summary>
+        <div class="card" style="margin-top:6px">
+          <div class="row" style="flex-wrap:nowrap">
+            <input id="intentInput" type="text" maxlength="120" placeholder="What you mean to draw, e.g. Ember dart curving right"
+              style="flex:1;min-width:0;font:15px var(--sans);padding:8px;border-radius:8px;border:1px solid var(--rule);background:#fffdf7;min-height:40px">
+            <button id="intentClearBtn" class="panelbtn" title="Stop labelling" aria-label="Clear the intent">✕</button>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <button id="intentTargetBtn" class="panelbtn" title="Use the Practice aids target as the intent">Use practice target</button>
+            <button id="saveLabelledBtn" class="primary" disabled>Save labelled drawing</button>
+          </div>
+          <p class="note" id="labelNote">While an intent is set, Strike as usual, then <b>Save labelled drawing</b>. Each one is its own page (never merged), saved even if the reader fails, with your intent beside the reading. Discoveries aren't recorded automatically while labelling.</p>
+        </div>
+      </details>
       <h2>Reading</h2>
       <div class="card" id="readingCard">
         <p class="muted" id="readingEmpty">Unsealed. Draw a sigil, turn <b>Ink off</b>, then tap its heart to <b>Strike</b>.</p>

@@ -4,7 +4,7 @@ import {
 } from "./sigil.js";
 import { read, expectedFromSpec, summarize, TUNE } from "./engine.js";
 import { plainText, spellName, isDiscovery } from "./describe.js";
-import { loadBook, saveBook, pageFromReading, strokesFromPage, castFromPage, specFromParse, signatureOf } from "./book.js";
+import { loadBook, saveBook, pageFromReading, pageFromFailure, strokesFromPage, castFromPage, specFromParse, signatureOf } from "./book.js";
 
 const $ = (s) => document.querySelector(s);
 // The effects page (/fx, or ?fx locally) is this same app with the particle layer switched on.
@@ -195,6 +195,7 @@ function strike(p, force) {
     catch (err) { console.error(err); res = { ok: false, reason: "The reader hit an error: " + err.message }; }
     if (!res.ok) {
       state.flash = { x: p.x, y: p.y, t0: performance.now(), hit: false };
+      setAttempt({ res: null, reason: res.reason });
       showFailure(res.reason); hint(res.reason); draw(); return;
     }
     const d = Math.hypot(p.x - res.heart.c.x, p.y - res.heart.c.y);
@@ -206,7 +207,9 @@ function strike(p, force) {
     state.result = res; state.sealed = true;
     res.plain = plainText(res.spell, res.parse);
     res.name = spellName(res.spell, res.parse);
-    res.discovered = isDiscovery(res.spell, res.parse) ? recordPage(res, { discovered: true }) : null;
+    // while labelling (test cases), nothing is recorded until the drawing is saved with its label
+    res.discovered = !labelling() && isDiscovery(res.spell, res.parse) ? recordPage(res, { discovered: true }) : null;
+    setAttempt({ res, reason: null });
     state.flash = { x: p.x, y: p.y, t0: performance.now(), hit: true, col: CAT[res.parse.heart[0]?.core] };
     showReading(res);
     if (fx) fx.play(res, state.strokes, { origin: [res.heart.c.x, res.heart.c.y], R: res.frame.Rpx });
@@ -216,6 +219,7 @@ function strike(p, force) {
   }, 16);
 }
 function unseal() {
+  setAttempt(null);
   if (!state.sealed && !state.result) return;
   state.sealed = false; state.result = null;
   $("#readingBody").classList.add("hidden"); $("#details").classList.add("hidden"); $("#readingEmpty").classList.remove("hidden");
@@ -331,7 +335,8 @@ window.addEventListener("keydown", (e) => {
   else if (e.key === " " && state.strokes.length) { // desktop convenience: Strike at the heart
     e.preventDefault();
     const res = read(state.strokes, { shortSide: shortSide() });
-    if (res.ok) strike(res.heart.c, 0); else hint(res.reason);
+    // a failed read still goes through strike(), so it can be saved as a labelled drawing
+    strike(res.ok ? res.heart.c : { x: state.w / 2, y: state.h / 2 }, 0);
   }
 });
 
@@ -432,7 +437,8 @@ function refreshTarget() {
 // spellbook (§20.2 discovery, §13 pages)
 // ---------------------------------------------------------------------------
 state.book = loadBook();
-function findPage(res) { const sig = signatureOf(res); return state.book.find((p) => p.signature === sig); }
+// labelled drawings (test cases) are never merged, so ordinary pages ignore them
+function findPage(res) { const sig = signatureOf(res); return state.book.find((p) => !p.labelled && p.signature === sig); }
 // Add a page, or update the page for the same spell (keeping its name; better ink replaces worse).
 function recordPage(res, { discovered = false } = {}) {
   const page = findPage(res);
@@ -453,6 +459,56 @@ function persist() {
   if (!saveBook(state.book)) hint("The spellbook couldn't be saved on this device (storage is off). Export it to keep it.", 5000);
   renderBook();
 }
+// ---------------------------------------------------------------------------
+// labelled drawings: the intent, and saving each Strike as its own page (SDS §16.5)
+// ---------------------------------------------------------------------------
+const INTENT_KEY = "inkbinder.intent.v1";
+state.label = (() => { try { return JSON.parse(localStorage.getItem(INTENT_KEY)) || null; } catch { return null; } })();
+state.attempt = null; // the last Strike: { strokes, res, reason, saved }
+function labelling() { return !!state.label?.intent; }
+function setLabel(label) {
+  state.label = label && label.intent.trim() ? { ...label, intent: label.intent.trim().slice(0, 120) } : null;
+  try { state.label ? localStorage.setItem(INTENT_KEY, JSON.stringify(state.label)) : localStorage.removeItem(INTENT_KEY); } catch {}
+  syncLabel();
+}
+function setAttempt(a) {
+  state.attempt = a ? { ...a, strokes: state.strokes.map((s) => ({ ...s, pts: s.pts.slice() })), saved: false } : null;
+  syncLabel();
+}
+function syncLabel() {
+  const on = labelling(), a = state.attempt;
+  if (document.activeElement !== $("#intentInput")) $("#intentInput").value = state.label?.intent || "";
+  $("#labelState").textContent = on ? `· labelling: ${state.label.intent}` : "";
+  if (on) $("#labelBox").open = true;
+  const btn = $("#saveLabelledBtn");
+  btn.disabled = !on || !a || a.saved;
+  btn.textContent = a?.saved ? "Saved ✓" : a && !a.res ? "Save unread drawing" : "Save labelled drawing";
+}
+$("#intentInput").addEventListener("input", (e) => {
+  const v = e.target.value;
+  // an intent typed by hand has no target signature; one filled from the target keeps it until edited
+  setLabel({ intent: v, intentSig: state.label?.targetText === v ? state.label.intentSig : null, targetText: state.label?.targetText === v ? v : null });
+});
+$("#intentClearBtn").onclick = () => { setLabel(null); hint("Labelling off: Strikes record discoveries as usual again."); };
+$("#intentTargetBtn").onclick = () => {
+  const t = state.target;
+  if (!state.guide || !t?.ok) { hint("Open Practice aids and craft or roll a target first."); return; }
+  const text = spellName(t.spell, t.parse);
+  setLabel({ intent: text, intentSig: signatureOf(t), targetText: text });
+  hint(`Intent: ${text}. Each saved drawing is checked against the target's reading.`);
+};
+$("#saveLabelledBtn").onclick = () => {
+  const a = state.attempt;
+  if (!labelling() || !a || a.saved) return;
+  const label = { intent: state.label.intent, intentSig: state.label.intentSig || null };
+  const page = a.res ? pageFromReading(a.res, a.strokes, { label }) : pageFromFailure(a.strokes, a.reason, label);
+  state.book.unshift(page);
+  a.saved = true;
+  persist(); syncLabel();
+  const verdict = page.asIntended === true ? " · read as intended ✓" : page.asIntended === false ? " · didn't read as intended ✗" : "";
+  hint(`Saved: “${page.intent}” → ${a.res ? page.name : "unread"}${verdict}`, 4000);
+};
+
 $("#inscribeBtn").onclick = () => {
   if (!state.result?.ok || !state.sealed) return;
   recordPage(state.result);
@@ -471,7 +527,7 @@ function thumb(cv, page) {
   let m = 1;
   for (const s of page.ink) for (const [x, y] of s.pts) m = Math.max(m, Math.abs(x), Math.abs(y));
   const k = (S / 2 - 5) / m;
-  g.strokeStyle = CAT[page.parse.heart[0]?.core] || INK; g.lineWidth = 1.6; g.lineCap = g.lineJoin = "round";
+  g.strokeStyle = CAT[page.parse?.heart[0]?.core] || INK; g.lineWidth = 1.6; g.lineCap = g.lineJoin = "round";
   for (const s of page.ink) {
     g.beginPath();
     s.pts.forEach(([x, y], i) => (i ? g.lineTo(S / 2 + x * k, S / 2 + y * k) : g.moveTo(S / 2 + x * k, S / 2 + y * k)));
@@ -481,17 +537,21 @@ function thumb(cv, page) {
 }
 function renderBook() {
   const list = $("#bookList");
-  $("#bookCount").textContent = state.book.length ? `· ${state.book.length} page${state.book.length > 1 ? "s" : ""}` : "";
+  const nLab = state.book.filter((p) => p.labelled).length;
+  $("#bookCount").textContent = state.book.length ? `· ${state.book.length} page${state.book.length > 1 ? "s" : ""}${nLab ? ` (${nLab} labelled)` : ""}` : "";
+  $("#clearUnlabelledBtn").classList.toggle("hidden", !nLab || nLab === state.book.length);
+  $("#clearBookBtn").disabled = !state.book.length;
   if (!state.book.length) { list.innerHTML = '<p class="muted">Empty. Strike a sigil with a compound or a modifier to make your first discovery, or Inscribe any sealed sigil.</p>'; return; }
   list.innerHTML = state.book.map((p) => `
     <div class="page" data-id="${p.id}">
       <canvas></canvas>
       <div>
-        <div class="pname">${esc(p.name)}${p.discovered ? '<span class="tag">✦ discovery</span>' : ""}</div>
-        <div class="pmeta">${esc(p.stamp)} · Q ${p.Q.toFixed(2)} · cast ${p.casts}×${p.name !== p.autoName ? ` · reads as “${esc(p.autoName)}”` : ""}</div>
+        <div class="pname">${esc(p.name)}${p.discovered ? '<span class="tag">✦ discovery</span>' : ""}${p.labelled ? '<span class="tag lab">labelled</span>' : ""}</div>
+        ${p.labelled ? `<div class="pintent">Intent: <b>${esc(p.intent)}</b>${p.asIntended === true ? ' <span class="ok">✓ as intended</span>' : p.asIntended === false ? ' <span class="no">✗ not as intended</span>' : ""}</div>` : ""}
+        <div class="pmeta">${p.parse ? `${esc(p.stamp)} · Q ${p.Q.toFixed(2)} · cast ${p.casts}×${p.name !== p.autoName ? ` · reads as “${esc(p.autoName)}”` : ""}` : `Unread: ${esc(p.readout)}`} · ${new Date(p.created).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
         <div class="row">
-          <button data-a="cast">Cast</button><button data-a="trace">Trace</button><button data-a="ink">Ink</button>
-          <button data-a="rename">Rename</button><button data-a="delete">Delete</button>
+          ${p.parse ? '<button data-a="cast">Cast</button><button data-a="trace">Trace</button>' : ""}<button data-a="ink">Ink</button>
+          ${p.labelled ? '<button data-a="label">Label</button>' : ""}<button data-a="rename">Rename</button><button data-a="delete">Delete</button>
         </div>
       </div>
     </div>`).join("");
@@ -525,6 +585,11 @@ $("#bookList").addEventListener("click", (e) => {
     state.strokes = strokesFromPage(page, state.w / 2, state.h / 2, TUNE.armRadiusFrac * shortSide());
     unseal(); draw();
     hint("Page ink loaded. Turn Ink off and Strike to read it.");
+  } else if (a === "label") {
+    const n = prompt("What did you mean to draw?", page.intent);
+    if (n && n.trim() && n.trim() !== page.intent) {
+      page.intent = n.trim().slice(0, 120); page.intentSig = null; page.asIntended = null; page.updated = Date.now(); persist();
+    }
   } else if (a === "rename") {
     const n = prompt("Rename this spell", page.name);
     if (n && n.trim()) { page.name = n.trim().slice(0, 60); page.updated = Date.now(); persist(); }
@@ -549,6 +614,18 @@ $("#exportBtn").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 };
 $("#importBtn").onclick = () => $("#importFile").click();
+$("#clearBookBtn").onclick = () => {
+  const n = state.book.length;
+  if (!n || !confirm(`Tear out all ${n} page${n > 1 ? "s" : ""}? This can't be undone. Export first if you want a copy.`)) return;
+  state.book = []; persist(); if (state.result) showReading(state.result);
+  hint("Spellbook cleared.");
+};
+$("#clearUnlabelledBtn").onclick = () => {
+  const n = state.book.filter((p) => !p.labelled).length;
+  if (!n || !confirm(`Tear out the ${n} unlabelled page${n > 1 ? "s" : ""}? Labelled drawings stay. This can't be undone.`)) return;
+  state.book = state.book.filter((p) => p.labelled); persist(); if (state.result) showReading(state.result);
+  hint(`Removed ${n} unlabelled page${n > 1 ? "s" : ""}.`);
+};
 $("#importFile").onchange = async (e) => {
   const f = e.target.files[0];
   e.target.value = "";
@@ -604,5 +681,6 @@ function surprise() {
 
 syncForm();
 renderBook();
+syncLabel();
 setInk(true);
 resize();

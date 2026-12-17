@@ -544,7 +544,21 @@ Examples: *Ember-Shot*, *Greater Forked Shard-Shot*, *Greater Walled Force-Ward*
 | Rename / Delete | `prompt` / `confirm`. | Native dialogs work on iPad Safari and in Home Screen mode, and need no extra UI. |
 | Storage | `localStorage` key `inkbinder.spellbook.v1`; falls back to memory if storage is unavailable, with a warning. | No server, no account. Per device. |
 | Export / Import | JSON `{ format: "inkbinder-spellbook", version: 1, pages }`; import merges by page id. | Moving a book between devices, backups, and collecting real drawings for tuning. |
+| Clear | **Clear spellbook** removes every page after a confirm; **Clear unlabelled** (shown when the book has labelled drawings) removes only the rest. | Clearing play pages before a drawing session for the tuning corpus (SDS §23 item 1). |
 | Not in v1 | Flick release (§13), sharing (§22 of the SRS), drill stages beyond trace (fade, recall, freehand, pressure). | |
+
+### 16.5 Labelled drawings (test cases)
+
+For the v1.1 tuning pass (SDS §23 item 1), each real drawing needs a record of what the person meant to draw, kept as it was drawn.
+
+| Decision | Detail | Why |
+|---|---|---|
+| An intent, set before drawing | A text field above the reading (kept on the device, so it survives a reload). **Use practice target** fills it with the target's generated name and stores the target's signature. Editing the text drops the signature. | One label covers a run of attempts at the same spell. Typed intents cover things the craft form can't express ("freehand", "drawn fast", "left-handed"). |
+| Saved by hand, one page each | After each Strike, **Save labelled drawing** stores it as its own page: `labelled: true`, `intent`, `intentSig`, `asIntended`. Labelled pages are never merged with any other page, and ordinary pages ignore them when deduplicating. | The spellbook normally keeps one page per spell, with its best ink. That would silently throw away test drawings, including the bad ones that matter most. |
+| Unread drawings are kept | If the reader fails, the button reads **Save unread drawing**: the page has `parse: null`, stamp `Unread`, the reason as its readout, and ink framed on its bounding box. It can be Inked back, labelled, renamed or deleted, but not cast or traced. The keyboard Strike (Space) now goes through the same path. | Failures to read are the most useful test cases. |
+| A verdict where it's knowable | `asIntended` = the reading's signature equals the target's; unread drawings with a target are ✗. Typed intents have no verdict (`null`). The page shows ✓ / ✗. | Free text can't be checked automatically; a target signature can. |
+| No auto-discoveries while labelling | Discoveries aren't recorded automatically while an intent is set. | Keeps the test corpus separate from play, which was the clutter problem. |
+| Export | Unchanged: labelled pages carry their full ink (positions, timing, pressure) and fields in the same JSON. | A replay script can filter `labelled` pages and re-read them as regression tests. |
 
 ---
 
@@ -561,11 +575,11 @@ The SRS's suggested next step is to treat its figures as known-answer tests ("a 
 | Measuring (§12) | 14° shear → 14° ± 1.5; 25° rotation → spin; stretch 1.3 × 0.8 → aspect 1.625; ring-only shear lowers Q; heavy tremor lowers Q; 30° gap at 7 → L ≈ 0.22; barb at 3 curves; barb at 6 lobs; lance at 3 sweeps right, at 10:30 sweeps left (−0.71), at 12 holds straight; rotated and sheared Rime keeps its identity; Palm size |
 | Real-hand traits | The §12 measure-figure distortion (shear, stretch, rotate, wobble); a ring drawn in two strokes **with the core drawn first** |
 | Round-trip | 24 seeded random crafted sigils |
-| Spellbook | For four sigils: stored ink, redrawn at a different screen size, reads as the same spell; the trace guide rebuilt from the parse reads the same; a book cast is Arm class with Q unchanged |
+| Spellbook | For four sigils: stored ink, redrawn at a different screen size, reads as the same spell; the trace guide rebuilt from the parse reads the same; a book cast is Arm class with Q unchanged. Labelled drawings: the intent is kept, a target match is ✓ and a different spell ✗, a typed intent has no verdict, an unread drawing keeps its reason and its ink round-trips |
 | Rim marks as drawn | Long-stemmed and one-armed barbs read as barbs; leaning, curved and shaky lances stay lances |
 | Words | Plain text and names for 40 random sigils (no gaps or undefined parts); §20.2 rule (plain dart no, Shard Fan yes); the generated name of a two-tier Shard Fan |
 
-**Result:** 75 of 75 pass (and 58 of 58 in `tests/chemistry.js`). Most sigils read in 70–300 ms in Node; two-core compounds take up to about 1.2 s (heart segmentation dominates).
+**Result:** 80 of 80 pass (and 58 of 58 in `tests/chemistry.js`). Most sigils read in 70–300 ms in Node; two-core compounds take up to about 1.2 s (heart segmentation dominates).
 
 ### 17.2 Bugs the tests found
 

@@ -65,17 +65,41 @@ export function strokesFromPage(page, cx, cy, Rpx) {
   });
 }
 
-export function pageFromReading(result, strokes, { name = null, discovered = false } = {}) {
+const newId = (now) => now.toString(36) + Math.random().toString(36).slice(2, 6);
+// label = { intent, intentSig? }: a labelled drawing (a test case). It's never merged with another
+// page; intentSig is the signature of the practice target when the intent came from it.
+const labelFields = (label, signature) => label ? {
+  labelled: true, intent: label.intent, intentSig: label.intentSig || null,
+  asIntended: label.intentSig ? signature === label.intentSig : null,
+} : {};
+export function pageFromReading(result, strokes, { name = null, discovered = false, label = null } = {}) {
   const auto = spellName(result.spell, result.parse);
   const now = Date.now();
+  const signature = signatureOf(result);
   return {
-    id: now.toString(36) + Math.random().toString(36).slice(2, 6),
+    id: newId(now),
     name: name || auto, autoName: auto, discovered,
     created: now, updated: now, casts: 1,
-    signature: signatureOf(result),
+    signature,
     Q: result.spell.Q, stamp: result.spell.stamp, readout: result.readout,
     parse: result.parse,
     ink: packStrokes(strokes, result.frame),
+    ...labelFields(label, signature),
+  };
+}
+// A labelled drawing the reader couldn't read: kept for the test corpus, with the reason.
+// Its ink is framed on its own bounding box (centre, half the larger side as the radius).
+export function pageFromFailure(strokes, reason, label) {
+  const now = Date.now();
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const s of strokes) for (const q of s.pts) { x0 = Math.min(x0, q.x); y0 = Math.min(y0, q.y); x1 = Math.max(x1, q.x); y1 = Math.max(y1, q.y); }
+  const frame = { c: { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }, Rpx: Math.max(1, (x1 - x0) / 2, (y1 - y0) / 2) };
+  return {
+    id: newId(now), name: "Unread drawing", autoName: "Unread drawing", discovered: false,
+    created: now, updated: now, casts: 0, signature: null,
+    Q: 0, stamp: "Unread", readout: reason, parse: null,
+    ink: packStrokes(strokes, frame),
+    ...labelFields(label, null), asIntended: label?.intentSig ? false : null,
   };
 }
 

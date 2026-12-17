@@ -49,6 +49,14 @@ the cores are made of, the eight laws that combine them and the looks of each st
    - **Inked**: your own strokes put back on the canvas,
    - **Renamed** or **deleted**.
    Pages are kept on this device; **Export** / **Import** move them as a JSON file.
+   **Clear spellbook** tears out every page; **Clear unlabelled** (shown once you have labelled
+   drawings) keeps only those.
+7. **Label drawings (test cases)**, above the reading: type what you mean to draw, or press
+   **Use practice target** to take the crafted or rolled target's name. While an intent is set,
+   Strike as usual and press **Save labelled drawing**: each drawing becomes its own page (never
+   merged with another), even when the reader can't read it, with your intent beside what it read.
+   Intents taken from the target are checked: ✓ as intended or ✗ not as intended. Discoveries aren't
+   recorded automatically while labelling. **✕** stops labelling. Export the book to collect them.
 
 Desktop keys: `I` toggles ink, `Z` undoes, `C` clears, `D` draws the crafted sigil, `Space` strikes the heart.
 
