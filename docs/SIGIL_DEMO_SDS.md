@@ -1,7 +1,7 @@
 # Sigil Demo v1 — Software Design Specification
 ### How the iPad demo turns ink into a reading of *The Architect's Grammar*
 
-> **Status:** Describes the v1 demo as built (`demo/`): the reader (commit `610aa82`), plus the spellbook and plain-language reading added afterwards.
+> **Status:** Describes the v1 demo as built (`demo/`, branch `fx_layer`): the reader (commit `610aa82`), plus the spellbook, plain-language reading and the effects page (SDS §24) added afterwards. Last updated 17 Dec 2026: effects scale with the screen, Draw it for me, lance sweep.
 > **Relationship to the SRS:** [`SIGIL_SYSTEM.md`](SIGIL_SYSTEM.md) is the requirements document and the ground truth. This document records *how* the demo meets it, every decision made where the SRS was silent or ambiguous, and every place the demo deliberately does less. A plain section reference like **§12.3** points at the SRS; **SDS §7.2** points at a section of this document.
 > **Audience:** whoever extends the demo next (v2: sills, the remaining rim marks) or ports the reader into the game engine.
 
@@ -416,7 +416,7 @@ Pressure variation (pulsing) and tremor-driven weak spots are **not modelled** (
 |---|---|
 | 1 Vessel | Release (Ring) / Hold (Seat). Polarity: all cw = Outflow, all ccw = Inflow, mixed = **Turning** (cost × 1.25). Leak L = min(1, g / 120); **halved for Rime** (§6 temperament); raw sigil L = 0.5. Mouth if g ≥ 60°. |
 | 2 Heart | One core = its category. Two different = compound table (§10, all 21 pairs). Same core twice = twin (+30% power, +50% cost). Three or more = raw blend. |
-| 3 Fore | The Barb / Lance nearest the crown, else the crown. Curve = sin β, loft = max(0, −cos β), ±10° counts as 12 o'clock (§8.1, §12.2). |
+| 3 Fore | The Barb / Lance nearest the crown, else the crown. Barb: curve = sin β, loft = max(0, −cos β). Lance: sweep = sin β (the fore lance only) plus ±1 for a bend over 0.08, clamped to ±1. ±10° counts as 12 o'clock (§8.1, §12.2). |
 | 4 Carrier | §8.3 table: Ring → Burst / Projectile / Beam / Cone; Seat → Ward / Sentinel / Sustained beam / Fountain. Two form marks → two carriers, potency split evenly (§11.3 conflicts). |
 | 5 Modifiers | Grouped by kind and sector (fore ±45°, aft beyond ±135°, flank between). Spoke: split / shatter / widen. Bead: echo / pulse / orbit. Bar: brace / stagger / wall. Fore-spoke spread = angle between the outermost spokes, including the form mark. Over 4 of one mark in a sector = overload. |
 | 6 Trigger | None (v1). |
@@ -473,7 +473,7 @@ A full-bleed paper canvas (the doc's palette from `sigil_render.py`), a toolbar,
 | Pencil line width | 1.4 + 4.6 × pressure px; fingers draw a fixed 3.2 px. | Makes pressure visible (Law VI) without affecting the reading. |
 | Gesture suppression | `touch-action: none`, `preventDefault` on touch and gesture events, no user scaling, no text selection or callout on the canvas. | Safari would otherwise scroll, zoom or select while drawing. |
 | Home Screen | `apple-mobile-web-app-capable` meta tags. | Full-screen use from Add to Home Screen. |
-| Desktop keys | I ink, Z undo, C clear, Space Strike at the heart. | Testing without an iPad. |
+| Desktop keys | I ink, Z undo, C clear, D draw the crafted sigil, Space Strike at the heart. | Testing without an iPad. |
 
 ### 15.3 The reading panel
 
@@ -498,6 +498,8 @@ A toggle (on by default) that draws each fitted ideal shape dashed over the ink,
 | Guide drawing | The spec drawn faint (22% alpha, category colour) at Arm size in the canvas centre, with a direction arrow on the ring and a dot at each stroke's start. |
 | **Target reading** | Computed by running the real engine on a perfect drawing of the spec, not by describing the spec. That way the target always uses the same wording and rules as the player's reading, and any engine misreading of an ideal shape shows up immediately. |
 | Comparison | After a Strike: vessel, tiers, polarity, gap class, cores and rim marks, each ✓ / ✗ against the target. |
+| **Draw it for me** (D) | Inks the crafted or rolled spec onto the canvas as real strokes (the same `toScreenStrokes` path as Surprise, at Arm size, speed 0.6, pressure 0.55), asks before replacing existing ink, and turns Ink off so one tap on the heart Strikes. The ink is perfect, so it always reads Masterwork. For trying ideas without drawing them by hand; the guide stays the way to practise. |
+| Fore at labels | The list's labels follow the form: "curve right / lobbed" for a barb, "sweeps right / left" for a lance (§8.1). |
 
 ### 16.2 Plain-language reading (R9)
 
@@ -556,14 +558,14 @@ The SRS's suggested next step is to treat its figures as known-answer tests ("a 
 |---|---|
 | SRS worked examples (v1 parts) | Ember Dart, Shard Fan, Bulwark, Siphon, Hailmouth, a Lantern Shot variant |
 | Every core alone | 7, plus raw Ember and a three-tier barb |
-| Measuring (§12) | 14° shear → 14° ± 1.5; 25° rotation → spin; stretch 1.3 × 0.8 → aspect 1.625; ring-only shear lowers Q; heavy tremor lowers Q; 30° gap at 7 → L ≈ 0.22; barb at 3 curves; barb at 6 lobs; rotated and sheared Rime keeps its identity; Palm size |
+| Measuring (§12) | 14° shear → 14° ± 1.5; 25° rotation → spin; stretch 1.3 × 0.8 → aspect 1.625; ring-only shear lowers Q; heavy tremor lowers Q; 30° gap at 7 → L ≈ 0.22; barb at 3 curves; barb at 6 lobs; lance at 3 sweeps right, at 10:30 sweeps left (−0.71), at 12 holds straight; rotated and sheared Rime keeps its identity; Palm size |
 | Real-hand traits | The §12 measure-figure distortion (shear, stretch, rotate, wobble); a ring drawn in two strokes **with the core drawn first** |
 | Round-trip | 24 seeded random crafted sigils |
 | Spellbook | For four sigils: stored ink, redrawn at a different screen size, reads as the same spell; the trace guide rebuilt from the parse reads the same; a book cast is Arm class with Q unchanged |
 | Rim marks as drawn | Long-stemmed and one-armed barbs read as barbs; leaning, curved and shaky lances stay lances |
 | Words | Plain text and names for 40 random sigils (no gaps or undefined parts); §20.2 rule (plain dart no, Shard Fan yes); the generated name of a two-tier Shard Fan |
 
-**Result:** 72 of 72 pass. Most sigils read in 70–300 ms in Node; two-core compounds take up to about 1.2 s (heart segmentation dominates).
+**Result:** 75 of 75 pass (and 58 of 58 in `tests/chemistry.js`). Most sigils read in 70–300 ms in Node; two-core compounds take up to about 1.2 s (heart segmentation dominates).
 
 ### 17.2 Bugs the tests found
 
@@ -582,6 +584,8 @@ The first run passed 35 of 49. Each fix is now a design rule above:
 
 A headless Chrome script (`/tmp`, not committed) loaded the page at iPad landscape (1180 × 820) and portrait (820 × 1180), drew sigils with synthetic Pencil pointer events, Struck the heart, and took screenshots. It found one real bug: `setPointerCapture` throwing on synthetic pointers aborted the stroke. It's now wrapped in try/catch.
 
+A later check (17 Dec 2026) loaded `/fx` at phone (390 × 844), iPad (1024 × 768) and desktop (1920 × 1080) sizes, used Draw it for me and Struck: no errors, and the effect fills the same share of the ring at every size (SDS §24.12, "Decision: effects scale with the stage").
+
 ### 17.4 Not yet tested
 
 **Real hands on a real iPad.** The synthetic drawings are the ideal shapes plus mathematical distortion; people deviate in proportion, stroke order and closure in ways the tests don't model. SDS §22 lists what to watch.
@@ -593,8 +597,8 @@ A headless Chrome script (`/tmp`, not committed) loaded the page at iPad landsca
 | Decision | Detail |
 |---|---|
 | Host | Vercel, project `drawn_spells` (Patrick Myers Team), root directory **`demo/`**, no framework, no build command. |
-| Live URL | `https://drawnspells.vercel.app` (production), deployed from `magic_system` at `610aa82`. |
-| Branch | The repo's `main` has no `demo/`. Until the production branch is switched to `magic_system` (Settings → Environments → Production → Branch Tracking) or the branch is merged, pushes to `magic_system` create login-protected previews and a push to `main` would fail to build. |
+| Live URL | `https://drawnspells.vercel.app` (production) and `/fx`, deployed from `fx_layer`. |
+| Branch | The repo's `main` has no `demo/`, and Vercel's production branch is still `main`. Pushes to `fx_layer` build login-protected previews; production is updated by redeploying a preview to production by hand. To make it automatic, set Settings → Environments → Production → Branch Tracking to `fx_layer`, or merge `fx_layer` into `main`. |
 | No build step | Plain ES modules served as-is; `package.json` exists only so Node treats the files as modules. |
 
 ---
@@ -716,7 +720,7 @@ All in `TUNE` (or beside it) in `engine.js`. SRS values are unchanged; demo valu
 | **Compound segmentation assumes draw order.** | Going back to touch up the first core after drawing the second breaks the split. | v2: allow non-contiguous splits with a cost, or cluster on topology. |
 | **Single-stroke seats.** | A square drawn as four lines isn't a seat. | Extend arc grouping to straight segments forming a polygon. |
 | **Reading time for compounds** (≈ 1 s in Node, possibly longer on an older iPad). | A delay between Strike and reading. | Downsample templates further; cache rotation searches; move `read()` to a Web Worker. |
-| **Production branch.** | Pushes to `magic_system` don't update the live URL yet. | Switch production branch, or merge (SDS §18). |
+| **Production branch.** | Pushes to `fx_layer` don't update the live URL by themselves. | Switch production branch, or merge into `main` (SDS §18). |
 | **Spellbook lives in the browser.** | Safari may clear a website's storage after about a week without visits; clearing site data erases it. Home Screen web apps keep their own storage. | Add to Home Screen; Export regularly. A server-side book is v2 work. |
 | **Generated names can collide in feel.** | Different spells can share a name when they differ only in things the name doesn't say (e.g. modifier counts). | Pages are keyed by signature, not name, so nothing is lost; names can be renamed. |
 
@@ -730,7 +734,7 @@ All in `TUNE` (or beside it) in `engine.js`. SRS values are unchanged; demo valu
 4. **Stroke order** (§6): canonical order +5%, reverse-order variants.
 5. **Joint whole-sigil fit** to replace SDS §20 item 1.
 6. **Strays as traits** (§20 of the SRS) using the descriptors already computed.
-7. **Animation**: procedural effects composed from the §23 spell description. Design in SDS §24.
+7. **Animation**: procedural effects composed from the §23 spell description. Design in SDS §24; a web prototype is built (SDS §24.12), with its open work in SDS §24.12 ("Not in the prototype") and §24.14.
 
 ---
 
@@ -906,7 +910,7 @@ Before committing to an engine, validate the visual grammar in the demo:
 
 ### 24.12 Web prototype as built
 
-**Files and routing.** `demo/fx.js` is the whole effects layer (~500 lines, no dependencies). The `/fx` page is the same `index.html` and `app.js`: `demo/vercel.json` rewrites `/fx` to `index.html`, and `app.js` switches the layer on when the path is `/fx` (or `?fx` locally) and loads `fx.js` with a dynamic import. The plain page never downloads it. The only change to the plain page is a header link to `/fx`.
+**Files and routing.** `demo/fx.js` is the whole effects layer (~700 lines, no dependencies; the chemistry is in `demo/substance.js`). The `/fx` page is the same `index.html` and `app.js`: `demo/vercel.json` rewrites `/fx` to `index.html`, and `app.js` switches the layer on when the path is `/fx` (or `?fx` locally) and loads `fx.js` with a dynamic import. The plain page never downloads it. The only change to the plain page is a header link to `/fx`.
 
 **Decision: one app, two modes.** A second copy of the page would drift. A route plus a flag keeps one codebase, and the effects layer can't break the drawing demo because the plain page never loads it.
 
@@ -939,7 +943,9 @@ WebGL 1 was chosen over WebGL 2 for the widest support; nothing in the prototype
 
 **Decision: dim the room during a cast.** Additive light is nearly invisible on cream paper. While anything is playing, the layer fades a dark wash over the page (to 66%), then fades it out. It reads as the room's light being drawn into the spell.
 
-**Decision: a top-down stage.** In the game the spell leaves the page toward the target. The prototype shows it from above: fore is up the screen from the sigil, turned by the shear-based aim. Curves bend sideways; a lob grows in size as it rises toward the viewer.
+**Decision: effects scale with the stage.** Every number in `FX_TUNE` and `LAW_TUNE` was tuned on a phone, where a sigil at Arm size has R ≈ 95 px. Sizes and speeds were absolute pixels, so on a monitor the sigil grew with the screen but the effect didn't, and looked small. The layer now simulates in *tuning px* and the renderer scales by k = stage short side ÷ `stage.refShortSide` (380): about 1 on a phone, 1.5 on an iPad, 2.3 on a 1080p monitor. Positions, speeds, sizes, the chemistry field's cells and the turbulence all scale together, so an effect fills the same share of the screen everywhere, and particle counts stay the same. The canvas's resolution is capped so the largest sprite (`stage.maxSpritePx` × k) stays under the GPU's point-size limit. k follows the stage, not the drawn sigil, so a small sigil on a phone still gets a phone-sized effect. The contact sheets pin k = 1 (`createFx(stage, { scale: 1 })`) so they stay comparable.
+
+**Decision: a top-down stage.** In the game the spell leaves the page toward the target. The prototype shows it from above: fore is up the screen from the sigil, turned by the shear-based aim. Curves bend sideways; a lob grows in size as it rises toward the viewer; a sweeping beam starts up the screen and eases toward its side, up to `beam.lanceSweepDeg` (60°). (Until 17 Dec 2026 the reading's sweep never reached the layer: `spell.carriers` dropped it, so bent lances didn't sweep either.)
 
 **Tools for review.** **Replay** (R) replays the last cast with the same seed. **Surprise** rolls a random v1 sigil, draws it as ink and Strikes it, as a manual version of the contact-sheet review in SDS §24.9.
 
@@ -964,7 +970,7 @@ Every number an effect uses lives in one of four tables: three in `demo/fx.js`, 
 | `LAW_TUNE` (substance.js) | Every threshold and rate the eight laws use |
 | `KINDS` (substance.js) | The look of each state a particle can be in (flame, vapour, ice, shard, …) |
 
-**Conventions.** Distances are CSS px unless marked **R** (the sigil's outer vessel radius on screen). A pair written `[a, b]` under "rate" or "count" means *a + b × intensity*, where intensity = √(potency ÷ 18), clamped 0.55–1.8 (`FX_TUNE.intensity`). Other pairs are a random range `[min, max]`. Rates are particles per second; gains multiply brightness and particle count.
+**Conventions.** Distances are tuning px (CSS px on a phone; scaled by k on larger stages, SDS §24.12) unless marked **R** (the sigil's outer vessel radius). A pair written `[a, b]` under "rate" or "count" means *a + b × intensity*, where intensity = √(potency ÷ 18), clamped 0.55–1.8 (`FX_TUNE.intensity`). Other pairs are a random range `[min, max]`. Rates are particles per second; gains multiply brightness and particle count.
 
 **How to tune.**
 1. Run locally (`cd demo && python3 -m http.server`) and open `index.html?fx`, or edit and deploy.
@@ -976,6 +982,7 @@ Every number an effect uses lives in one of four tables: three in `demo/fx.js`, 
 | Effect | Plays when the reading has | Function in `fx.js` | `FX_TUNE` keys | Notes |
 |---|---|---|---|---|
 | Stage dim | any cast | `loop` | `stage.dim`, `dimIn`, `dimOut` | Dark wash so light reads on paper |
+| Screen scale | always | `resize`, `run` | `stage.refShortSide`, `maxSpritePx` | Simulate in tuning px; draw × (short side ÷ 380) |
 | Charge | any cast (not a Fizzle) | `charge` | `charge.*` | Your ink lights up in drawing order, then release |
 | Projectile | carrier `projectile` (Ring + Barb) | `projectiles`, `projectileActor` | `projectile.*`, `stage.reachMin`, `reachMaxFrac` | Count and fan from the split; speed × launch speed × material `speed`; curve and lob from the barb's angle |
 | Impact | a projectile or beam ending | `impact` | `impact.*` | Outward burst, or an implosion for Inflow; smoke if the material has it |

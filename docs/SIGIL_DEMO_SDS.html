@@ -37,7 +37,7 @@ h4{font-size:18px;margin:28px 0 6px}
 <h1 id="sigil-demo-v1--software-design-specification">Sigil Demo v1 — Software Design Specification</h1>
 <h3 id="how-the-ipad-demo-turns-ink-into-a-reading-of-the-architects-grammar">How the iPad demo turns ink into a reading of <em>The Architect's Grammar</em></h3>
 <blockquote>
-<p><strong>Status:</strong> Describes the v1 demo as built (<code>demo/</code>): the reader (commit <code>610aa82</code>), plus the spellbook and plain-language reading added afterwards.
+<p><strong>Status:</strong> Describes the v1 demo as built (<code>demo/</code>, branch <code>fx_layer</code>): the reader (commit <code>610aa82</code>), plus the spellbook, plain-language reading and the effects page (SDS §24) added afterwards. Last updated 17 Dec 2026: effects scale with the screen, Draw it for me, lance sweep.
 <strong>Relationship to the SRS:</strong> <a href="SIGIL_SYSTEM.html"><code>SIGIL_SYSTEM.md</code></a> is the requirements document and the ground truth. This document records <em>how</em> the demo meets it, every decision made where the SRS was silent or ambiguous, and every place the demo deliberately does less. A plain section reference like <strong>§12.3</strong> points at the SRS; <strong>SDS §7.2</strong> points at a section of this document.
 <strong>Audience:</strong> whoever extends the demo next (v2: sills, the remaining rim marks) or ports the reader into the game engine.</p>
 </blockquote>
@@ -660,7 +660,7 @@ h4{font-size:18px;margin:28px 0 6px}
 </tr>
 <tr>
 <td>3 Fore</td>
-<td>The Barb / Lance nearest the crown, else the crown. Curve = sin β, loft = max(0, −cos β), ±10° counts as 12 o'clock (§8.1, §12.2).</td>
+<td>The Barb / Lance nearest the crown, else the crown. Barb: curve = sin β, loft = max(0, −cos β). Lance: sweep = sin β (the fore lance only) plus ±1 for a bend over 0.08, clamped to ±1. ±10° counts as 12 o'clock (§8.1, §12.2).</td>
 </tr>
 <tr>
 <td>4 Carrier</td>
@@ -809,7 +809,7 @@ Spray = Potency-before-leak × L × 0.5</p>
 </tr>
 <tr>
 <td>Desktop keys</td>
-<td>I ink, Z undo, C clear, Space Strike at the heart.</td>
+<td>I ink, Z undo, C clear, D draw the crafted sigil, Space Strike at the heart.</td>
 <td>Testing without an iPad.</td>
 </tr>
 </tbody>
@@ -856,6 +856,14 @@ Spray = Potency-before-leak × L × 0.5</p>
 <tr>
 <td>Comparison</td>
 <td>After a Strike: vessel, tiers, polarity, gap class, cores and rim marks, each ✓ / ✗ against the target.</td>
+</tr>
+<tr>
+<td><strong>Draw it for me</strong> (D)</td>
+<td>Inks the crafted or rolled spec onto the canvas as real strokes (the same <code>toScreenStrokes</code> path as Surprise, at Arm size, speed 0.6, pressure 0.55), asks before replacing existing ink, and turns Ink off so one tap on the heart Strikes. The ink is perfect, so it always reads Masterwork. For trying ideas without drawing them by hand; the guide stays the way to practise.</td>
+</tr>
+<tr>
+<td>Fore at labels</td>
+<td>The list's labels follow the form: "curve right / lobbed" for a barb, "sweeps right / left" for a lance (§8.1).</td>
 </tr>
 </tbody>
 </table>
@@ -1020,7 +1028,7 @@ Spray = Potency-before-leak × L × 0.5</p>
 </tr>
 <tr>
 <td>Measuring (§12)</td>
-<td>14° shear → 14° ± 1.5; 25° rotation → spin; stretch 1.3 × 0.8 → aspect 1.625; ring-only shear lowers Q; heavy tremor lowers Q; 30° gap at 7 → L ≈ 0.22; barb at 3 curves; barb at 6 lobs; rotated and sheared Rime keeps its identity; Palm size</td>
+<td>14° shear → 14° ± 1.5; 25° rotation → spin; stretch 1.3 × 0.8 → aspect 1.625; ring-only shear lowers Q; heavy tremor lowers Q; 30° gap at 7 → L ≈ 0.22; barb at 3 curves; barb at 6 lobs; lance at 3 sweeps right, at 10:30 sweeps left (−0.71), at 12 holds straight; rotated and sheared Rime keeps its identity; Palm size</td>
 </tr>
 <tr>
 <td>Real-hand traits</td>
@@ -1044,7 +1052,7 @@ Spray = Potency-before-leak × L × 0.5</p>
 </tr>
 </tbody>
 </table>
-<p><strong>Result:</strong> 72 of 72 pass. Most sigils read in 70–300 ms in Node; two-core compounds take up to about 1.2 s (heart segmentation dominates).</p>
+<p><strong>Result:</strong> 75 of 75 pass (and 58 of 58 in <code>tests/chemistry.js</code>). Most sigils read in 70–300 ms in Node; two-core compounds take up to about 1.2 s (heart segmentation dominates).</p>
 <h3 id="172-bugs-the-tests-found">17.2 Bugs the tests found</h3>
 <p>The first run passed 35 of 49. Each fix is now a design rule above:</p>
 <ol>
@@ -1059,6 +1067,7 @@ Spray = Potency-before-leak × L × 0.5</p>
 </ol>
 <h3 id="173-ui-checks">17.3 UI checks</h3>
 <p>A headless Chrome script (<code>/tmp</code>, not committed) loaded the page at iPad landscape (1180 × 820) and portrait (820 × 1180), drew sigils with synthetic Pencil pointer events, Struck the heart, and took screenshots. It found one real bug: <code>setPointerCapture</code> throwing on synthetic pointers aborted the stroke. It's now wrapped in try/catch.</p>
+<p>A later check (17 Dec 2026) loaded <code>/fx</code> at phone (390 × 844), iPad (1024 × 768) and desktop (1920 × 1080) sizes, used Draw it for me and Struck: no errors, and the effect fills the same share of the ring at every size (SDS §24.12, "Decision: effects scale with the stage").</p>
 <h3 id="174-not-yet-tested">17.4 Not yet tested</h3>
 <p><strong>Real hands on a real iPad.</strong> The synthetic drawings are the ideal shapes plus mathematical distortion; people deviate in proportion, stroke order and closure in ways the tests don't model. SDS §22 lists what to watch.</p>
 <hr />
@@ -1077,11 +1086,11 @@ Spray = Potency-before-leak × L × 0.5</p>
 </tr>
 <tr>
 <td>Live URL</td>
-<td><code>https://drawnspells.vercel.app</code> (production), deployed from <code>magic_system</code> at <code>610aa82</code>.</td>
+<td><code>https://drawnspells.vercel.app</code> (production) and <code>/fx</code>, deployed from <code>fx_layer</code>.</td>
 </tr>
 <tr>
 <td>Branch</td>
-<td>The repo's <code>main</code> has no <code>demo/</code>. Until the production branch is switched to <code>magic_system</code> (Settings → Environments → Production → Branch Tracking) or the branch is merged, pushes to <code>magic_system</code> create login-protected previews and a push to <code>main</code> would fail to build.</td>
+<td>The repo's <code>main</code> has no <code>demo/</code>, and Vercel's production branch is still <code>main</code>. Pushes to <code>fx_layer</code> build login-protected previews; production is updated by redeploying a preview to production by hand. To make it automatic, set Settings → Environments → Production → Branch Tracking to <code>fx_layer</code>, or merge <code>fx_layer</code> into <code>main</code>.</td>
 </tr>
 <tr>
 <td>No build step</td>
@@ -1549,8 +1558,8 @@ Spray = Potency-before-leak × L × 0.5</p>
 </tr>
 <tr>
 <td><strong>Production branch.</strong></td>
-<td>Pushes to <code>magic_system</code> don't update the live URL yet.</td>
-<td>Switch production branch, or merge (SDS §18).</td>
+<td>Pushes to <code>fx_layer</code> don't update the live URL by themselves.</td>
+<td>Switch production branch, or merge into <code>main</code> (SDS §18).</td>
 </tr>
 <tr>
 <td><strong>Spellbook lives in the browser.</strong></td>
@@ -1573,7 +1582,7 @@ Spray = Potency-before-leak × L × 0.5</p>
 <li><strong>Stroke order</strong> (§6): canonical order +5%, reverse-order variants.</li>
 <li><strong>Joint whole-sigil fit</strong> to replace SDS §20 item 1.</li>
 <li><strong>Strays as traits</strong> (§20 of the SRS) using the descriptors already computed.</li>
-<li><strong>Animation</strong>: procedural effects composed from the §23 spell description. Design in SDS §24.</li>
+<li><strong>Animation</strong>: procedural effects composed from the §23 spell description. Design in SDS §24; a web prototype is built (SDS §24.12), with its open work in SDS §24.12 ("Not in the prototype") and §24.14.</li>
 </ol>
 <hr />
 <h2 id="24-visual-effects-procedural-composition">24. Visual effects: procedural composition</h2>
@@ -1941,7 +1950,7 @@ Spray = Potency-before-leak × L × 0.5</p>
 <li>A <strong>Replay</strong> button, and a <strong>Surprise</strong> button that casts random sigils without drawing, as a manual contact sheet.</li>
 </ul>
 <h3 id="2412-web-prototype-as-built">24.12 Web prototype as built</h3>
-<p><strong>Files and routing.</strong> <code>demo/fx.js</code> is the whole effects layer (~500 lines, no dependencies). The <code>/fx</code> page is the same <code>index.html</code> and <code>app.js</code>: <code>demo/vercel.json</code> rewrites <code>/fx</code> to <code>index.html</code>, and <code>app.js</code> switches the layer on when the path is <code>/fx</code> (or <code>?fx</code> locally) and loads <code>fx.js</code> with a dynamic import. The plain page never downloads it. The only change to the plain page is a header link to <code>/fx</code>.</p>
+<p><strong>Files and routing.</strong> <code>demo/fx.js</code> is the whole effects layer (~700 lines, no dependencies; the chemistry is in <code>demo/substance.js</code>). The <code>/fx</code> page is the same <code>index.html</code> and <code>app.js</code>: <code>demo/vercel.json</code> rewrites <code>/fx</code> to <code>index.html</code>, and <code>app.js</code> switches the layer on when the path is <code>/fx</code> (or <code>?fx</code> locally) and loads <code>fx.js</code> with a dynamic import. The plain page never downloads it. The only change to the plain page is a header link to <code>/fx</code>.</p>
 <p><strong>Decision: one app, two modes.</strong> A second copy of the page would drift. A route plus a flag keeps one codebase, and the effects layer can't break the drawing demo because the plain page never loads it.</p>
 <p><strong>Hook.</strong> <code>app.js</code> calls <code>fx.play(result, strokes, { origin, R })</code> after a successful Strike and after a spellbook Cast. <code>fx.js</code> reads only the reading (<code>parse</code>, <code>spell</code>) and the strokes. It never writes to them (SDS §24.3).</p>
 <p><strong>Device support.</strong></p>
@@ -2023,7 +2032,8 @@ Spray = Potency-before-leak × L × 0.5</p>
 </tbody>
 </table>
 <p><strong>Decision: dim the room during a cast.</strong> Additive light is nearly invisible on cream paper. While anything is playing, the layer fades a dark wash over the page (to 66%), then fades it out. It reads as the room's light being drawn into the spell.</p>
-<p><strong>Decision: a top-down stage.</strong> In the game the spell leaves the page toward the target. The prototype shows it from above: fore is up the screen from the sigil, turned by the shear-based aim. Curves bend sideways; a lob grows in size as it rises toward the viewer.</p>
+<p><strong>Decision: effects scale with the stage.</strong> Every number in <code>FX_TUNE</code> and <code>LAW_TUNE</code> was tuned on a phone, where a sigil at Arm size has R ≈ 95 px. Sizes and speeds were absolute pixels, so on a monitor the sigil grew with the screen but the effect didn't, and looked small. The layer now simulates in <em>tuning px</em> and the renderer scales by k = stage short side ÷ <code>stage.refShortSide</code> (380): about 1 on a phone, 1.5 on an iPad, 2.3 on a 1080p monitor. Positions, speeds, sizes, the chemistry field's cells and the turbulence all scale together, so an effect fills the same share of the screen everywhere, and particle counts stay the same. The canvas's resolution is capped so the largest sprite (<code>stage.maxSpritePx</code> × k) stays under the GPU's point-size limit. k follows the stage, not the drawn sigil, so a small sigil on a phone still gets a phone-sized effect. The contact sheets pin k = 1 (<code>createFx(stage, { scale: 1 })</code>) so they stay comparable.</p>
+<p><strong>Decision: a top-down stage.</strong> In the game the spell leaves the page toward the target. The prototype shows it from above: fore is up the screen from the sigil, turned by the shear-based aim. Curves bend sideways; a lob grows in size as it rises toward the viewer; a sweeping beam starts up the screen and eases toward its side, up to <code>beam.lanceSweepDeg</code> (60°). (Until 17 Dec 2026 the reading's sweep never reached the layer: <code>spell.carriers</code> dropped it, so bent lances didn't sweep either.)</p>
 <p><strong>Tools for review.</strong> <strong>Replay</strong> (R) replays the last cast with the same seed. <strong>Surprise</strong> rolls a random v1 sigil, draws it as ink and Strikes it, as a manual version of the contact-sheet review in SDS §24.9.</p>
 <p><strong>Checked</strong> in headless Chrome (software WebGL and Canvas 2D) on: Ember Dart, Shard Fan with aft spoke (split + shatter), Steam (override), Siphon (Inflow beam), Hailmouth (cone from a mouth), Bulwark (walled ward), curving Lumen shot with flank beads (curve + orbit), and a Span shot with a leak (hops + spray). Not yet checked on a real iPad for frame rate.</p>
 <p><strong>Chemistry, as built.</strong> The laws run on the CPU once per frame before the particles move: deposit, then per-cell laws (Expansion, gravity wells), then per-particle laws, then the persistent field (seeds). At the 6,000-particle cap this costs about 6 ms a frame on a desktop CPU in node; not yet measured on an iPad. <code>node demo/tests/chemistry.js</code> simulates every pair in both polarities without a browser, checks that each law <code>predictLaws()</code> names fires, and checks 25 promises from the doc: Steam is vapour, a big Rime makes cold fog instead, Blast and Geyser expand, Cinderseed sprouts after it burns, Quench ends cold, Quench into fire puts it out, Ember into fog boils it, and so on. <code>python3 tools/fx_frames.py scenarios.json sheet.jpg</code> renders contact sheets in headless Chrome with a stepped clock (SDS §24.9); <code>tools/fx_scenarios.json</code> holds the scenarios below.</p>
@@ -2058,7 +2068,7 @@ Spray = Potency-before-leak × L × 0.5</p>
 </tr>
 </tbody>
 </table>
-<p><strong>Conventions.</strong> Distances are CSS px unless marked <strong>R</strong> (the sigil's outer vessel radius on screen). A pair written <code>[a, b]</code> under "rate" or "count" means <em>a + b × intensity</em>, where intensity = √(potency ÷ 18), clamped 0.55–1.8 (<code>FX_TUNE.intensity</code>). Other pairs are a random range <code>[min, max]</code>. Rates are particles per second; gains multiply brightness and particle count.</p>
+<p><strong>Conventions.</strong> Distances are tuning px (CSS px on a phone; scaled by k on larger stages, SDS §24.12) unless marked <strong>R</strong> (the sigil's outer vessel radius). A pair written <code>[a, b]</code> under "rate" or "count" means <em>a + b × intensity</em>, where intensity = √(potency ÷ 18), clamped 0.55–1.8 (<code>FX_TUNE.intensity</code>). Other pairs are a random range <code>[min, max]</code>. Rates are particles per second; gains multiply brightness and particle count.</p>
 <p><strong>How to tune.</strong>
 1. Run locally (<code>cd demo &amp;&amp; python3 -m http.server</code>) and open <code>index.html?fx</code>, or edit and deploy.
 2. Draw the spell once, or press <strong>🎲 Surprise</strong> until one comes up, then press <strong>↻ Replay</strong> (R) after each edit and reload. Replay reuses the same seed, so only your change differs.
@@ -2081,6 +2091,13 @@ Spray = Potency-before-leak × L × 0.5</p>
 <td><code>loop</code></td>
 <td><code>stage.dim</code>, <code>dimIn</code>, <code>dimOut</code></td>
 <td>Dark wash so light reads on paper</td>
+</tr>
+<tr>
+<td>Screen scale</td>
+<td>always</td>
+<td><code>resize</code>, <code>run</code></td>
+<td><code>stage.refShortSide</code>, <code>maxSpritePx</code></td>
+<td>Simulate in tuning px; draw × (short side ÷ 380)</td>
 </tr>
 <tr>
 <td>Charge</td>
