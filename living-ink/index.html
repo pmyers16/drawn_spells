@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Living Ink</title>
+<meta name="claude:search" content="A drawing toy and magic-language prototype. You draw any sigil on a dark mirror pool and it rises in 3D and acts on stones, paper, water or moths. Nothing is matched against a spell list: the shape of the drawing decides the effect, and the page explains why in plain words. Also known as a sigil caster, spell drawing demo or rune sandbox.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0f24">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/" } }</script>
+<style>
+  :root { --night: #0d0f24; --plum: #241d3d; --paper: #efe6f2; --soft: #b9aecb; --rose: #f2a48d; --edge: rgba(239, 230, 242, .22); color-scheme: dark; }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; height: 100%; background: var(--night); color: var(--paper); font: 400 18px/1.42 Grenze, "Iowan Old Style", Palatino, Georgia, serif; overflow: hidden; overscroll-behavior: none; }
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  canvas#pool { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  canvas#pool.look { cursor: grab; }
+  button { font: 500 18px/1 Grenze, Georgia, serif; color: var(--paper); background: rgba(24, 20, 48, .72); border: 1px solid var(--edge); border-radius: 4px; min-height: 44px; padding: 0 16px; cursor: pointer; touch-action: manipulation; }
+  button:hover { border-color: var(--paper); } button:disabled { opacity: .38; cursor: default; border-color: var(--edge); }
+  button:focus-visible, label:focus-within { outline: 2px solid var(--rose); outline-offset: 2px; }
+  button.cast { background: var(--rose); color: #2a1020; border-color: var(--rose); font-weight: 600; font-size: 21px; padding: 0 28px; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(100deg, rgba(13, 15, 36, .78), rgba(13, 15, 36, .45) 24%, transparent 42%), linear-gradient(0deg, rgba(13, 15, 36, .6), transparent 18%); }
+  .over { position: fixed; z-index: 2; pointer-events: none; } .over > * { pointer-events: auto; }
+  #read { left: calc(28px + env(safe-area-inset-left)); top: calc(24px + env(safe-area-inset-top)); width: min(360px, calc(100vw - 56px)); }
+  #read, #read > * { pointer-events: none; } #read button { pointer-events: auto; }
+  h1 { font-weight: 500; font-size: clamp(40px, 5vw, 58px); line-height: 1; margin: 0 0 8px; letter-spacing: -.01em; text-shadow: 0 0 24px var(--night); }
+  #say { font-size: 22px; line-height: 1.3; margin: 0; text-shadow: 0 0 14px var(--night), 0 0 4px var(--night); }
+  #why { list-style: none; margin: 16px 0 0; padding: 0; font-size: 17px; line-height: 1.32; color: var(--soft); text-shadow: 0 0 10px var(--night), 0 0 3px var(--night); }
+  #why li { padding-left: 20px; position: relative; margin-bottom: 7px; } #why i { position: absolute; left: 0; top: 6px; width: 10px; height: 10px; border-radius: 50%; }
+  #read .more { margin-top: 12px; }
+  #dock { left: 0; right: 0; bottom: 0; padding: 0 calc(28px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(28px + env(safe-area-inset-left)); display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px 24px; align-items: end; }
+  #dock, #dock > div { pointer-events: none; } #dock button, #dock label, #tries { pointer-events: auto; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  fieldset { border: 0; margin: 0; padding: 0; } legend { padding: 0; margin-bottom: 6px; font-size: 17px; color: var(--soft); text-shadow: 0 0 8px var(--night); }
+  .pick { display: inline-flex; background: rgba(24, 20, 48, .72); border: 1px solid var(--edge); border-radius: 4px; } .pick label { display: grid; place-items: center; min-height: 42px; padding: 0 13px; cursor: pointer; } .pick input { position: absolute; opacity: 0; width: 1px; height: 1px; } .pick label:has(:checked) { background: var(--paper); color: #201838; }
+  .right { justify-self: end; }
+  #tries { position: fixed; right: calc(20px + env(safe-area-inset-right)); top: calc(24px + env(safe-area-inset-top)); bottom: 110px; width: 92px; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 8px; z-index: 2; } #tries::-webkit-scrollbar { display: none; }
+  #tries button { flex: none; width: 92px; padding: 6px 4px 8px; display: grid; justify-items: center; gap: 2px; font-size: 16px; line-height: 1.05; min-height: 88px; } #tries canvas { width: 56px; height: 56px; } #tries .new { min-height: 64px; align-content: center; font-size: 17px; border-color: var(--rose); }
+  dialog { background: var(--plum); color: var(--paper); border: 1px solid var(--edge); border-radius: 6px; max-width: 760px; width: calc(100vw - 32px); max-height: calc(100dvh - 32px); padding: 26px 28px; overflow-y: auto; } dialog::backdrop { background: rgba(8, 8, 22, .6); }
+  dialog h2 { font-weight: 500; font-size: 34px; line-height: 1.05; margin: 0 0 6px; } dialog p { margin: 0; } dialog .lead { color: var(--soft); max-width: 60ch; margin-bottom: 18px; }
+  .laws { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px 26px; } .laws button { background: none; border: 0; border-top: 1px solid var(--edge); border-radius: 0; padding: 12px 0 0; display: grid; grid-template-columns: 64px 1fr; gap: 14px; text-align: left; font: 400 17px/1.34 Grenze, Georgia, serif; align-items: start; } .laws canvas { width: 64px; height: 64px; } .laws b { display: block; font-weight: 600; font-size: 20px; }
+  dialog .shut { margin-top: 22px; }
+  #fail { position: fixed; inset: 0; display: none; place-items: center; padding: 30px; text-align: center; background: var(--night); z-index: 9; }
+  @media (max-width: 820px) {
+    body::before { background: linear-gradient(180deg, rgba(13, 15, 36, .75), transparent 26%), linear-gradient(0deg, rgba(13, 15, 36, .75), transparent 32%); }
+    body { font-size: 17px; } #read { left: 16px; top: calc(12px + env(safe-area-inset-top)); width: calc(100vw - 32px); } h1 { font-size: 36px; margin-bottom: 3px; } #say { font-size: 19px; }
+    #why:not(.open) { display: none; } #why.open { background: rgba(24, 20, 48, .9); padding: 12px; border-radius: 4px; }
+    #tries { top: auto; left: 0; right: 0; bottom: calc(126px + env(safe-area-inset-bottom)); width: auto; flex-direction: row; overflow: auto hidden; padding: 0 16px; } #tries button { width: 74px; min-height: 76px; font-size: 14px; } #tries canvas { width: 42px; height: 42px; }
+    #dock { grid-template-columns: 1fr auto; padding: 0 16px calc(12px + env(safe-area-inset-bottom)); gap: 8px; } #dock .mid { grid-row: 2; grid-column: 1 / -1; justify-content: space-between; } #dock .mid .cast { flex: 1; } legend { display: none; } .pick label { padding: 0 10px; } #dock button { padding: 0 12px; }
+  }
+  @media (min-width: 821px) { #read .more { display: none; } }
+  @media (max-height: 560px) and (min-width: 821px) { #why { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="pool" aria-label="A dark pool to draw on. After casting, drag to look around."></canvas>
+<section id="read" class="over" aria-live="polite">
+  <h1 id="name">Living Ink</h1>
+  <p id="say">Draw anything on the pool, then cast it. There is no list of spells: what you draw is what it does.</p>
+  <ul id="why"></ul>
+  <button class="more" id="more" hidden>Why it reads this way</button>
+</section>
+<nav id="tries" aria-label="Drawings to try"></nav>
+<div id="dock" class="over">
+  <fieldset><legend>Cast it on</legend><div class="pick" id="matter">
+    <label><input type="radio" name="m" id="m-stones" value="stones" checked>Stones</label><label><input type="radio" name="m" id="m-paper" value="paper">Paper</label><label><input type="radio" name="m" id="m-water" value="water">Water</label><label><input type="radio" name="m" id="m-moths" value="moths">Moths</label></div></fieldset>
+  <div class="row mid"><button id="undo" disabled>Undo</button><button id="cast" class="cast" disabled>Cast</button><button id="clear" disabled>Clear</button></div>
+  <div class="row right"><button id="lawsBtn">The eight laws</button></div>
+</div>
+<dialog id="laws" aria-labelledby="lawsTitle"><h2 id="lawsTitle">The eight laws</h2><p class="lead">These are the whole language. Every one is about shape, none is about fire or ice, and they all apply at once to any drawing. Press one to see it cast.</p><div class="laws" id="lawList"></div><button class="shut" id="shut">Close</button></dialog>
+<p id="fail">This page needs WebGL 2, and it didn't start in this browser. Try a current version of Chrome, Safari or Firefox.</p>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
