@@ -1,16 +1,6 @@
-// reader.js — any drawing in, a reading out.
-//
-// There is no list of glyphs here and nothing is matched against a template. The reader only
-// measures shape, and each measurement is one of the eight laws in docs/LIVING_INK.md:
-//
-//   line   a line carries            → flows      point  a point throws         → tips, thrust
-//   turn   a turn whirls             → curls      close  a closed line holds    → loops, height
-//   cross  a crossing binds          → knots      dot    a dot gathers          → dots
-//   wave   a wavering line rocks     → waves      again  a mark repeated changes
-//                                                        things as it changed   → rhymes, beats
-//
-// Input: strokes [[{x, y, p, t}]], pad units, y up. Output is in sigil radii (centre 0,0; reach 1).
-// Pure module: no DOM, same answer every time.
+// measure.js — shape measurements on strokes: corners, turning, closed areas, crossings, likeness.
+// Carried over from the living-ink branch, where it was the whole reader. Here it only measures;
+// reader.js decides what the measurements mean. Pure module.
 
 export const N = 96, SPAN = 1.25;                 // the raster the closed-line law works on
 export const cellOf = (v) => Math.floor(((v + SPAN) / (2 * SPAN)) * N);
@@ -313,7 +303,7 @@ function rhymesOf(marks) {
 export function applyRhyme(r, x, y) { const u = (r.mirror ? -1 : 1) * (x - r.a.x), v = y - r.a.y, c = Math.cos(r.rot), s = Math.sin(r.rot); return [r.b.x + r.s * (c * u - s * v), r.b.y + r.s * (s * u + c * v)]; }
 
 // --------------------------------------------------------------------------- the reading
-export function read(raw, opts = {}) {
+export function measure(raw, opts = {}) {
   const pre = prepare(raw, opts); if (!pre) return null;
   const { strokes } = pre, live = strokes.filter((s) => !s.dot);
   for (const s of live) s.corners = cornersOf(s);
