@@ -154,5 +154,6 @@ After a random or built sigil you can trace it, or press **Draw it for me** (`d`
 - Everything the builder can make reads back correctly: 3,600 systematic combinations, 6,000 mixed at random, and 3,000 rolled sigils.
 - Known distortions are measured back: a 20° lean, a 25° turn and a 1.5× stretch. Clean drawings show no flaws. Of 400 ordinary messy ones, about 60% show none.
 - 81 of 81 physics checks pass. They include 270 two-core sigils and 80 put together at random. The slowest physics step took about 3.5 ms.
+- 243 spells cast on the real page, drawing and all, without an error: every core in every form, and pairs of cores. This check was added after Sending, Exchange and Recall froze the room, which the physics checks couldn't see. The page also recovers by itself now if something fails.
 
 These hands are simulated. It hasn't been drawn on with a real finger or pencil, or run on a real graphics card.
