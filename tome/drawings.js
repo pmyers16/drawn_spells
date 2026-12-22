@@ -67,7 +67,7 @@ export function rng(seed) { // mulberry32
 
 
 // ---------------------------------------------------------------------------
-// the twelve runes: the plainest drawing of each habit (reader.js). Seven are the Architect's
+// the twelve runes: the plainest drawing of each habit . Seven are the Architect's
 // Grammar cores (docs/SIGIL_SYSTEM.md §6), unchanged. They are landmarks, not a list to match.
 // ---------------------------------------------------------------------------
 const clockPt = (d, r) => [r * Math.sin((d * Math.PI) / 180), r * Math.cos((d * Math.PI) / 180)];

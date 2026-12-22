@@ -5,7 +5,7 @@
 // a NATURE poured into that body. A nature is one physical fact (it's hot, it pulls, it's wet, it
 // sticks, it grows, it's heavy, it opens the ground, it opens a door), and it works on any body the
 // same way. There is no table of pairs: 8 bodies × any mix of natures all go through the same rules.
-import { read as readSigil } from "./reader.js"; import { sort, graph, even, box, areaOf, length } from "./marks.js";
+import { sort, graph, even, box, areaOf, length, closing } from "./marks.js";
 const { hypot, max, min, abs, PI, sqrt, atan2 } = Math, clamp = (v, a, b) => max(a, min(b, v));
 export const M = 0.95; // metres to one page unit (half the page's height)
 export const area = (p) => { let a = 0; p.forEach((q, i) => { const r = p[(i + 1) % p.length]; a += q[0] * r[1] - r[0] * q[1]; }); return a / 2; };
@@ -41,20 +41,26 @@ const MEASURE = {
 };
 function web(g, k) { let step = 0.125, G; do { G = graph(g.parts, step); step *= 1.18; } while (G.P.length > 190); const P = G.P.map((q) => [q[0] * k, q[1] * k]); let len = 0; for (const [a, b] of G.links) len += hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]); return { P, links: G.links, len, ladder: g.parts.some((q) => q.ladder), low: min(...P.map((q) => q[1])), high: max(...P.map((q) => q[1])), knots: g.parts.reduce((t, q) => t + (q.X || 0) + (q.T || 0), 0) }; }
 
+// The page has a ring printed on it, and that one holds the spell unless you draw your own.
+export const PRINTED = 0.66; const printed = Array.from({ length: 100 }, (_, i) => ({ x: PRINTED * Math.sin((i / 48) * PI), y: PRINTED * Math.cos((i / 48) * PI), p: 0.5 }));
+function ringOf(strokes) {
+  const D = strokes.map((s) => { const e = box(s), L = length(s); if (e.r < 0.3) return { s, e, L }; let sweep = 0; for (let i = 1; i < s.length; i++) { let d = atan2(s[i].y - e.cy, s[i].x - e.cx) - atan2(s[i - 1].y - e.cy, s[i - 1].x - e.cx); while (d > PI) d -= 2 * PI; while (d < -PI) d += 2 * PI; sweep += d; } const rad = s.map((q) => hypot(q.x - e.cx, q.y - e.cy)), R = rad.reduce((a, b) => a + b, 0) / rad.length, off = sqrt(rad.reduce((a, b) => a + (b - R) ** 2, 0) / rad.length) / R; return { s, e, L, R, sweep, round: abs(sweep) > 3.6 && abs(sweep) < 8.6 && off < 0.24 }; });
+  const C = D.filter((d) => d.round).sort((a, b) => b.R - a.R)[0]; if (!C) return null; const far = (q) => hypot(q.x - C.e.cx, q.y - C.e.cy) / C.R, rest = D.filter((d) => d !== C && d.L > 0.06); if (!rest.length) return C.R > 0.53 ? C : null;
+  const within = rest.filter((d) => hypot(d.e.cx - C.e.cx, d.e.cy - C.e.cy) < 0.95 * C.R); if (!within.length) return C.R > 0.53 ? C : null; // nothing is in it yet
+  if (within.filter((d) => far(d.s[0]) > 1.1 || far(d.s[d.s.length - 1]) > 1.1).length >= 2) return null; // lines run out across it: it belongs to a web
+  const inner = within.sort((a, b) => b.e.r - a.e.r)[0]; if (rest.length === 1 && inner.R && closing(even(inner.s, 0.03)) && inner.R > (C.R < 0.56 ? 0.4 : 0.6) * C.R && hypot(inner.e.cx - C.e.cx, inner.e.cy - C.e.cy) < 0.16 * C.R) return null; // two outlines, one close inside the other: a pit
+  return C;
+}
 export function compose(strokes) {
-  strokes = strokes.filter((s) => s.length > 1); if (!strokes.length) return { stage: "blank" }; const all = box(strokes.flat()), f = 0.56 / (all.r || 1), r = readSigil(strokes.map((s) => s.map((q) => ({ ...q, x: q.x * f, y: q.y * f })))); if (!r?.vessel) return { stage: "open" };
-  const ring = strokes[r.roles.indexOf("vessel")], cx = r.cx / f, cy = r.cy / f, R = r.R / f, S = { stage: "ring", cx, cy, R, ring, with: {}, order: [] };
-  // the ring: a gap leaks
-  const a = ring[0], b = ring[ring.length - 1]; let swept = 0; for (let i = 1; i < ring.length; i++) { let d = atan2(ring[i].y - cy, ring[i].x - cx) - atan2(ring[i - 1].y - cy, ring[i - 1].x - cx); while (d > PI) d -= 2 * PI; while (d < -PI) d += 2 * PI; swept += d; }
-  const gap = max(0, 360 - (abs(swept) * 180) / PI); if (gap > 16 && gap < 150) { const g = atan2((a.y + b.y) / 2 - cy, (a.x + b.x) / 2 - cx); S.gap = { deg: gap, x: Math.cos(g), y: Math.sin(g), leak: min(0.6, gap / 200) }; }
-  let ms = 0; const L = strokes.reduce((t, s) => { ms += max(0, s[s.length - 1].t - s[0].t); return t + length(s); }, 0); S.pace = clamp(sqrt(L / max(0.15, ms / 1000) / 2.6), 0.8, 1.3); S.power = 1 - (S.gap?.leak || 0);
-  const tail = r.marks.find((k) => k.kind === "barb" || k.kind === "lance"); if (tail) { const t = ((90 - tail.clock) * PI) / 180; S.tail = { x: Math.cos(t), y: Math.sin(t) }; } S.count = 1 + min(4, r.marks.filter((k) => k.kind === "spoke").length);
-  // the heart: everything inside, whatever the reader took it for
-  const mine = strokes.map((s, i) => ({ s, i })).filter(({ s }) => { if (s === ring) return false; const e = box(s); return hypot(e.cx - cx, e.cy - cy) < 0.96 * R && s.reduce((m, q) => max(m, hypot(q.x - cx, q.y - cy)), 0) < 1.18 * R; });
-  const hearts = mine.filter(({ s }) => { const e = box(s); if (e.r > 0.8 * R && hypot(e.cx - cx, e.cy - cy) < 0.15 * R && hypot(s[0].x - s[s.length - 1].x, s[0].y - s[s.length - 1].y) < 0.4 * R) { S.power *= 1.25; S.tiers = (S.tiers || 1) + 1; return false; } return true; }); if (!hearts.length) return S;
-  const G = sort(hearts.map(({ s }) => s.map((q) => ({ x: (q.x - cx) / R, y: (q.y - cy) / R })))), found = Object.values(G.marks); S.wait = G.dots.length > 0; if (!found.length) return S;
+  strokes = strokes.filter((s) => s.length > 1); if (!strokes.length) return { stage: "blank" }; const own = ringOf(strokes), ring = own ? own.s : printed, cx = own ? own.e.cx : 0, cy = own ? own.e.cy : 0, R = own ? own.R : PRINTED, S = { stage: "ring", cx, cy, R, ring, printed: !own, with: {}, order: [], count: 1 };
+  if (own) { const gap = max(0, 360 - (abs(own.sweep) * 180) / PI); if (gap > 26 && gap < 150) { const a = ring[0], b = ring[ring.length - 1], g = atan2((a.y + b.y) / 2 - cy, (a.x + b.x) / 2 - cx); S.gap = { deg: gap, x: Math.cos(g), y: Math.sin(g), leak: min(0.6, gap / 200) }; } } // a wide gap leaks; a small one is only a hand
+  let ms = 0; const L = strokes.reduce((t, s) => { ms += max(0, s[s.length - 1].t - s[0].t); return t + length(s); }, 0); S.pace = clamp(sqrt(L / max(0.15, ms / 1000) / 2.2), 0.8, 1.3); S.power = 1 - (S.gap?.leak || 0);
+  // marks outside the ring: a long line swings the spell, short ticks split it
+  const mine = [], tails = [], far = (q) => hypot(q.x - cx, q.y - cy) / R; for (const s of strokes) { if (s === ring) continue; const e = box(s), a = far(s[0]), b = far(s[s.length - 1]), out = abs(a - b) > 0.12 && min(a, b) > 0.74 && max(a, b) > 1.06; if (out || hypot(e.cx - cx, e.cy - cy) > 0.98 * R) { const l = length(s) / R, z = a > b ? s[0] : s[s.length - 1]; if (out && l > 0.42) tails.push(z); else if (out && l > 0.07 && !tails.some((t) => hypot(t.x - e.cx, t.y - e.cy) < 0.22 * R)) S.count = min(5, S.count + 1); else if (!out && max(a, b) < 1.25 && e.r > 0.1) mine.push(s); } else mine.push(s); }
+  if (tails.length) { const z = tails[0], l = hypot(z.x - cx, z.y - cy); S.tail = { x: (z.x - cx) / l, y: (z.y - cy) / l }; } if (!mine.length) return S;
+  const G = sort(mine.map((s) => s.map((q) => ({ x: (q.x - cx) / R, y: (q.y - cy) / R })))), found = Object.values(G.marks), hearts = mine.map((s) => ({ s })); S.wait = G.dots.length > 0; if (!found.length) return S;
   // the biggest mark is the body, the rest are its natures
-  for (const g of found.sort((p, q) => q.r - p.r || q.ink - p.ink)) { const k = R * M * OPEN[g.kind], m = MEASURE[g.kind](g, k); if (!m) continue; const e = { ...m, r: g.r, x: g.box.cx, y: g.box.cy, strokes: g.strokes.map((i) => hearts[i].s) }; if (!S.spell) { S.spell = g.kind; Object.assign(S, m); S.body = e; } else { e.amt = clamp(g.r / S.body.r, 0.25, 1); S.with[g.kind] = e; } S.order.push(g.kind); }
+  const top = max(...found.map((g) => g.r)); for (const g of found.sort((p, q) => q.r - p.r || q.ink - p.ink)) { if (g.r < 0.17 * top && g.r < 0.09) continue; /* a slip of the pen */ const k = R * M * OPEN[g.kind], m = MEASURE[g.kind](g, k); if (!m) continue; const e = { ...m, r: g.r, x: g.box.cx, y: g.box.cy, strokes: g.strokes.map((i) => hearts[i].s) }; if (!S.spell) { S.spell = g.kind; Object.assign(S, m); S.body = e; } else { e.amt = clamp(g.r / S.body.r, 0.25, 1); S.with[g.kind] = e; } S.order.push(g.kind); }
   if (!S.spell) return S; S.glyph = S.body.strokes; S.size = clamp(R / 0.62, 0.5, 1.4); S.at = S.spell === "rock" ? [cx + S.at[0] * R, cy + S.at[1] * R] : [cx, cy]; if (S.spell === "fire") S.size = clamp(0.55 + (1.25 * S.tall) / 0.6, 0.6, 1.7);
   if (S.spell === "water") { const n = 72, p = even(ring, length(ring) / n), k = M * OPEN.water; S.loop = Array.from({ length: n }, (_, i) => { const q = p[min(p.length - 1, Math.round((i / (S.gap ? n - 1 : n)) * (p.length - 1)))]; return [(q.x - cx) * k, (q.y - cy) * k]; }); S.tube = clamp(0.08 + 0.011 * S.waves, 0.09, 0.2) * clamp(sqrt(R / 0.62), 0.75, 1.3); let len = 0; for (let i = S.gap ? 1 : 0; i < n; i++) len += hypot(S.loop[i][0] - S.loop[(i + n - 1) % n][0], S.loop[i][1] - S.loop[(i + n - 1) % n][1]); S.litres = len * PI * S.tube ** 2 * 1000 * S.power; }
   if (S.spell === "rock" && S.with.rock) delete S.with.rock; S.taps = S.spell === "gate" ? S.mouths.length : 1; S.stage = "ready"; return S;
@@ -79,9 +85,9 @@ export function lines(S, speed) {
   if (S.spell === "well") o.push(S.push ? "Wound outward, so it pushes. Wind it inward to pull." : "Wound inward, so it pulls. Wind it outward to push.", `${S.turns.toFixed(1)} turns. More turns, more force.`);
   if (S.spell === "silk") o.push(`Your lines are its threads: ${S.len.toFixed(0)} m of silk. It sticks to what it meets.`, S.knots > 8 ? "A close weave holds small things too." : "A loose weave lets small things through.");
   if (S.spell === "vine") o.push(S.ladder ? `A ladder ${(S.high - S.low).toFixed(1)} m tall. It roots where you put it.` : `It branches as you drew it, ${(S.high - S.low).toFixed(1)} m tall.`, "Water makes it taller. Fire takes it.");
-  if (S.spell === "pit") o.push(`${N1(S.levels.length)} outlines, so ${n1[S.levels.length]} steps: ${S.deep.toFixed(1)} m deep.`, "The ground sinks in that shape, with whatever stands on it.");
+  if (S.spell === "pit") o.push(`${N1(S.levels.length)} outlines, so ${n1[S.levels.length]} steps: ${S.deep.toFixed(1)} m deep.`, "The ground sinks in that shape, with whatever stands on it."); if (S.spell === "pit" && S.levels.length === 2 && S.printed) o.push("Meant a stone in a ring of your own? Draw the inner shape smaller.");
   if (S.spell === "gate") o.push(`${N1(S.mouths.length)} mouths, the shape and size you drew them. What fits goes through.`, "Whatever speed goes in comes out.");
-  for (const k of S.order.slice(1)) if (S.with[k]) o.push(NATURE[k](S));
-  if (S.wait) o.push("A dot, so it lies where you put it and waits for something to come near."); if (S.gap) o.push(`The gap at the ${side(S.gap.x, S.gap.y)} leaks ${Math.round(S.gap.leak * 100)}% and shoves it off line.`); if (S.tail) o.push(`The line at the ${side(S.tail.x, S.tail.y)} swings it out that way first.`); if (S.count > 1 && S.spell !== "gate") o.push(`${N1(S.count - 1)} tick${S.count > 2 ? "s" : ""}, so it splits into ${n1[S.count]}.`); return o;
+  if (S.spell === "rock" && !S.printed && S.long < 1.5) o.push("Draw another outline inside it and it becomes a pit instead."); for (const k of S.order.slice(1)) if (S.with[k]) o.push(NATURE[k](S));
+  if (S.wait) o.push("A dot in it, so it lies where you put it and waits for something to come near."); if (S.gap) o.push(`The gap at the ${side(S.gap.x, S.gap.y)} leaks ${Math.round(S.gap.leak * 100)}% and shoves it off line.`); if (S.tail) o.push(`The line at the ${side(S.tail.x, S.tail.y)} swings it out that way first.`); if (S.count > 1 && S.spell !== "gate") o.push(`${N1(S.count - 1)} tick${S.count > 2 ? "s" : ""}, so it splits into ${n1[S.count]}.`); return o;
 }
 void areaOf;

@@ -23,7 +23,7 @@ export function even(s, d) { // the same line with its points evenly spaced
   for (let k = 0; k < n; k++) { const l = (L * k) / (n - 1); let seg = hypot(s[i].x - s[i - 1].x, s[i].y - s[i - 1].y); while (i < s.length - 1 && at + seg < l) { at += seg; i++; seg = hypot(s[i].x - s[i - 1].x, s[i].y - s[i - 1].y); } const u = min(1, max(0, (l - at) / (seg || 1))); o.push({ x: s[i - 1].x + (s[i].x - s[i - 1].x) * u, y: s[i - 1].y + (s[i].y - s[i - 1].y) * u }); }
   return o;
 }
-const touch = (a, b) => max(0.045, min(0.1, 0.17 * min(a.L, b.L))); // how close an end must come to a line to rest on it
+const touch = (a, b) => max(0.06, min(0.13, 0.2 * min(a.L, b.L))); // how close an end must come to a line to rest on it
 
 // Up-and-down strokes: where the line turns back, how far it swings, and how round it is there.
 export function swings(st) {
@@ -44,30 +44,46 @@ export function swings(st) {
   return { n: T.length, round: round / T.length, peaks };
 }
 
-// Everything one stroke is by itself.
-function describe(s, i) {
-  const L = length(s), e = box(s); if (e.r < 0.045 || L < 0.09) return { i, dot: true, e, L, x: e.cx, y: e.cy }; const p = even(s, 0.035), a = p[0], b = p[p.length - 1], ends = hypot(a.x - b.x, a.y - b.y), o = { i, p, L, e, ends };
-  const c = even(s, max(0.05, L / 90)); let turn = 0, bent = 0; for (let k = 2; k < c.length; k++) { let d = atan2(c[k].y - c[k - 1].y, c[k].x - c[k - 1].x) - atan2(c[k - 1].y - c[k - 2].y, c[k - 1].x - c[k - 2].x); while (d > PI) d -= 2 * PI; while (d < -PI) d += 2 * PI; turn += d; bent += abs(d); }
-  const mx = p.reduce((t, q) => t + q.x, 0) / p.length, my = p.reduce((t, q) => t + q.y, 0) / p.length, rad = p.map((q) => hypot(q.x - mx, q.y - my)), turns = turn / (2 * PI);
-  if (abs(turns) > 1.25 && abs(turn) > 0.62 * bent && min(...rad) < 0.55 * max(...rad) && ends > 0.25 * e.r) { o.type = "well"; o.turns = turns; o.out = hypot(a.x - mx, a.y - my) < hypot(b.x - mx, b.y - my); return o; }
-  if (ends < 0.42 * e.r && L > 3 * e.r && abs(areaOf(p)) > 0.18 * (e.x1 - e.x0) * (e.y1 - e.y0)) { o.type = "loop"; o.closed = true; o.area = abs(areaOf(p)); return o; }
-  const w = swings(s); if (w && !(w.n === 1 && w.round > 0.125)) { o.sw = w; o.type = w.round > 0.125 ? "water" : "fire"; } else o.type = "line"; return o;
+const turning = (p, step) => { const c = even(p, step); let turn = 0, bent = 0; for (let k = 2; k < c.length; k++) { let d = atan2(c[k].y - c[k - 1].y, c[k].x - c[k - 1].x) - atan2(c[k - 1].y - c[k - 2].y, c[k - 1].x - c[k - 2].x); while (d > PI) d -= 2 * PI; while (d < -PI) d += 2 * PI; turn += d; bent += abs(d); } return { turn, bent }; };
+// Does this line come round and meet itself? Hands overshoot, stop short and miss the start, so look
+// for the best place to join its early part to its late part, and drop the tails.
+export function closing(p) {
+  const n = p.length, e = box(p); if (n < 8) return null; let best = null, m = 1e9;
+  for (let i = 0; i <= n * 0.34; i++) for (let j = Math.floor(n * 0.6); j < n; j++) { const d = hypot(p[i].x - p[j].x, p[i].y - p[j].y), waste = (i + n - 1 - j) / n, c = d + 0.22 * e.r * waste; if (c < m) { m = c; best = [i, j, d]; } }
+  const [i, j, d] = best; if (d > 0.72 * e.r) return null; const q = p.slice(i, j + 1), b = box(q), A = abs(areaOf(q)); if (A < 0.3 * (b.x1 - b.x0) * (b.y1 - b.y0)) return null; const { turn } = turning(q, max(0.05, length(q) / 60)); if (abs(turn) < (d > 0.35 * e.r ? 1.36 : 1.1) * PI) return null; return { p: q, area: A, gap: d };
 }
+// A figure of eight is two loops drawn without lifting.
+function eight(p) {
+  const n = p.length, X = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); let best = null, m = 0; for (let i = 1; i < n * 0.6; i++) for (let j = i + 6; j < n; j++) { const a = p[i - 1], b = p[i], c = p[j - 1], d = p[j]; if (X(a, b, c) * X(a, b, d) >= 0 || X(c, d, a) * X(c, d, b) >= 0) continue; const A = p.slice(i, j), B = [...p.slice(j), ...p.slice(0, i)], u = areaOf(A), v = areaOf(B), s = min(abs(u), abs(v)); if (s > m && s > 0.25 * max(abs(u), abs(v))) { const x = box(A), y = box(B); if (hypot(x.cx - y.cx, x.cy - y.cy) > 0.7 * max(x.r, y.r)) { m = s; best = [A, B]; } } } return m > 0.006 ? best : null;
+}
+// Everything one stroke is by itself.
+let KEY = 0;
+function describe(s, src) {
+  const i = KEY++, L = length(s), e = box(s); if (e.r < 0.045 || L < 0.09) return [{ i, src, dot: true, e, L, x: e.cx, y: e.cy }]; const p = even(s, 0.035), a = p[0], b = p[p.length - 1], ends = hypot(a.x - b.x, a.y - b.y), o = { i, src, p, L, e, ends }, { turn, bent } = turning(s, max(0.05, L / 90));
+  const mx = p.reduce((t, q) => t + q.x, 0) / p.length, my = p.reduce((t, q) => t + q.y, 0) / p.length, rad = p.map((q) => hypot(q.x - mx, q.y - my)), turns = turn / (2 * PI);
+  if (abs(turns) > 1.3 && abs(turn) > 0.62 * bent && min(...rad) < 0.55 * max(...rad) && ends > 0.25 * e.r) { o.type = "well"; o.turns = turns; o.out = hypot(a.x - mx, a.y - my) < hypot(b.x - mx, b.y - my); return [o]; }
+  const c = closing(p); if (c) return [loopOf(c.p, i, src)];
+  const two = abs(turns) < 0.75 && eight(p); if (two) return two.map((q, k) => loopOf(q, k ? KEY++ : i, src));
+  const w = swings(s); if (w && !(w.n === 1 && w.round > 0.125)) { o.sw = w; o.type = w.round > 0.125 ? "water" : "fire"; } else o.type = "line"; return [o];
+}
+const loopOf = (q, i, src) => ({ i, src, p: q, L: length(q) + hypot(q[0].x - q[q.length - 1].x, q[0].y - q[q.length - 1].y), e: box(q), ends: 0, type: "loop", closed: true, area: abs(areaOf(q)) });
 // Where two strokes meet, and whether they truly cross there or one just ends on the other.
 function meet(A, B) {
-  const out = [], a = A.p, b = B.p, da = A.L / (a.length - 1), db = B.L / (b.length - 1), over = (S, l) => (S.closed ? 9 : min(l, S.L - l)), slack = (S) => min(0.12, 0.14 * S.L), TOUCH = touch(A, B);
+  const out = [], a = A.p, b = B.p, da = A.L / (a.length - 1), db = B.L / (b.length - 1), over = (S, l) => (S.closed ? 9 : min(l, S.L - l)), slack = (S, O) => (O.L > 1.45 * S.L && !O.closed ? max(0.1, 0.26 * S.L) : min(0.1, 0.085 * S.L)), TOUCH = touch(A, B);
   if (A.e.x0 > B.e.x1 + TOUCH || B.e.x0 > A.e.x1 + TOUCH || A.e.y0 > B.e.y1 + TOUCH || B.e.y0 > A.e.y1 + TOUCH) return out;
-  const add = (la, lb, x, y) => { if (out.some((q) => hypot(q.x - x, q.y - y) < TOUCH * 0.9)) return; out.push({ a: la, b: lb, x, y, cross: over(A, la) > slack(A) && over(B, lb) > slack(B) }); };
+  const add = (la, lb, x, y) => { if (out.some((q) => hypot(q.x - x, q.y - y) < TOUCH * 0.9)) return; out.push({ a: la, b: lb, x, y, cross: over(A, la) > slack(A, B) && over(B, lb) > slack(B, A) }); };
   for (let i = 1; i < a.length; i++) for (let j = 1; j < b.length; j++) { const p = a[i - 1], q = a[i], r = b[j - 1], s = b[j], d = (q.x - p.x) * (s.y - r.y) - (q.y - p.y) * (s.x - r.x); if (abs(d) < 1e-12) continue; const u = ((r.x - p.x) * (s.y - r.y) - (r.y - p.y) * (s.x - r.x)) / d, v = ((r.x - p.x) * (q.y - p.y) - (r.y - p.y) * (q.x - p.x)) / d; if (u >= 0 && u <= 1 && v >= 0 && v <= 1) add((i - 1 + u) * da, (j - 1 + v) * db, p.x + (q.x - p.x) * u, p.y + (q.y - p.y) * u); }
   const rest = (S, s, o, flip) => { if (S.closed) return; for (const k of [0, s.length - 1]) { let m = TOUCH, w = -1; o.forEach((q, j) => { const d = hypot(q.x - s[k].x, q.y - s[k].y); if (d < m) { m = d; w = j; } }); if (w >= 0) { const l = k ? S.L : 0; flip ? add(w * da, l, o[w].x, o[w].y) : add(l, w * db, o[w].x, o[w].y); } } }; rest(A, a, b, false); rest(B, b, a, true); return out;
 }
 const kinds = ["rock", "pit", "gate", "silk", "vine", "well", "water", "fire"];
 // strokes: the heart's strokes, in ring radii. Gives { kind: { strokes, r, ... } } and the dots.
 export function sort(strokes) {
-  const D = strokes.map(describe), dots = D.filter((d) => d.dot), live = D.filter((d) => !d.dot), J = new Map(), key = (a, b) => `${min(a.i, b.i)}-${max(a.i, b.i)}`, at = (a, b) => J.get(key(a, b)) || [];
+  KEY = 0; const D = strokes.flatMap(describe), dots = D.filter((d) => d.dot), live = D.filter((d) => !d.dot), J = new Map(), key = (a, b) => `${min(a.i, b.i)}-${max(a.i, b.i)}`, at = (a, b) => J.get(key(a, b)) || [];
   for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) { const m = meet(live[i], live[j]); if (m.length) J.set(key(live[i], live[j]), m); }
-  const woven = (d) => live.filter((o) => o !== d && at(d, o).some((q) => q.cross)).length; const met = (d) => live.filter((o) => o !== d && at(d, o).length).length; for (const d of live) d.net = d.type === "line" || (d.type === "well" && woven(d) >= 3) || (d.closed && met(d) >= 3); // a spiral or a ring that crosses three lines is part of the weave
-  const out = {}, put = (kind, S, more = {}) => { const g = (out[kind] ||= { kind, strokes: [], parts: [], score: 0 }); g.strokes.push(...S.map((d) => d.i)); g.parts.push({ S, ...more }); };
+  // a line that touches nothing but stops just short of something was meant to touch it
+  for (const d of live) if (d.type === "line" && !live.some((o) => o !== d && at(d, o).length)) for (const k of [0, d.p.length - 1]) { let m = 0.21, w = null; for (const o of live) if (o !== d && (o.type === "line" || o.type === "loop")) o.p.forEach((q, j) => { const g = hypot(q.x - d.p[k].x, q.y - d.p[k].y); if (g < m) { m = g; w = { o, j, q }; } }); if (w) { const l = k ? d.L : 0, z = (w.j / (w.o.p.length - 1)) * w.o.L, first = d.i < w.o.i, key2 = key(d, w.o); J.set(key2, [...(J.get(key2) || []), live.indexOf(d) < live.indexOf(w.o) ? { a: l, b: z, x: w.q.x, y: w.q.y, cross: false } : { a: z, b: l, x: w.q.x, y: w.q.y, cross: false }]); void first; } }
+  const woven = (d) => live.filter((o) => o !== d && at(d, o).some((q) => q.cross)).length; const met = (d) => { const L = live.filter((o) => o !== d && !o.closed && at(d, o).length); return L.length >= 2 ? L.reduce((t, o) => t + at(d, o).length, 0) : 0; }; /* a loop that several lines run across is a ring of the web */ for (const d of live) d.net = d.type === "line" || (d.type === "well" && woven(d) >= 3) || (d.closed && met(d) >= 3); // a spiral or a ring that crosses three lines is part of the weave
+  const out = {}, put = (kind, S, more = {}) => { const g = (out[kind] ||= { kind, strokes: [], parts: [], score: 0 }); for (const d of S) if (!g.strokes.includes(d.src)) g.strokes.push(d.src); g.parts.push({ S, ...more }); };
   // closed lines: alone, nested, or side by side
   const loops = live.filter((d) => d.type === "loop" && !d.net).sort((a, b) => b.area - a.area), used = new Set(), rows = [];
   for (const l of loops) { if (used.has(l)) continue; used.add(l); const nest = [l]; for (const k of loops) if (!used.has(k)) { const t = nest[nest.length - 1]; if (k.area < 0.86 * t.area && inside(t.p, k.e.cx, k.e.cy) && k.e.r < t.e.r) { nest.push(k); used.add(k); } } rows.push(nest); }
@@ -80,9 +96,10 @@ export function sort(strokes) {
   for (const s of net) {
     if (seen.has(s)) continue; const C = [s]; seen.add(s); for (let i = 0; i < C.length; i++) for (const o of net) if (!seen.has(o) && at(C[i], o).length) { seen.add(o); C.push(o); }
     const knots = []; let X = 0, T = 0; for (let i = 0; i < C.length; i++) for (let j = i + 1; j < C.length; j++) for (const q of at(C[i], C[j])) { q.cross ? X++ : T++; knots.push({ ...q, A: C[i].i < C[j].i ? C[i] : C[j], B: C[i].i < C[j].i ? C[j] : C[i] }); }
-    const long = [...C].sort((a, b) => b.L - a.L), rails = long.slice(0, 2), rungs = long.slice(2), star = knots.filter((q) => q.cross).some((q) => new Set(knots.filter((k) => hypot(k.x - q.x, k.y - q.y) < 0.16).flatMap((k) => [k.A, k.B])).size >= 3);
+    const long = [...C].sort((a, b) => b.L - a.L), rails = long.slice(0, 2), rungs = long.slice(2), star = knots.filter((q) => q.cross).some((q) => new Set(knots.filter((k) => k.cross && hypot(k.x - q.x, k.y - q.y) < 0.2).flatMap((k) => [k.A, k.B])).size >= 3);
     const ladder = rungs.length >= 2 && !at(rails[0], rails[1]).some((q) => q.cross) && rungs[0].L < 0.8 * rails[1].L && rungs.every((r) => at(r, rails[0]).length && at(r, rails[1]).length) && !rungs.some((r, i) => rungs.some((q, j) => j > i && at(r, q).length));
-    const kind = ladder ? "vine" : C.length > 1 && !star && T > X ? "vine" : "silk"; put(kind, C, { knots, ladder, X, T });
+    const hub = knots.some((q) => { const near = (d, e) => hypot(d.x - e.x, d.y - e.y) < 0.15; return C.filter((d) => !d.closed && (near(d.p[0], q) || near(d.p[d.p.length - 1], q))).length >= 4; }), rings = C.some((d) => d.closed); /* lines that all start from one point are spokes */
+    const kind = ladder ? "vine" : C.length > 1 && !star && !hub && !rings && T > X ? "vine" : "silk"; put(kind, C, { knots, ladder, X, T });
   }
   for (const d of live) if (!d.net && d.type !== "loop" && !d.done) put(d.type, [d]);
   for (const k of kinds) if (out[k]) { out[k].box = box(out[k].parts.flatMap((q) => q.S).flatMap((d) => d.p)); out[k].r = out[k].box.r; out[k].ink = out[k].parts.flatMap((q) => q.S).reduce((t, d) => t + d.L, 0); }

@@ -15,6 +15,7 @@
   html, body { margin: 0; height: 100%; background: #3b4650; color: var(--lime); font: 400 18px/1.3 Grenze, "Iowan Old Style", Palatino, Georgia, serif; overflow: hidden; overscroll-behavior: none; }
   body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   canvas#room { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  canvas#glass { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   button { font: 500 18px/1 Grenze, Georgia, serif; color: var(--lime); background: rgba(29, 26, 23, .82); border: 1px solid var(--edge); border-radius: 3px; min-height: 44px; padding: 0 14px; cursor: pointer; touch-action: manipulation; white-space: nowrap; }
   button:hover:not(:disabled) { border-color: currentColor; } button:disabled { opacity: .45; cursor: default; } button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; } button[aria-pressed="true"] { background: var(--lime); color: var(--char); border-color: var(--lime); }
   #tools { position: fixed; right: calc(18px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; } #tools button { min-width: 128px; }
@@ -32,6 +33,7 @@
 </head>
 <body>
 <canvas id="room" aria-label="A stone room with crates, barrels and beetles, and in front of it an open tome. Draw on the right-hand page, then tap in the room to cast."></canvas>
+<canvas id="glass" aria-hidden="true"></canvas>
 <section id="leaf"><div aria-live="polite"><h1 id="title">Draw a ring</h1><p id="say"></p><ul id="sets"></ul><p id="did"></p></div><div><nav id="guides" aria-label="Shapes to trace"></nav><p id="vial"><span>Ink</span><i><b id="level"></b></i></p></div></section>
 <div id="tools"><button id="undo">Undo</button><button id="blot">Clear page</button><button id="slow" aria-pressed="false">Slow motion</button><button id="reset">Reset room</button></div>
 <p id="wait">Opening the tome</p><p id="fail">This page needs WebGL 2 and WebAssembly, and one of them didn't start in this browser. Try a current version of Chrome, Safari or Firefox.</p>

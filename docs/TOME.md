@@ -16,6 +16,17 @@ Play it: `cd tome && python3 -m http.server`, then open the address it prints. I
 
 **Something in the room wants something.** Beetles come up with the ink and drink it. They're here so that a trap has something to catch and a ladder has something to climb it. They avoid fire, can't get out of a deep pit alone, and struggle in silk. Nothing kills them.
 
+## Drawing by hand
+
+The first version read tidy shapes and failed real ones. Drawn by a simulated messy hand, silk was read 77% of the time, portals 65% and pits 62%, and nothing worked without a ring. It also didn't show a line until you let go. Now:
+
+- The line follows the pointer. It's drawn on its own layer, so a slow frame in the room doesn't hold it up.
+- **The page has a ring printed on it, and that one holds the spell.** Draw your own only if you want to change it: a gap leaks, and its shape becomes the ring of water.
+- Loops can overshoot, stop short or be lopsided. A web can be spokes from a centre, a star, a grid or a spiral. A figure of eight is two loops. A branch can start a little past its stem or a little short of it.
+- Nothing pops up over the page while you draw. The 3D preview waits until you point at the room.
+- A quick click on the page does nothing. A dot is a press held for a moment.
+- A palm on the page doesn't break the line.
+
 ## How a drawing is read
 
 There is no list of spells. The reader asks how the lines sit together (INSPIRATION §11, SIGIL_SYSTEM §5: topology before templates).
@@ -77,10 +88,13 @@ A few pairs need their own line because the body uses the nature up on the way: 
 
 ## Tests
 
-`npm test` runs without a screen. 20 of 20 for reading: all marks, 432 shaky and tilted drawings (2 misread), 56 pairs (55 read as meant), and 400 invented drawings that all get a meaning. 44 of 44 for physics: what each spell does, how they affect each other, all 64 body and nature pairs, and 60 drawings nobody planned.
+`npm test` runs without a screen. 21 of 21 for reading, including `tests/hand.js`: 40 messy drawings of each mark, with and without a ring of their own. All are read as meant at least 97% of the time except a pit with no ring (78%, see below). 44 of 44 for physics: what each spell does, how they affect each other, all 64 body and nature pairs, and 60 drawings nobody planned.
+
+Separately, 192 messy drawings were made with real pointer events in a browser at three window sizes. 186 were read as meant, and the line was on screen before the button came up every time it was checked.
 
 ## Limits
 
+- Exactly two outlines, one inside the other, can mean a pit or a stone in a ring of your own. The page guesses from the sizes and says how to get the other. Three outlines are always a pit.
 - Three closed shapes of about the same size read as three portal mouths, even if you meant one as a stone.
 - A thing jumps when its middle crosses a portal. You never see it half in each.
 - Threads don't collide with each other, and a silk line cut by a portal just parts.
