@@ -90,10 +90,10 @@ export function spin(sim, at, { n = 14, R = 2, T = null, cast = null, tough = 1,
 }
 // A web that stands: an upright wheel of threads facing you. Each spoke runs on until it meets
 // something solid; where there's nothing to meet, the sigil itself holds the end in the air.
-export function hangWeb(sim, at, right, { R = 1.7, spokes = 14, rings = 7, cast = null, tough = 1 } = {}) {
+export function hangWeb(sim, at, right, { R = 1.7, spokes = 14, rings = 7, cast = null, tough = 1, wide = 1, lean = 0 } = {}) {
   const P = [[...at]], links = [], full = [], pins = [], arms = [], link = (a, b, k) => { links.push([a, b]); full.push(hypot(P[a][0] - P[b][0], P[a][1] - P[b][1], P[a][2] - P[b][2]) * k); };
   for (let s = 0; s < spokes; s++) {
-    const a = ((s + 0.5) / spokes) * 2 * PI, d = [right[0] * Math.cos(a), Math.sin(a), right[2] * Math.cos(a)], h = sim.world.castRay(new sim.R.Ray({ x: at[0], y: at[1], z: at[2] }, { x: d[0], y: d[1], z: d[2] }), R * 2, true), D = h ? max(0.12, h.timeOfImpact) : R * 1.12, on = min(D, R), arm = []; let last = 0;
+    const a = ((s + 0.5) / spokes) * 2 * PI, sx = (Math.cos(a) + lean * Math.sin(a)) * wide, d = [right[0] * sx, Math.sin(a) / wide, right[2] * sx], h = sim.world.castRay(new sim.R.Ray({ x: at[0], y: at[1], z: at[2] }, { x: d[0], y: d[1], z: d[2] }), R * 2, true), D = h ? max(0.12, h.timeOfImpact) : R * 1.12, on = min(D, R), arm = []; let last = 0;
     for (let i = 1; i <= rings; i++) { P.push(at.map((q, e) => q + (d[e] * on * i) / rings)); arm.push(P.length - 1); link(last, P.length - 1, 0.95); last = P.length - 1; }
     const more = Math.round((D - on) / 0.3); for (let i = 1; i <= more; i++) { P.push(at.map((q, e) => q + d[e] * (on + ((D - on) * i) / more))); link(last, P.length - 1, 0.95); last = P.length - 1; }
     pins.push([last, (h && sim.by.get(h.collider.handle)) || null, P[last]]); arms.push(arm);

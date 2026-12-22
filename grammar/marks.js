@@ -5,6 +5,7 @@
 //   sharp peaks                              ember     lines through one point          rime (a star)
 //   round waves, one or two                  gale      lines that branch, or a cup      bloom
 //   a line that winds                        gravity   on a stem
+//   sharp turns, side to side, going down    volt
 const { hypot, max, min, abs, PI, sqrt, atan2 } = Math;
 export const length = (s) => s.reduce((t, q, i) => t + (i ? hypot(q.x - s[i - 1].x, q.y - s[i - 1].y) : 0), 0);
 export const box = (p) => { const xs = p.map((q) => q.x), ys = p.map((q) => q.y), a = min(...xs), b = max(...xs), c = min(...ys), d = max(...ys); return { x0: a, x1: b, y0: c, y1: d, cx: (a + b) / 2, cy: (c + d) / 2, r: max(b - a, d - c) / 2 }; };
@@ -14,6 +15,11 @@ export function even(s, d) { // the same line with its points evenly spaced
   const L = length(s), n = max(2, Math.round(L / d) + 1), o = []; let i = 1, at = 0;
   for (let k = 0; k < n; k++) { const l = (L * k) / (n - 1); let seg = hypot(s[i].x - s[i - 1].x, s[i].y - s[i - 1].y); while (i < s.length - 1 && at + seg < l) { at += seg; i++; seg = hypot(s[i].x - s[i - 1].x, s[i].y - s[i - 1].y); } const u = min(1, max(0, (l - at) / (seg || 1))); o.push({ x: s[i - 1].x + (s[i].x - s[i - 1].x) * u, y: s[i - 1].y + (s[i].y - s[i - 1].y) * u }); }
   return o;
+}
+// The same line with the tremble taken out: what it says is read from this, how it was drawn from the line itself.
+export function steady(s, w) {
+  const n = s.length; if (n < 5) return s; const l = [0]; for (let i = 1; i < n; i++) l.push(l[i - 1] + hypot(s[i].x - s[i - 1].x, s[i].y - s[i - 1].y)); if (l[n - 1] < 4 * w) return s;
+  return s.map((q, i) => { const m = min(2 * w, l[i], l[n - 1] - l[i]); if (m <= 0) return q; let x = 0, y = 0, t = 0; const put = (j) => { const a = l[max(0, j - 1)], b = l[min(n - 1, j + 1)], g = Math.exp(-(((l[j] - l[i]) / w) ** 2)) * max(1e-6, b - a); x += s[j].x * g; y += s[j].y * g; t += g; }; put(i); for (let j = i - 1; j >= 0 && l[i] - l[j] <= m; j--) put(j); for (let j = i + 1; j < n && l[j] - l[i] <= m; j++) put(j); return { ...q, x: x / t, y: y / t }; });
 }
 const touch = (a, b) => max(0.06, min(0.13, 0.2 * min(a.L, b.L))); // how close an end must come to a line to rest on it
 
@@ -27,13 +33,13 @@ export function swings(st) {
   if (!T.length) return null;
   const len = [0]; for (let i = 1; i < v.length; i++) len.push(len[i - 1] + hypot(v[i][0] - v[i - 1][0], v[i][1] - v[i - 1][1]));
   const end = len[len.length - 1], at = (l) => { l = max(0, min(end, l)); let i = 1; while (i < len.length - 1 && len[i] < l) i++; const u = (l - len[i - 1]) / max(1e-9, len[i] - len[i - 1]); return [v[i - 1][0] + (v[i][0] - v[i - 1][0]) * u, v[i - 1][1] + (v[i][1] - v[i - 1][1]) * u]; };
-  const slope = (p, q) => (q[1] - p[1]) / (Math.sign(q[0] - p[0]) * max(1e-4, abs(q[0] - p[0])) || 1e-4); let round = 0; const peaks = [];
+  const side = (a, b) => { const P = Array.from({ length: 9 }, (_, i) => at(a + ((b - a) * i) / 8)), x = P.reduce((t, q) => t + q[0], 0) / 9, y = P.reduce((t, q) => t + q[1], 0) / 9; let xx = 0, xy = 0; for (const q of P) { xx += (q[0] - x) ** 2; xy += (q[0] - x) * (q[1] - y); } return [xy / max(1e-6, xx), x, y]; }; let round = 0; const peaks = [];
   T.forEach(([i, d], k) => { // carry the two sides on in straight lines: how far above the real tip would they meet? A point: hardly. A wave: well above.
-    const l = len[i], p = k ? len[T[k - 1][0]] : 0, n = k < T.length - 1 ? len[T[k + 1][0]] : end, q0 = at(p + (l - p) * 0.4), q1 = at(p + (l - p) * 0.72), r1 = at(l + (n - l) * 0.28), r0 = at(l + (n - l) * 0.6), m = slope(q0, q1), w = slope(r0, r1), tall = max(0.01, (abs(v[i][1] - at(p)[1]) + abs(v[i][1] - at(n)[1])) / 2);
-    if (abs(m - w) > 1e-3) { const x = (r1[1] - q1[1] + m * q1[0] - w * r1[0]) / (m - w), y = q1[1] + m * (x - q1[0]); round += max(0, min(0.6, ((y - v[i][1]) * d) / tall)); }
+    const l = len[i], p = k ? len[T[k - 1][0]] : 0, n = k < T.length - 1 ? len[T[k + 1][0]] : end, [m, qx, qy] = side(p + (l - p) * 0.3, p + (l - p) * 0.78), [w, rx, ry] = side(l + (n - l) * 0.22, l + (n - l) * 0.7), tall = max(0.01, (abs(v[i][1] - at(p)[1]) + abs(v[i][1] - at(n)[1])) / 2);
+    if (abs(m - w) > 1e-3) { const x = (ry - qy + m * qx - w * rx) / (m - w), y = qy + m * (x - qx); round += max(0, min(0.6, ((y - v[i][1]) * d) / tall)); }
     if (d > 0) peaks.push([v[i][0] - (at(0)[0] + at(1e9)[0]) / 2, v[i][1] - (at(p)[1] + at(n)[1]) / 2]);
   });
-  return { n: T.length, round: round / T.length, peaks };
+  return { n: T.length, round: round / T.length, peaks, at: T.map((t) => t[0]) };
 }
 
 const turning = (p, step) => { const c = even(p, step); let turn = 0, bent = 0; for (let k = 2; k < c.length; k++) { let d = atan2(c[k].y - c[k - 1].y, c[k].x - c[k - 1].x) - atan2(c[k - 1].y - c[k - 2].y, c[k - 1].x - c[k - 2].x); while (d > PI) d -= 2 * PI; while (d < -PI) d += 2 * PI; turn += d; bent += abs(d); } return { turn, bent }; };
@@ -49,20 +55,22 @@ function eight(p) {
   const n = p.length, X = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); let best = null, m = 0; for (let i = 1; i < n * 0.6; i++) for (let j = i + 6; j < n; j++) { const a = p[i - 1], b = p[i], c = p[j - 1], d = p[j]; if (X(a, b, c) * X(a, b, d) >= 0 || X(c, d, a) * X(c, d, b) >= 0) continue; const A = p.slice(i, j), B = [...p.slice(j), ...p.slice(0, i)], u = areaOf(A), v = areaOf(B), s = min(abs(u), abs(v)); if (s > m && s > 0.25 * max(abs(u), abs(v))) { const x = box(A), y = box(B); if (hypot(x.cx - y.cx, x.cy - y.cy) > 0.7 * max(x.r, y.r)) { m = s; best = [A, B]; } } } return m > 0.006 ? best : null;
 }
 // Everything one stroke is by itself.
-let KEY = 0;
+let KEY = 0; export const WEIGH = 0.05;
 // A line that crosses itself once and goes on: a loop with two free tails.
 function knot(p) {
   const n = p.length, X = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x), e = box(p); let best = null; for (let i = 1; i < n * 0.62; i++) for (let j = i + 5; j < n; j++) { const a = p[i - 1], b = p[i], c = p[j - 1], d = p[j]; if (X(a, b, c) * X(a, b, d) >= 0 || X(c, d, a) * X(c, d, b) >= 0) continue; const A = abs(areaOf(p.slice(i, j))); if (A > 0.05 * (e.x1 - e.x0) * (e.y1 - e.y0) && (!best || A > best.A)) best = { i, j, A }; }
   if (!best) return false; const t0 = best.i / n, t1 = 1 - best.j / n; return t0 > 0.075 && t1 > 0.075 && t0 + t1 > 0.22 && hypot(p[0].x - p[n - 1].x, p[0].y - p[n - 1].y) > 0.16 * e.r;
 }
-export function describe(s, src, page = 0) { // page: lengths are page units, not vessel radii
-  const i = KEY++, L = length(s), e = box(s); if (page ? e.r < 0.024 || L < 0.05 : e.r < 0.045 || L < 0.09) return [{ i, src, dot: true, e, L, x: e.cx, y: e.cy }]; const p = even(s, page ? 0.018 : 0.035), a = p[0], b = p[p.length - 1], ends = hypot(a.x - b.x, a.y - b.y), o = { i, src, p, L, e, ends }, { turn, bent } = turning(s, max(0.05, L / 90));
+export function describe(raw, src, page = 0) { // page: lengths are page units, not vessel radii
+  const s = steady(raw, page ? 0.012 : min(WEIGH, 0.12 * box(raw).r)), i = KEY++, own = page ? null : even(raw, 0.02), L = length(s), e = box(s); if (page ? e.r < 0.024 || L < 0.05 : e.r < 0.045 || L < 0.09) return [{ i, src, dot: true, e, L, x: e.cx, y: e.cy }]; const p = even(s, page ? 0.018 : 0.035), a = p[0], b = p[p.length - 1], ends = hypot(a.x - b.x, a.y - b.y), o = { i, src, p, L, e, ends, raw: own }, { turn, bent } = turning(s, max(0.05, L / 90));
   const mx = p.reduce((t, q) => t + q.x, 0) / p.length, my = p.reduce((t, q) => t + q.y, 0) / p.length, rad = p.map((q) => hypot(q.x - mx, q.y - my)), turns = turn / (2 * PI);
   if (abs(turns) > 1.3 && abs(turn) > 0.62 * bent && min(...rad) < 0.55 * max(...rad) && ends > 0.25 * e.r) { o.type = "well"; o.turns = turns; o.out = hypot(a.x - mx, a.y - my) < hypot(b.x - mx, b.y - my); return [o]; }
-  if (abs(turns) < 1.7 && knot(p)) { o.type = "knot"; return [o]; } const c = closing(p); if (c) return [loopOf(c.p, i, src)];
+  if (abs(turns) < 1.7 && knot(p)) { o.type = "knot"; return [o]; } const c = closing(p); if (c) return [{ ...loopOf(c.p, i, src), raw: page ? null : closing(own)?.p || c.p }];
   const two = abs(turns) < 0.75 && ends < 0.9 * e.r && eight(p); if (two) return two.map((q, k) => loopOf(q, k ? KEY++ : i, src));
-  const w = swings(s); if (w && !(w.n === 1 && w.round > 0.125)) { o.sw = w; o.type = w.round > 0.125 ? "water" : "fire"; } else o.type = "line"; return [o];
+  const w = swings(s); if (w && !(w.n === 1 && w.round > 0.15)) { o.sw = w; w.tips = w.at.map((i) => raw[i]); o.type = falls(p, w) && w.round < 0.4 ? "bolt" : w.round > 0.15 ? "water" : "fire"; } else o.type = "line"; return [o];
 }
+// Lightning goes down the page and swings from side to side; fire goes along it and swings up and down.
+const falls = (p, w) => { const e = box(p), tv = (k) => p.reduce((t, q, i) => t + (i ? abs(q[k] - p[i - 1][k]) : 0), 0), W = e.x1 - e.x0, H = e.y1 - e.y0; return w.n >= 2 && H > 0.8 * W && tv("y") < 2.05 * H && tv("x") > 1.02 * W; };
 const loopOf = (q, i, src) => ({ i, src, p: q, L: length(q) + hypot(q[0].x - q[q.length - 1].x, q[0].y - q[q.length - 1].y), e: box(q), ends: 0, type: "loop", closed: true, area: abs(areaOf(q)) });
 // Where two strokes meet, and whether they truly cross there or one just ends on the other.
 function meet(A, B) {
@@ -77,7 +85,7 @@ export function sort(strokes) {
   KEY = 0; const D = strokes.flatMap((s, i) => describe(s, i)), dots = D.filter((d) => d.dot), live = D.filter((d) => !d.dot), J = new Map(), key = (a, b) => `${min(a.i, b.i)}-${max(a.i, b.i)}`, at = (a, b) => J.get(key(a, b)) || [];
   for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) { const m = meet(live[i], live[j]); if (m.length) J.set(key(live[i], live[j]), m); }
   const out = [], done = new Set(), put = (core, S, extra = []) => { S.forEach((d) => done.add(d)); const b = box(S.flatMap((d) => d.p)); out.push({ core, S, r: b.r, x: b.cx, y: b.cy, src: [...new Set([...S, ...extra].map((d) => d.src))] }); }, gap = (a, b) => { let m = 9; for (const p of a.p) for (const q of b.p) m = min(m, hypot(p.x - q.x, p.y - q.y)); return m; };
-  for (const d of live) { if (d.type === "well") put("gravity", [d]); if (d.type === "knot") put("silk", [d]); if (d.type === "fire") put("ember", [d]); } const waves = live.filter((d) => d.type === "water"); if (waves.length) put("gale", waves);
+  for (const d of live) { if (d.type === "well") put("gravity", [d]); if (d.type === "knot") put("silk", [d]); if (d.type === "fire") put("ember", [d]); if (d.type === "bolt") put("volt", [d]); } const waves = live.filter((d) => d.type === "water"); if (waves.length) put("gale", waves);
   // loops: with a dot, in pairs, or alone
   const loops = live.filter((d) => d.type === "loop").sort((a, b) => b.area - a.area), pip = (l) => dots.filter((q) => inside(l.p, q.x, q.y)); let bare = []; for (const l of loops) { if (done.has(l)) continue; const small = loops.find((o) => o !== l && !done.has(o) && o.area < 0.22 * l.area && inside(l.p, o.e.cx, o.e.cy)), p = pip(l); if (p.length) put("lumen", [l], p); else if (small) put("lumen", [l, small]); else bare.push(l); }
   if (bare.length > 1) { bare.sort((a, b) => b.area - a.area); let pair = null, m = 3.4; for (let i = 0; i < bare.length; i++) for (let j = i + 1; j < bare.length; j++) { const q = bare[i].area / bare[j].area; if (q < m) { m = q; pair = [bare[i], bare[j]]; } } if (pair) { const ties = live.filter((d) => d.type === "line" && !done.has(d) && pair.every((l) => gap(d, l) < 0.2)); put("span", [...pair, ...ties]); bare = bare.filter((l) => !pair.includes(l)); } } for (const l of bare) put("force", [l]);

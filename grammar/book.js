@@ -4,7 +4,7 @@
 // and the page turns. Page units: the middle of the page is 0, half its height is 1.
 import * as THREE from "three"; import { inkGeometry } from "./ink.js";
 const { min, max, PI, exp, sin, random } = Math, { clamp } = THREE.MathUtils;
-export const WIDE = 0.82, TINT = { ember: 0xc23a10, force: 0x5a4a3a, rime: 0x0f6f9c, gale: 0x2b8a78, lumen: 0xb07c00, bloom: 0x33741f, span: 0x8a2f9e, silk: 0x5d6f95, gravity: 0x4a35c4, mark: 0x7a3b12, ink: 0x0a0b18 };
+export const WIDE = 0.82, TINT = { ember: 0xc23a10, force: 0x5a4a3a, rime: 0x0f6f9c, gale: 0x2b8a78, volt: 0x1550e8, lumen: 0xb07c00, bloom: 0x33741f, span: 0x8a2f9e, silk: 0x5d6f95, gravity: 0x4a35c4, mark: 0x7a3b12, ink: 0x0a0b18 };
 const rise = (u) => 0.055 * (1 - exp(-u * 7)) - 0.02 * max(0, u - 1.1) ** 2; // a page lifts out of the gutter and falls a little toward its edge
 function paper(seed) { // parchment, painted once
   const w = 512, h = 624, c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); let a = seed; const rnd = () => ((a = (a * 16807) % 2147483647) / 2147483647); g.fillStyle = "#d9c7a0"; g.fillRect(0, 0, w, h);
@@ -13,9 +13,9 @@ function paper(seed) { // parchment, painted once
   for (const [x, y, r] of [[0, 0, 260], [w, 0, 230], [0, h, 250], [w, h, 280]]) { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, "rgba(84,52,20,.30)"); q.addColorStop(1, "rgba(84,52,20,0)"); g.fillStyle = q; g.fillRect(0, 0, w, h); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-const inkMaterial = (hue) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color(hue) }, uK: { value: 1 }, uLive: { value: 0 }, uT: { value: 0 }, uGone: { value: 0 } }, vertexShader: `attribute vec3 aI; varying vec2 vS; varying vec3 vP; void main(){ vS = aI.xz; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-  fragmentShader: `uniform vec3 uC; uniform float uK, uLive, uT, uGone; varying vec2 vS; varying vec3 vP; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
-    void main(){ float d = abs(vS.x), g = n(vP.xy * 26.), edge = smoothstep(1., .62, d + (g - .5) * .35); if (uGone > 0.) edge *= smoothstep(uGone * 1.3 - .3, uGone * 1.3, n(vP.xy * 11.) + .02); float pool = smoothstep(.1, .8, d) * .25; vec3 c = uC * (.75 + pool); float fleck = smoothstep(.80, .95, n(vP.xy * 60. + vec2(uT * .5, -uT * .3))); c += (uC * 2.2 + .12) * fleck * (.35 + uLive); c += uC * uLive * (1.3 + .5 * sin(uT * 3. - vS.y * 14.)); gl_FragColor = vec4(c, edge * uK * .95); }` });
+const inkMaterial = (hue) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color(hue) }, uK: { value: 1 }, uLive: { value: 0 }, uT: { value: 0 }, uGone: { value: 0 }, uGold: { value: 0 } }, vertexShader: `attribute vec3 aI; varying vec2 vS; varying vec3 vP; void main(){ vS = aI.xz; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+  fragmentShader: `uniform vec3 uC; uniform float uK, uLive, uT, uGone, uGold; varying vec2 vS; varying vec3 vP; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+    void main(){ float d = abs(vS.x), g = n(vP.xy * 26.), edge = smoothstep(1., .62, d + (g - .5) * .35); if (uGone > 0.) edge *= smoothstep(uGone * 1.3 - .3, uGone * 1.3, n(vP.xy * 11.) + .02); float pool = smoothstep(.1, .8, d) * .25; vec3 c = uC * (.75 + pool); float fleck = smoothstep(.80, .95, n(vP.xy * 60. + vec2(uT * .5, -uT * .3))); c += (uC * 2.2 + .12) * fleck * (.35 + uLive); c = mix(c, vec3(.95, .62, .12), uGold * smoothstep(.45, .95, d)); c += vec3(1., .75, .25) * uGold * fleck * 1.2; c += uC * uLive * (1.3 + .5 * sin(uT * 3. - vS.y * 14.)); gl_FragColor = vec4(c, edge * uK * .95); }` });
 
 export class Book {
   constructor(camera) {
@@ -48,7 +48,7 @@ export class Book {
   }
   // every glyph the page has read gets its own colour
   ink(strokes, S) {
-    for (const m of this.inks) { this.page.remove(m); m.geometry.dispose(); } this.inks = []; const left = new Set(strokes), add = (list, hue, live) => { if (!list.length) return; const m = this.mk(this.page, hue, 1); this.put(m, list); m.material.uniforms.uLive.value = live; m.live = live; this.inks.push(m); list.forEach((s) => left.delete(s)); };
+    for (const m of this.inks) { this.page.remove(m); m.geometry.dispose(); } this.inks = []; const left = new Set(strokes), add = (list, hue, live) => { if (!list.length) return; const m = this.mk(this.page, hue, 1); this.put(m, list); m.material.uniforms.uLive.value = live; m.live = live; m.material.uniforms.uGold.value = S?.flaw?.master ? 1 : 0; this.inks.push(m); list.forEach((s) => left.delete(s)); };
     if (S?.stage === "ready") { add([S.ring, ...S.rings], TINT[S.core], 0.5); for (const c of S.cores) add(c.lines, TINT[c.core], 0.6); } if (S) add([...new Set(S.marks.flatMap((m) => m.d.map((d) => S.strokes[d.src])))].filter((q) => q && left.has(q)), S.core ? TINT.mark : TINT.ink, S.core ? 0.45 : 0); if (left.size) add([...left], TINT.ink, 0);
   }
   // the ink leaves; the page turns over with the ghost of the drawing on it

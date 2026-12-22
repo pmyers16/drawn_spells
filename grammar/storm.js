@@ -1,0 +1,40 @@
+// storm.js — lightning, and what your hand does to a spell when it lands.
+// Lightning wants to be somewhere else: from what it strikes it leaps to whatever conducts best nearby.
+// Iron first (a barrel's hoops), then wet things, then beetles, then dry wood. Stone stops it. Standing
+// water carries it to everything in the same pool. Turned round, it's a magnet: iron comes to it.
+import { DT, ROOM } from "./sim.js"; import { sprout } from "./strands.js";
+const { hypot, max, min, abs, sin, cos } = Math, add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], unit = (a) => { const l = hypot(...a) || 1; return a.map((q) => q / l); }, clamp = (v, a, b) => max(a, min(b, v)), W = { h: 0, s: 0, u: 0, w: 0 };
+const iron = (o) => o.kind === "barrel" || o.kind === "hoop", draws = (o) => (o.kind === "orb" || o.fire || o.kind === "rock" || o.kind === "stone" ? 0 : iron(o) ? 1.5 : o.wet > 0.15 ? 1.35 : o.kind === "beetle" ? 1.2 : o.bit ? 0.35 : 0.8);
+export const Storm = {
+  // one stroke from a to b, then on. seen: what this stroke has already been through
+  stroke(a, b, k, c, T = null, hops = 4, seen = new Set()) {
+    this.say("arc", { at: b, a: [...a], b: [...b], k }); if (T) seen.add(T.id); if (T && this.things.has(T.id)) this.shock(T, k, c, sub(b, a));
+    for (const v of this.strands) if (v.kind !== "root") for (let i = 0; i < v.n; i += 2) if (hypot(v.x[i * 3] - b[0], v.x[i * 3 + 1] - b[1], v.x[i * 3 + 2] - b[2]) < 0.35) v.warm(i, 1.2 * k); for (const t of this.trees) if (hypot(t.p[0] - b[0], t.p[2] - b[2]) < 0.7) t.scorch += 1.6 * k;
+    const live = [...this.things.values()].filter((o) => !seen.has(o.id) && draws(o)); this.water.at(b[0], b[2], W); if (W.h > 0.015 && b[1] < W.s + 0.5 && !seen.has("water")) { seen.add("water"); this.say("live", { at: [b[0], W.s, b[2]], r: 2.6 * k }); for (const o of live) { const p = this.pos(o); if (hypot(p[0] - b[0], p[2] - b[2]) > 3.4 * k) continue; this.water.at(p[0], p[2], W); if (W.h > 0.015 && p[1] - o.radius < W.s + 0.05) { seen.add(o.id); this.shock(o, k * 0.7, c); this.say("arc", { at: p, a: [b[0], W.s + 0.03, b[2]], b: [p[0], W.s + 0.05, p[2]], k: k * 0.45 }); } } }
+    if (hops <= 0 || k < 0.2) return; const near = live.filter((o) => !seen.has(o.id)).map((o) => { const p = this.pos(o); return { o, p, d: max(0, hypot(...sub(p, b)) - o.radius) / draws(o) }; }).filter((q) => q.d < 1.55 * k ** 0.5).sort((x, y) => x.d - y.d).slice(0, hops > 2 ? 2 : 1); near.forEach((q, i) => { seen.add(q.o.id); this.later.push({ t: this.t + 0.05 + 0.03 * i, f: () => { if (this.things.has(q.o.id)) this.stroke(b, this.pos(q.o), k * 0.78, c, q.o, hops - 1 - i, seen); } }); });
+  },
+  shock(o, k, c, way = [0, -1, 0]) {
+    (c.shocked ||= new Set()).add(o.id); const m = min(o.mass, 80), u = unit([way[0], 0, way[2]]); if (o.kind === "beetle") o.curl = max(o.curl || 0, 4.5 * k); o.body.applyImpulse({ x: (u[0] * 1.2 + (this.rnd() - 0.5) * 1.6) * m * k, y: 2.1 * m * k, z: (u[2] * 1.2 + (this.rnd() - 0.5) * 1.6) * m * k }, true); if (!o.wood) return;
+    if (o.wet > 0.15) { o.wet = max(0, o.wet - 0.5 * k); this.say("steam", { at: this.pos(o), r: 0.6 }); } else this.warm(o, (k > 0.75 ? 255 : 110) * k, c); if (k > 1.15 && !o.bit) this.smash(o, c, [u[0] * 2, 3.5, u[2] * 2]);
+  },
+  // out of the sky
+  strike(p, k, c, T = null) { const top = T && this.things.has(T.id) ? add(this.pos(T), [0, T.radius * 0.8, 0]) : p; this.stroke([top[0] + (this.rnd() - 0.5) * 1.4, 7.5, top[2] + (this.rnd() - 0.5) * 1.2], top, k * 1.02, c, T); this.push(top, 1.25 * k, 230 * k, c, 60); this.say("bang", { at: top, k }); },
+  // what stands highest under a storm is what it hits
+  storm(z, live) { z.next ??= 0.35; if (z.t < z.next) return; z.next = z.t + 0.75 + 0.6 * this.rnd(); let best = null, m = 0; for (const o of live) { if (o.bit || o.kind === "orb" || !this.things.has(o.id) || hypot(o.p[0] - z.p[0], o.p[2] - z.p[2]) > z.r) continue; const y = o.p[1] + (o.half?.[1] || o.radius) + 0.5 * this.rnd() + (iron(o) ? 0.5 : 0); if (y > m) { m = y; best = o; } } for (const q of this.pillars) if (hypot(q.x - z.p[0], q.z - z.p[2]) < z.r && q.L.y > m) { this.strike([q.x, q.L.y, q.z], 0.8 * z.k, z.c); return; } const a = this.rnd() * 6.283, d = z.r * 0.8 * this.rnd() ** 0.5, x = clamp(z.p[0] + cos(a) * d, -6.6, 6.6), y = max(ROOM.back + 0.2, z.p[2] + sin(a) * d); this.strike(best ? this.pos(best) : [x, this.ground.top(x, y, 3), y], 0.8 * z.k, z.c, best); },
+  // the other way round: iron comes to it
+  magnet(z, live) { if (z.on) { if (this.things.has(z.on.id)) z.p = this.pos(z.on); else z.on = null; } const f = min(1, z.t / 0.3) * min(1, z.left / 0.3); for (const o of live) { if (!iron(o) || o === z.on || !this.things.has(o.id)) continue; const d = sub(z.p, o.p), D = hypot(...d); if (D > z.r) continue; if (z.line) { const e = sub(o.p, z.line.a), u = z.line.u, l = e[0] * u[0] + e[1] * u[1] + e[2] * u[2], off = hypot(e[0] - u[0] * l, e[2] - u[2] * l); if (off > 1.3 * z.k + o.radius) continue; } const near = D < o.radius + 0.5, v = o.body.linvel(), a = (near ? 6 : 15 + 14 / (D + 0.4)) * f * o.mass * DT, drag = (near ? 7 : 1.6) * o.mass * DT * f; o.body.applyImpulse({ x: (d[0] / D) * a - v.x * drag, y: (d[1] / D) * a - v.y * drag * 0.5 + 5 * o.mass * DT * f, z: (d[2] / D) * a - v.z * drag }, true); z.c.held.add(o.id); } },
+  // ---------------------------------------------------------------- the hand
+  // A leaning sigil shoves what's near the way it leans, a turned one spins it, and a line that ran on
+  // past its join lets a piece of the spell go that way. The same for every spell there is.
+  bear(c, p, n, T, by) {
+    const S = c.S, F = S.flaw; if (!F || !(F.lean || F.turn || F.spurs.length) || (by && by.borne)) return; if (by) by.borne = true; const e = c.eye.right, l = hypot(e[0], e[2]) || 1, R = [e[0] / l, 0, e[2] / l], Z = [R[2], 0, -R[0]], k = (S.size || 1) * c.n ** -0.35, r = 2.1 * k;
+    if (F.lean || F.turn) { this.say("shove", { at: p, r, dir: R.map((q) => q * F.lean), turn: F.turn }); for (const o of this.things.values()) { if (o.kind === "orb" || o.fire) continue; const q = this.pos(o), d = sub(q, p), D = hypot(...d) - o.radius; if (D > r) continue; const f = (1 - max(0, D) / r) ** 0.7, m = min(o.mass, 130) * f, h = hypot(d[0], d[2]) || 1, s = F.turn * 5; o.body.applyImpulse({ x: (R[0] * F.lean * 6.2 + (d[2] / h) * s) * m, y: (0.5 * abs(F.lean) + 0.3 * abs(F.turn)) * m, z: (R[2] * F.lean * 6.2 - (d[0] / h) * s) * m }, true); if (F.turn) { const w = o.body.angvel(); o.body.setAngvel({ x: w.x, y: w.y + F.turn * 5 * f, z: w.z }, true); } } }
+    const up = add(p, n, 0.3); for (const s of F.spurs) { const dir = unit([R[0] * s.x + Z[0] * -s.y * 0.6, 0.35 + max(0, s.y) * 0.8, R[2] * s.x + Z[2] * -s.y * 0.6]); this.piece(S, c, up, dir, 0.5 + 0.5 * s.k); }
+  },
+  piece(S, c, p, d, k) {
+    const v = (q) => d.map((e) => e * q * k); this.say("chip", { at: p, dir: d, core: S.core });
+    if (S.core === "force") this.stone(S.poly.map((q) => [q[0] * 0.42, q[1] * 0.42]), 0.09, 14 * k, p, { vel: v(9), spin: [4, 2, 5], ccd: true }); else if (S.core === "ember") for (let i = 0; i < 2; i++) this.add("coal", p, 0, { vel: v(6.5 + i * 1.6), heat: 520, burning: true, extra: { lit: c, hot: 4.5 } }); else if (S.core === "rime") this.springs.push({ p, n: d, left: 26 * k, v: 6, rate: 4, tight: true, c });
+    else if (S.core === "volt") { const o = this.near(add(p, d, 1.6), null, 1.3); this.stroke(p, o ? this.pos(o) : add(p, d, 1.7 * k), 0.4, c, o, 1); } else if (S.core === "bloom" && !S.take) sprout(this, p, d, { size: 0.7, cast: c, rnd: this.rnd, count: 1 }); else if (S.core === "lumen" && !S.take) this.lamps.push({ p: add(p, d, 1.2), left: 6, on: null, off: null, r: 1.6, id: this.id++ });
+    else for (const o of this.things.values()) { const q = sub(this.pos(o), p), D = hypot(...q), u = unit(q); if (D < 2.4 && o.kind !== "orb" && u[0] * d[0] + u[2] * d[2] > 0.6) { const m = min(o.mass, 60) * 3.2 * k * (1 - D / 2.6); o.body.applyImpulse({ x: d[0] * m, y: 0.5 * m, z: d[2] * m }, true); } }
+  },
+};
