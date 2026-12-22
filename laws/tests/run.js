@@ -1,0 +1,30 @@
+// run.js — node tests/run.js A   the checks the engine may be tuned against
+//          node tests/run.js B   the held-out ones
+import { writeFileSync } from "node:fs"; import { A, B } from "./predictions.js"; import { World, DT } from "../world.js"; import { compose } from "../spell.js"; import { draft, blank } from "../plan.js"; import { N, HALF } from "../land.js"; import { VOL, WATER, EARTH } from "../flight.js";
+const only = process.argv[3], { hypot, max } = Math;
+class Probe extends World { // the same valley, with ways to measure it
+  each(x, z, r, f) { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (hypot(i - HALF + 0.5 - x, j - HALF + 0.5 - z) < r) f(i + j * N); }
+  water() { let v = this.air.volume(WATER); for (const w of this.land.water) v += w; return v; }
+  rock(x, z) { return this.land.rock[this.land.cell(x, z)]; } top(x, z) { return this.land.top(x, z); } surface(x, z) { return this.land.top(x, z) + this.land.depth(x, z); }
+  landVolume() { let v = this.air.volume(EARTH); for (let i = 0; i < N * N; i++) v += this.land.rock[i] + this.land.soil[i] + 40 + this.land.packed[i]; for (const s of this.shards) v += s.vol; return v; }
+  aloft(h) { let v = 0; const a = this.air; for (let i = 0; i < a.n; i++) if (a.kind[i] === WATER && a.y[i] > this.surface(a.x[i], a.z[i]) + h) v += VOL; return v; }
+  aloftHeight() { let y = 0, n = 0; const a = this.air; for (let i = 0; i < a.n; i++) if (a.kind[i] === WATER && a.y[i] > this.surface(a.x[i], a.z[i]) + 4) { y += a.y[i]; n++; } return n ? y / n : 0; }
+  flow(x, z, r) { let m = 0; this.each(x, z, r, (c) => (m = max(m, Math.abs(this.land.fx[c]), Math.abs(this.land.fz[c])))); return m; }
+  green(x, z, r) { let v = 0, n = 0; this.each(x, z, r, (c) => { v += this.land.life[c]; n++; }); return v / n; }
+  grown(x, z, r) { return this.trees.filter((T) => T.g > 0.4 && hypot(T.x - x, T.z - z) < r).length; }
+  treeLean(x, z, r) { const L = this.trees.filter((T) => T.g > 0.4 && hypot(T.x - x, T.z - z) < r).map((T) => Math.acos(T.tip[1] / hypot(...T.tip)) * 57.3); return L.reduce((a, b) => a + b, 0) / (L.length || 1); }
+  treesAloft(h) { return this.trees.filter((T) => T.on && T.g > 0.1 && this.treeAt(T)[1] > this.top(T.x, T.z) + h).length; }
+  islands(h) { return this.shards.filter((s) => s.set && s.p[1] > this.top(s.p[0], s.p[2]) + h).reduce((v, s) => v + s.vol, 0) + [...this.air.x.subarray(0, this.air.n)].filter((_, i) => this.air.kind[i] === EARTH && this.air.held[i] && this.air.y[i] > this.top(this.air.x[i], this.air.z[i]) + h).length * VOL; }
+  bed(x, z, r) { let v = 0; this.each(x, z, r, (c) => (v += this.land.rock[c])); return v; } pool(x, z, r) { let v = 0; this.each(x, z, r, (c) => (v += this.land.water[c])); return v; }
+  firm() {} fingerprint() { let h = 0; const mix = (v) => (h = (Math.imul(h, 31) + Math.round(v * 1e4)) | 0); for (let i = 0; i < this.air.n; i++) mix(this.air.y[i]); for (let i = 0; i < N * N; i += 7) mix(this.land.water[i] + this.land.rock[i]); for (const s of this.shards) mix(s.p[1]); return h; }
+}
+// the checks ask how much land there is with land(); inside, land is the land itself
+const world = () => { const w = new Probe({ dummies: false }); return new Proxy({}, { get: (_, k) => (k === "inner" ? w : k === "land" ? () => w.landVolume() : typeof w[k] === "function" ? w[k].bind(w) : w[k]) }); };
+const cast = (w, o, ...at) => { const { rings = 1, second = null, take = false, hold = false, lean = 0, curl = false, core, shake = 0, form = "open", ...more } = o; let s = draft({ ...blank(core), rings, second, take, hold, lean, curl, form, ...more }); if (shake) { s = s.map((q) => q.map((p, i) => ({ ...p, x: p.x + 0.35 * shake * Math.sin(i * 0.9 + p.y * 9), y: p.y + 0.35 * shake * Math.cos(i * 1.1 + p.x * 7) }))); } const S = compose(s); if (S.stage !== "ready" || S.core !== core || S.take !== take || S.tiers !== rings || (second && S.cores[1]?.core !== second) || S.hold !== hold) throw new Error(`read wrongly: ${JSON.stringify({ stage: S.stage, core: S.core, take: S.take, tiers: S.tiers, second: S.cores.map((c) => c.core), hold: S.hold })}`); return w.inner.cast(S, at); };
+const run = (w, s) => { for (let i = Math.round(s / DT); i > 0; i--) { w.inner.step(); w.inner.events.length = 0; } };
+const set = (process.argv[2] || "A") === "B" ? B : A, out = []; let good = 0;
+for (const p of set) {
+  if (only && !p.name.toLowerCase().includes(only.toLowerCase())) continue; const t = performance.now(); let m, ok = false; try { m = p.do({ world, cast, run }); ok = p.ok(m); } catch (e) { m = { error: e.stack.split("\n").slice(0, 3).join(" ") }; }
+  good += ok; const show = Object.entries(m).map(([k, v]) => `${k} ${typeof v === "number" ? +v.toFixed(3) : v}`).join(", "); const L = `${ok ? "pass" : "FAIL"}  ${p.name}\n      expected: ${p.say}\n      measured: ${show}`; out.push(L); console.log(`${L}   [${((performance.now() - t) / 1000).toFixed(1)} s]`);
+}
+console.log(`\n${good} of ${out.length}`); if (process.argv[2] === "B" && !only) writeFileSync(new URL("./HELD_OUT_RESULT.txt", import.meta.url), `${out.join("\n")}\n\n${good} of ${out.length}\n`);

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Architect's Laws</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="valley" aria-label="A valley seen from a ledge, with Ravyn standing at its edge"></canvas>
+<canvas id="ink" aria-label="Draw your sigil here"></canvas>
+<svg id="aim" aria-hidden="true"><path id="aimRing"/><path id="aimIn"/></svg>
+<div id="load"><p>The valley is waking</p><i><b id="bar"></b></i></div>
+<div id="fail" hidden><p>This needs a browser with WebGL 2 and floating-point textures. A recent Chrome, Edge, Firefox or Safari should do.</p></div>
+<section id="say" aria-live="polite"><h1 id="title"></h1><ul id="lines"></ul><p id="ask"></p></section>
+<nav id="tome" aria-label="The tome: sigils you have drawn"></nav>
+<div id="laws" aria-label="Laws that are standing"></div>
+<div id="tools">
+<button id="guideBtn" aria-expanded="false" aria-controls="sheet">Guide</button>
+<button id="buildBtn" aria-expanded="false" aria-controls="sheet">Build a sigil</button>
+<button id="undo" disabled>Undo</button>
+<button id="blot" disabled>Clear</button>
+<button id="reset">Start over</button>
+<button id="sound" aria-pressed="true">Sound</button>
+</div>
+<div id="cores" role="group" aria-label="The four laws"></div>
+<aside id="sheet" hidden aria-labelledby="sheetTitle"><header><h2 id="sheetTitle"></h2><button id="sheetClose">Close</button></header><div id="sheetBody"></div><footer id="sheetFoot"></footer></aside>
+<script type="module" src="app.js"></script>
+</body>
+</html>
