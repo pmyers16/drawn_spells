@@ -61,7 +61,9 @@ A wave needs a sea behind it. In a room it was a puddle moving fast, it couldn't
 
 ## Tests
 
-`node tests/run.js` checks the physics without a screen: 26 of 26 pass. They cover things like a star-shaped stone colliding as a star, one ember per peak, the middle of a water ring staying dry, stacks standing on their own, a bigger rock shoving a block further, cover from a blast, wet wood refusing to light, floating, and a rock curving past a well.
+`node tests/run.js` checks the physics without a screen: 26 of 26 pass. They cover how drawings are read (a star, a spear, peak counts, spiral direction, gaps, tails, splits) and what the results do: a star-shaped stone colliding as a star, one ember per peak, the hole in a water ring staying dry, wet wood refusing to light, stacks standing on their own, and a well lifting light and heavy things alike.
+
+The earlier version also tested cover from a blast, floating, and a rock curving past a well. That code is still here, but the new tests don't cover it.
 
 ## Limits
 
