@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Living Ink</title>
+<meta name="claude:search" content="A sigil-drawing magic toy. You draw a ring with any glyph inside it and marks on the rim, on the stone floor of a ruined cloister at night, and a 3D spell rises: trees of ice, suns of copper, cages of fire. The glyph's shape decides what appears, what it is made of and how it moves, so glyphs nobody planned still read. Also known as a rune caster, spell drawing sandbox or magic circle generator.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1417">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze:wght@400;500;600&display=swap">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/" } }</script>
+<style>
+  :root { --stone: #0a1417; --slab: #16262a; --chalk: #e8efe9; --lichen: #9fb3ac; --edge: rgba(232, 239, 233, .2); color-scheme: dark; }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; height: 100%; background: var(--stone); color: var(--chalk); font: 400 18px/1.4 Grenze, "Iowan Old Style", Palatino, Georgia, serif; overflow: hidden; overscroll-behavior: none; }
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  canvas#floor { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; } canvas#floor.look { cursor: grab; }
+  body::before { content: ""; position: fixed; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(100deg, rgba(8, 16, 19, .82), rgba(8, 16, 19, .4) 25%, transparent 40%), linear-gradient(0deg, rgba(8, 16, 19, .6), transparent 16%); }
+  button { font: 500 18px/1 Grenze, Georgia, serif; color: var(--chalk); background: rgba(16, 29, 33, .82); border: 1px solid var(--edge); border-radius: 3px; min-height: 44px; padding: 0 16px; cursor: pointer; touch-action: manipulation; white-space: nowrap; }
+  button:hover { border-color: var(--chalk); } button:disabled { opacity: .38; cursor: default; border-color: var(--edge); } button:focus-visible { outline: 2px solid var(--chalk); outline-offset: 2px; }
+  button.cast { background: var(--chalk); color: #10201f; border-color: var(--chalk); font-weight: 600; font-size: 21px; padding: 0 30px; }
+  .over { position: fixed; z-index: 2; pointer-events: none; } .over button { pointer-events: auto; }
+  #read { left: calc(28px + env(safe-area-inset-left)); top: calc(22px + env(safe-area-inset-top)); width: min(350px, calc(100vw - 56px)); text-shadow: 0 0 12px var(--stone), 0 0 3px var(--stone); }
+  h1 { font-weight: 500; font-size: clamp(36px, 4vw, 48px); line-height: 1.02; margin: 0 0 8px; text-wrap: balance; } #say { margin: 0; font-size: 20px; line-height: 1.3; }
+  #name { margin: 8px 0 0; color: var(--lichen); }
+  #why { list-style: none; margin: 18px 0 0; padding: 0; font-size: 17px; line-height: 1.28; } #why li { display: grid; grid-template-columns: 38px 1fr; gap: 12px; margin-bottom: 12px; } #why canvas { width: 38px; height: 38px; } #why b { display: block; font-weight: 500; color: var(--lichen); } #more { margin-top: 10px; }
+  #dock { left: 0; right: 0; bottom: 0; padding: 0 calc(28px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(28px + env(safe-area-inset-left)); display: flex; justify-content: space-between; align-items: end; gap: 12px; } .row { display: flex; gap: 8px; }
+  #tries { position: fixed; z-index: 2; right: calc(18px + env(safe-area-inset-right)); top: calc(20px + env(safe-area-inset-top)); bottom: 88px; width: 82px; overflow-y: auto; scrollbar-width: none; display: flex; flex-direction: column; gap: 8px; } #tries::-webkit-scrollbar { display: none; }
+  #tries button { flex: none; width: 82px; height: 82px; min-height: 0; padding: 0; display: grid; place-items: center; } #tries canvas { width: 70px; height: 70px; } #tries .new { height: 58px; font-size: 17px; border-color: var(--chalk); }
+  dialog { background: var(--slab); color: var(--chalk); border: 1px solid var(--edge); border-radius: 4px; max-width: 860px; width: calc(100vw - 28px); max-height: calc(100dvh - 28px); padding: 24px 26px; overflow-y: auto; } dialog::backdrop { background: rgba(4, 9, 11, .66); } dialog h2 { font-weight: 500; font-size: 34px; line-height: 1.05; margin: 0 0 6px; } dialog p { margin: 0 0 12px; color: var(--lichen); max-width: 66ch; }
+  .runes { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 4px 24px; margin: 14px 0 20px; } .runes button { background: none; border: 0; border-top: 1px solid var(--edge); border-radius: 0; padding: 11px 0; display: grid; grid-template-columns: 54px 1fr; gap: 12px; text-align: left; align-items: start; white-space: normal; font: 400 17px/1.28 Grenze, Georgia, serif; } .runes canvas { width: 54px; height: 54px; } .runes b { display: block; font-weight: 600; font-size: 19px; } dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 16px; margin: 0 0 18px; } dt { font-weight: 600; } dd { margin: 0; color: var(--lichen); } dialog h3 { font-weight: 600; font-size: 21px; margin: 0 0 8px; }
+  #fail { position: fixed; inset: 0; display: none; place-items: center; padding: 30px; text-align: center; background: var(--stone); z-index: 9; margin: 0; }
+  @media (max-width: 820px) { body::before { background: linear-gradient(180deg, rgba(8, 16, 19, .85), transparent 30%), linear-gradient(0deg, rgba(8, 16, 19, .8), transparent 26%); } #read { left: 16px; top: calc(10px + env(safe-area-inset-top)); width: calc(100vw - 32px); } h1 { font-size: 29px; margin-bottom: 3px; } #say { font-size: 17px; } #name { display: none; } #why:not(.open) { display: none; } #why.open { background: rgba(16, 29, 33, .94); padding: 12px; margin-top: 10px; border-radius: 3px; }
+    #tries { top: auto; left: 0; right: 0; bottom: calc(68px + env(safe-area-inset-bottom)); width: auto; flex-direction: row; overflow: auto hidden; padding: 0 16px; } #tries button { width: 64px; height: 64px; } #tries canvas { width: 54px; height: 54px; } #tries .new { width: 72px; height: 64px; white-space: normal; line-height: 1.05; } #dock { padding: 0 16px calc(12px + env(safe-area-inset-bottom)); } #dock button { padding: 0 12px; } #dock .cast { padding: 0 20px; } }
+  @media (min-width: 821px) { #more { display: none; } } @media (max-height: 520px) and (min-width: 821px) { #why { display: none; } }
+</style>
+</head>
+<body>
+<canvas id="floor" aria-label="A stone floor to draw on. After casting, drag to look around."></canvas>
+<section id="read" class="over" aria-live="polite"><h1 id="title">Living Ink</h1><p id="say"></p><p id="name"></p><ul id="why"></ul><button id="more" hidden>How it was read</button></section>
+<nav id="tries" aria-label="Sigils to try"></nav>
+<div id="dock" class="over"><button id="book">How sigils work</button><div class="row"><button id="undo">Undo</button><button id="clear">Clear</button><button id="cast" class="cast" disabled>Cast</button></div><span></span></div>
+<dialog id="lore" aria-labelledby="loreT"><h2 id="loreT">How sigils work</h2><p>A ring holds the spell. Inside it, draw any glyph you like. What its shape is mostly like decides what appears, its second trait decides what that is made of, and its third how it moves. Size counts, so draw a part bigger to make it lead. Press a rune to see it on its own.</p><div class="runes" id="runes"></div>
+<h3>The vessel and the rim</h3><dl><dt>Plain ring</dt><dd>It rises where you drew it.</dd><dt>Ring with a gap</dt><dd>It spills out through the gap.</dd><dt>Three to eight corners</dt><dd>It stands guard, one at each corner.</dd><dt>Second ring inside</dt><dd>Stronger.</dd><dt>Counter-clockwise ring</dt><dd>Drawn inward, with its colours turned over.</dd><dt>Arrow on the rim</dt><dd>Thrown that way.</dd><dt>Long line on the rim</dt><dd>Driven that way in a beam.</dd><dt>Short ticks</dt><dd>Each one splits the throw again.</dd><dt>Dots on the rim</dt><dd>Each one calls it once more.</dd><dt>Any other mark on the rim</dt><dd>Read like a glyph, and comes along with the spell.</dd><dt>A line underneath</dt><dd>It waits. Upright ticks on the line count the beats.</dd></dl><button id="shut">Close</button></dialog>
+<p id="fail">This page needs WebGL 2, and it didn't start in this browser. Try a current version of Chrome, Safari or Firefox.</p>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

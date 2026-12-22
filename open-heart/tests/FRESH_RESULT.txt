@@ -1,0 +1,15 @@
+Fresh glyphs, written after tuning stopped. First and only run.
+
+  yes  a fishbone: weave of flow, flow   (expected grow or weave or echo)
+  yes  a keyhole: circle on a wedge: hollow of hollow, hollow   (expected hollow or weigh)
+  yes  a snake: flow of flow, flow   (expected flow)
+  yes  a hexagon: weigh of weigh, weigh   (expected weigh)
+  yes  a ladder: grow of echo, echo   (expected echo or weave or grow)
+  yes  five dots: shine of shine, shine   (expected shine)
+  yes  a snail: spiral with a foot: coil of pierce, pierce   (expected coil)
+  yes  a lightning bolt: leap of leap, leap   (expected leap)
+  yes  a chain of four rings: join of join, join   (expected join)
+  yes  an eight-armed asterisk: order of order, order   (expected order)
+  yes  a teardrop: pierce of hollow, hollow   (expected hollow or pierce)
+✗ NO   a trident: order of order, order   (expected grow or pierce)
+11 of 12
