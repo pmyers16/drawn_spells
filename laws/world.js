@@ -8,7 +8,7 @@ export const LAW_OF = { gravity: "gravity", force: "force", bloom: "bloom", span
 // Two places with no distance between them. Going down through the first is coming down out of the second.
 export class Tear {
   constructor(a, b, r, life) { this.a = a; this.b = b; this.r = r; this.R = 0; this.t = 0; this.life = life; this.done = false; this.d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]; }
-  step(dt) { this.t += dt; this.R = this.r * (this.t < 1.2 ? smooth(0, 1.2, this.t) : 1 - smooth(this.life, this.life + 0.9, this.t)); if (this.t > this.life + 0.9) this.done = true; }
+  step(dt) { this.t += dt; this.R = this.r * (this.t < 1.2 ? smooth(0, 1.2, this.t) : this.t < this.life ? 1 : 1 - smooth(this.life, this.life + 0.9, this.t)); if (this.t > this.life + 0.9) this.done = true; }
   release() { this.life = min(this.life, max(1.2, this.t)); }
   open(x, z, y) { return hypot(x - this.a[0], z - this.a[2]) < this.R * 0.95 && y < this.a[1] + 1.5; }
   // did something moving from y0 to y1 pass through either mouth? how far does that carry it?

@@ -1,7 +1,7 @@
 // glsl.js — what every surface in the valley shares: the light, the haze, the law, and the drawn sigil.
 import * as THREE from "three"; import { N, HALF } from "../land.js"; import { EDGE, CROWN } from "../law.js";
 export const PATCHES = 8, SIGILS = 3;
-const v3 = (n = 1) => Array.from({ length: n }, () => new THREE.Vector4());
+const v3 = (n = 1) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0));
 // One set of uniforms, shared by reference by every material.
 export const U = {
   uT: { value: 0 }, uMix: { value: 1 }, uPass: { value: 0 }, uClip: { value: new THREE.Vector2(0, 0) }, uEye: { value: new THREE.Vector3() },

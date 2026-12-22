@@ -1,6 +1,6 @@
 // run.js — node tests/run.js A   the checks the engine may be tuned against
 //          node tests/run.js B   the held-out ones
-import { writeFileSync } from "node:fs"; import { A, B } from "./predictions.js"; import { World, DT } from "../world.js"; import { compose } from "../spell.js"; import { draft, blank } from "../plan.js"; import { N, HALF } from "../land.js"; import { VOL, WATER, EARTH } from "../flight.js";
+import { A, B } from "./predictions.js"; import { World, DT } from "../world.js"; import { compose } from "../spell.js"; import { draft, blank } from "../plan.js"; import { N, HALF } from "../land.js"; import { VOL, WATER, EARTH } from "../flight.js";
 const only = process.argv[3], { hypot, max } = Math;
 class Probe extends World { // the same valley, with ways to measure it
   each(x, z, r, f) { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (hypot(i - HALF + 0.5 - x, j - HALF + 0.5 - z) < r) f(i + j * N); }
@@ -27,4 +27,4 @@ for (const p of set) {
   if (only && !p.name.toLowerCase().includes(only.toLowerCase())) continue; const t = performance.now(); let m, ok = false; try { m = p.do({ world, cast, run }); ok = p.ok(m); } catch (e) { m = { error: e.stack.split("\n").slice(0, 3).join(" ") }; }
   good += ok; const show = Object.entries(m).map(([k, v]) => `${k} ${typeof v === "number" ? +v.toFixed(3) : v}`).join(", "); const L = `${ok ? "pass" : "FAIL"}  ${p.name}\n      expected: ${p.say}\n      measured: ${show}`; out.push(L); console.log(`${L}   [${((performance.now() - t) / 1000).toFixed(1)} s]`);
 }
-console.log(`\n${good} of ${out.length}`); if (process.argv[2] === "B" && !only) writeFileSync(new URL("./HELD_OUT_RESULT.txt", import.meta.url), `${out.join("\n")}\n\n${good} of ${out.length}\n`);
+console.log(`\n${good} of ${out.length}`); process.exitCode = good === out.length ? 0 : 1;

@@ -1,0 +1,64 @@
+The held-out predictions, run once against the frozen engine (commit 6b142c4).
+
+pass  The lake rises, then Stone is raised
+      expected: The water sets hard where it hangs. It doesn't come down while Stone holds, even after Gravity is back.
+      measured: up 0.993, drop 0
+pass  Loose land rises, and Stone returns first
+      expected: The land sets where it is. Islands stay in the sky after everything ends.
+      measured: islands 5112.356
+pass  Loose land rises, and Gravity returns first
+      expected: It rains back down. Nothing is left up there.
+      measured: islands 0, kept 1
+pass  Leaning Gravity, with Life
+      expected: The forest grows sideways, and keeps its lean after.
+      measured: lean 34.122, n 79
+pass  A forest, then the land under it rises
+      expected: The trees go up with the islands.
+      measured: aboard 34
+FAIL  A tear in the lake bed, over the plain
+      expected: The lake pours out of the sky onto the plain.
+      measured: lake 0.92, plain 302.664
+pass  Gravity raised under a flyer
+      expected: It can't stay up.
+      measured: was 10.883, now 1.071
+pass  Stone lowered under a brute, then it ends
+      expected: It sinks, and the ground closes on it.
+      measured: depth 3.496, moved 0
+pass  A tear under a brute
+      expected: The fall breaks it.
+      measured: broken true, y 4.041
+pass  Gravity lowered twice in one place
+      expected: One lifts loose earth. Two together tear up bedrock.
+      measured: one 0, two 2887.479
+pass  One law against the Warden, then two
+      expected: It can refuse one law, not two.
+      measured: one 0, two 2.118, plain 0
+pass  Falling through stretched space
+      expected: It takes far longer to land.
+      measured: free 1.6, far 6
+pass  Loose land under leaning Gravity
+      expected: The land slides the way it leans, and piles up on that side.
+      measured: tipped 13.777
+pass  A tear where Gravity is lowered
+      expected: Nothing drains: up is up, so the water goes to the sky instead of through the tear.
+      measured: plain 0, up 12823.2
+
+13 of 14
+
+What that run got wrong
+-----------------------
+The miss was a bug. A tear drawn with a square ("it stays") never opened, because its lifetime of
+"forever" came out as not-a-number.
+
+That also makes one of the passes hollow. "A tear where Gravity is lowered" uses the same sigil, so
+its tear was never open either, and "nothing drains" was true for the wrong reason. Read the first
+run as 12 of 14.
+
+With that one line fixed and nothing else changed, both do what was predicted:
+
+pass  A tear in the lake bed, over the plain
+      measured: lake 0.062, plain 1951.371
+pass  A tear where Gravity is lowered
+      measured: plain 0, up 12823.2
+
+These fourteen are now spent. The next round needs new ones.
