@@ -15,4 +15,4 @@ export const MARK = { // all about one unit across, centred on nothing
 };
 // a page: a ring and marks in it, [name, size, x, y] in ring radii
 export const page = (...m) => [ring(), ...m.flatMap(([k, s = 1, x = 0, y = 0]) => put(MARK[k](), s * RING, x * RING, y * RING))];
-export const GUIDE = { rock: "Closed line", fire: "Peaks", water: "Waves", well: "Spiral", silk: "Crossing lines", vine: "Branching lines", pit: "Nested outlines", gate: "Side by side" };
+export const GUIDE = { rock: "Stone", fire: "Fire", water: "Water", well: "Gravity", silk: "Silk", vine: "Vine", pit: "Pit", gate: "Portal" };

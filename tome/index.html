@@ -3,36 +3,38 @@
 <head>
 <meta charset="utf-8">
 <title>Living Ink</title>
-<meta name="claude:search" content="A physics sandbox for drawn magic. In a stone room full of crates and barrels you draw a ring over your target and a shape inside it, and the drawing becomes the spell: the rock has the outline you drew, the ring turns to water, peaks burst into fire, spirals bend gravity. Everything has weight, so boxes break, burn, float and fly. Also known as a spell physics demo, rune caster or wizard sandbox.">
+<meta name="claude:search" content="A physics sandbox for drawn magic. You draw in ink on the page of an open tome, and the lines become the spell: closed lines are stone, crossing lines are silk that traps, branching lines are vines you can climb, nested outlines sink a pit, two loops open a portal, spirals bend gravity, waves are water, peaks are fire. Two marks in one ring combine. Also known as a sigil language, rune caster or wizard sandbox.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#4b5a68">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze:wght@400;500;600&display=swap">
 <script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/", "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.19.3/rapier.mjs" } }</script>
 <style>
-  :root { --char: #1d1a17; --lime: #f3ecdf; --dust: #cfc4b1; --edge: rgba(243, 236, 223, .28); color-scheme: dark; }
+  :root { --char: #1d1a17; --lime: #f3ecdf; --sepia: #3c2614; --edge: rgba(243, 236, 223, .28); color-scheme: dark; }
   * { box-sizing: border-box; min-width: 0; }
-  html, body { margin: 0; height: 100%; background: #3b4650; color: var(--lime); font: 400 18px/1.35 Grenze, "Iowan Old Style", Palatino, Georgia, serif; overflow: hidden; overscroll-behavior: none; }
+  html, body { margin: 0; height: 100%; background: #3b4650; color: var(--lime); font: 400 18px/1.3 Grenze, "Iowan Old Style", Palatino, Georgia, serif; overflow: hidden; overscroll-behavior: none; }
   body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   canvas#room { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
   button { font: 500 18px/1 Grenze, Georgia, serif; color: var(--lime); background: rgba(29, 26, 23, .82); border: 1px solid var(--edge); border-radius: 3px; min-height: 44px; padding: 0 14px; cursor: pointer; touch-action: manipulation; white-space: nowrap; }
-  button:hover { border-color: var(--lime); } button:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; } button[aria-pressed="true"] { background: var(--lime); color: var(--char); border-color: var(--lime); }
-  #read { position: fixed; left: calc(24px + env(safe-area-inset-left)); top: calc(18px + env(safe-area-inset-top)); width: min(400px, calc(100vw - 48px)); pointer-events: none; text-shadow: 0 1px 2px rgba(20, 17, 14, .95), 0 0 14px rgba(20, 17, 14, .8); }
-  h1 { font-weight: 500; font-size: 38px; line-height: 1; margin: 0 0 6px; } #read p { margin: 0 0 4px; font-size: 20px; line-height: 1.28; } #did { font-weight: 500; }
-  #tools { position: fixed; right: calc(20px + env(safe-area-inset-right)); top: calc(18px + env(safe-area-inset-top)); display: flex; gap: 8px; }
-  #guides { position: fixed; left: calc(24px + env(safe-area-inset-left)); bottom: calc(18px + env(safe-area-inset-bottom)); display: flex; gap: 4px; align-items: end; }
-  #guides button { background: none; border: 0; display: grid; justify-items: center; gap: 3px; padding: 6px 8px; font-size: 16px; line-height: 1.1; min-width: 84px; text-shadow: 0 1px 2px rgba(20, 17, 14, .95), 0 0 10px rgba(20, 17, 14, .8); } #guides canvas { width: 46px; height: 46px; }
-  #sets { list-style: none; margin: 0 0 6px; padding: 0; font-size: 18px; line-height: 1.26; } #sets li { margin-bottom: 3px; }
+  button:hover:not(:disabled) { border-color: currentColor; } button:disabled { opacity: .45; cursor: default; } button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; } button[aria-pressed="true"] { background: var(--lime); color: var(--char); border-color: var(--lime); }
+  #tools { position: fixed; right: calc(18px + env(safe-area-inset-right)); bottom: calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; } #tools button { min-width: 128px; }
+  /* the left-hand page */
+  #leaf { --u: 1; position: fixed; color: var(--sepia); pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; font-size: calc(16.5px * var(--u)); line-height: 1.2; }
+  h1 { font-weight: 500; font-size: calc(30px * var(--u)); line-height: 1; margin: 0 0 calc(6px * var(--u)); } #leaf p { margin: 0 0 calc(4px * var(--u)); } #sets { list-style: none; margin: 0; padding: 0; } #sets li { margin-bottom: calc(3px * var(--u)); } #did { font-weight: 600; } #did:empty, #say:empty { display: none; }
+  #guides { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; } #guides button { pointer-events: auto; background: none; border-color: transparent; color: var(--sepia); display: grid; justify-items: center; align-content: center; gap: 1px; padding: 2px 0; min-height: 0; font-size: calc(12.5px * var(--u)); line-height: 1.05; font-weight: 500; } #guides button:hover { border-color: rgba(60, 38, 20, .45); } #guides canvas { width: calc(36px * var(--u)); height: calc(36px * var(--u)); }
+  #vial { display: flex; align-items: center; gap: 8px; margin: calc(4px * var(--u)) 0 0; font-weight: 500; } #vial i { flex: 1; height: calc(9px * var(--u)); border: 1px solid currentColor; border-radius: 9px; overflow: hidden; display: block; } #level { display: block; height: 100%; background: #0c0e24; transform-origin: 0 50%; }
+  /* one page fits: the writing goes above the tome */
+  .one #leaf { left: 14px; right: 14px; top: calc(62px + env(safe-area-inset-top)); color: var(--lime); font-size: 16px; text-shadow: 0 1px 2px rgba(20, 17, 14, .95), 0 0 12px rgba(20, 17, 14, .9); display: block; } .one h1 { font-size: 25px; margin-bottom: 3px; } .one #leaf p { margin-bottom: 2px; }
+  .one #guides { position: fixed; left: 0; right: 0; bottom: var(--shelf, 47%); display: flex; overflow-x: auto; padding: 0 6px; pointer-events: auto; } .one #guides button { color: var(--lime); flex: 1 1 0; min-height: 50px; font-size: 12.5px; text-shadow: inherit; } .one #guides canvas { width: 32px; height: 32px; } .one #vial { width: 170px; } .one #vial i { height: 9px; } .one #level { background: #7d86ff; }
+  .one #tools { left: 10px; right: 10px; bottom: auto; top: calc(9px + env(safe-area-inset-top)); flex-direction: row; gap: 6px; } .one #tools button { flex: 1; min-width: 0; padding: 0 4px; font-size: 15px; }
   #wait, #fail { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; padding: 30px; text-align: center; background: #3b4650; font-size: 22px; } #fail { display: none; }
-  @media (max-width: 760px) { #read { left: 16px; top: calc(64px + env(safe-area-inset-top)); width: calc(100vw - 32px); } h1 { font-size: 27px; } #read p { font-size: 17px; } #sets { font-size: 16px; } #tools { left: 12px; right: 12px; top: calc(10px + env(safe-area-inset-top)); gap: 6px; } #tools button { flex: 1; padding: 0 6px; font-size: 16px; } #guides { left: 6px; right: 6px; bottom: calc(6px + env(safe-area-inset-bottom)); justify-content: space-between; } #guides button { min-width: 0; padding: 4px; font-size: 14px; } }
 </style>
 </head>
 <body>
-<canvas id="room" aria-label="A stone room with crates and barrels. Drag to draw a ring over a target and a shape inside it, then tap inside the ring."></canvas>
-<section id="read" aria-live="polite"><h1 id="title">Draw a spell</h1><p id="say"></p><ul id="sets"></ul><p id="did"></p></section>
-<div id="tools"><button id="undo">Undo</button><button id="slow" aria-pressed="false">Slow motion</button><button id="reset">Reset room</button></div>
-<nav id="guides" aria-label="Shapes to trace"></nav>
-<p id="wait">Building the room</p><p id="fail">This page needs WebGL 2 and WebAssembly, and one of them didn't start in this browser. Try a current version of Chrome, Safari or Firefox.</p>
+<canvas id="room" aria-label="A stone room with crates, barrels and beetles, and in front of it an open tome. Draw on the right-hand page, then tap in the room to cast."></canvas>
+<section id="leaf"><div aria-live="polite"><h1 id="title">Draw a ring</h1><p id="say"></p><ul id="sets"></ul><p id="did"></p></div><div><nav id="guides" aria-label="Shapes to trace"></nav><p id="vial"><span>Ink</span><i><b id="level"></b></i></p></div></section>
+<div id="tools"><button id="undo">Undo</button><button id="blot">Clear page</button><button id="slow" aria-pressed="false">Slow motion</button><button id="reset">Reset room</button></div>
+<p id="wait">Opening the tome</p><p id="fail">This page needs WebGL 2 and WebAssembly, and one of them didn't start in this browser. Try a current version of Chrome, Safari or Firefox.</p>
 <script type="module" src="./app.js"></script>
 </body>
 </html>

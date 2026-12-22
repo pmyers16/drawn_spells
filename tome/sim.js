@@ -28,10 +28,10 @@ const axis = (x, y, z, a) => ({ x: x * Math.sin(a / 2), y: y * Math.sin(a / 2), 
 // acceleration (gravity, plus the swing a line on the ring gives it), what starting velocity lands on
 // the target? A leak pushes too, but nothing corrects for it, so it misses to that side.
 const add3 = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-export const SPEED = { fire: 18, water: 13.5, well: 13, silk: 15, pit: 21, vine: 21, gate: 24 }; // the last three are ink in flight: they open where they land
+export const SPEED = { fire: 18, water: 13.5, well: 13, silk: 12.5, pit: 21, vine: 21, gate: 24 }; // the last three are ink in flight: they open where they land
 export function speedOf(S) { return S.spell === "rock" ? clamp(sqrt(2 * 34000 * S.pace ** 2 * S.power / S.mass), 8.5, 30) : SPEED[S.spell] * S.pace; }
 export function plan(S, from, to, { right, up }) {
-  const out = [], v = speedOf(S), gs = { rock: 1, fire: 0.3, water: 0.25, silk: 0.3 }[S.spell] || 0, n = S.count, target = S.spell === "well" && !S.low ? add3(to, [0, 1.0, 0]) : to;
+  const out = [], v = speedOf(S), gs = { rock: 1, fire: 0.3, water: 0.25, silk: 0.8 }[S.spell] || 0, n = S.count, target = S.spell === "well" && !S.low ? add3(to, [0, 1.0, 0]) : to;
   for (let i = 0; i < n; i++) { const off = n > 1 ? (i - (n - 1) / 2) * 1.35 : 0, end = add3(target, right, off), d = [end[0] - from[0], end[1] - from[1], end[2] - from[2]], T = max(0.12, hypot(...d) / v), swing = S.tail ? min(3.4, 2.0 + 0.12 * hypot(...d)) * 8 / (T * T) : 0, lat = S.tail ? add3([right[0] * S.tail.x, right[1] * S.tail.x, right[2] * S.tail.x], up, S.tail.y).map((q) => -q * swing) : [0, 0, 0], g = [lat[0], lat[1] - G * gs, lat[2]], leak = S.gap ? add3([right[0] * S.gap.x, right[1] * S.gap.x, right[2] * S.gap.x], up, S.gap.y).map((q) => -q * 9 * S.gap.leak) : [0, 0, 0]; out.push({ from, v0: d.map((q, k) => q / T - 0.5 * g[k] * T), lat, leak, T, gs, end }); } return out;
 }
 export const along = (P, t) => P.from.map((q, k) => q + P.v0[k] * t + 0.5 * (P.lat[k] + P.leak[k] - (k === 1 ? G * P.gs : 0)) * t * t);
@@ -45,10 +45,10 @@ export class Sim {
   furnish() {
     this.ground.ledge(...LEDGE); { const W = this.water; for (let j = 0; j < W.n; j++) for (let i = 0; i < W.n; i++) { const x = (i + 0.5) * W.dx - 8, z = (j + 0.5) * W.dx - 8; if (x > LEDGE[0] && x < LEDGE[2] && z > LEDGE[1] && z < LEDGE[3]) W.solid[j * W.n + i] = 2; } }
     this.seep([-3.1, 0, 1.0], 0.8); this.seep([4.6, 0, 0.7], 0.6); this.seep([-5.9, LEDGE[4], -6.2], 1); this.add("box", [-4.9, LEDGE[4] + 0.245, -6.35], 0.3); this.add("beetle", [-1.9, 0.14, 1.7], 1); this.add("beetle", [3.0, 0.14, 1.6], 2.4); this.add("beetle", [0.6, 0.14, -2.2], 4);
-    const c = 0.402, y = (k) => c + k * 0.804; for (let r = 0; r < 3; r++) for (let i = 0; i < 3 - r; i++) this.add("crate", [-4.4 + i * 0.86 + r * 0.43, y(r), -2.6], 0); // a pyramid
+    const c = 0.402, y = (k) => c + k * 0.804; for (let r = 0; r < 3; r++) for (let i = 0; i < 3 - r; i++) this.add("crate", [-3.55 + i * 0.86 + r * 0.43, y(r), -3.5], 0); // a pyramid
     for (let r = 0; r < 3; r++) this.add("crate", [0.2 + 0.03 * r, y(r), -4.3], 0.1 * r); this.add("box", [0.1, y(2) + 0.65, -4.3], 0.4); this.add("crate", [1.1, y(0), -4.45], 0.15); this.add("box", [1.15, y(0) + 0.645, -4.4], 0.7); // a tower
     for (const [x, z] of [[3.6, -2.7], [4.32, -2.65], [3.62, -1.96], [4.34, -1.92]]) this.add("barrel", [x, 0.462, z]); this.add("barrel", [3.96, 1.385, -2.3]); this.add("barrel", [5.7, 0.462, -4.6]); this.add("barrel", [5.1, 0.462, -5.4]); // barrels
-    this.add("stone", [-1.2, 0.352, -0.9], 0.25); this.add("crate", [-1.35, y(0), -2.0], 0.2); this.add("box", [2.0, 0.242, 0.4], 0.5); this.add("barrel", [1.75, 0.462, -1.0]); this.add("stone", [2.4, 0.352, -5.6], 1.2);
+    this.add("stone", [-1.2, 0.352, -0.9], 0.25); this.add("crate", [-2.4, y(0), -1.2], 0.2); this.add("box", [2.0, 0.242, 0.4], 0.5); this.add("barrel", [1.75, 0.462, -1.0]); this.add("stone", [2.4, 0.352, -5.6], 1.2);
   }
   add(kind, pos, yaw = 0, o = {}) {
     const R = this.R, K = KIND[kind], d = (o.fixedBody ? R.RigidBodyDesc.fixed() : R.RigidBodyDesc.dynamic()).setTranslation(...pos).setRotation(o.rot || axis(0, 1, 0, yaw)).setCanSleep(true); if (o.vel) d.setLinvel(...o.vel); if (o.spin) d.setAngvel({ x: o.spin[0], y: o.spin[1], z: o.spin[2] }); if (o.ccd) d.setCcdEnabled(true);
@@ -74,7 +74,7 @@ export class Sim {
       else if (S.spell === "fire") { T = this.add("fireball", P.from, 0, { radius: 0.13 + (0.09 * S.size) / sqrt(n), vel: P.v0, ccd: true, extra: { ...lands, power: S.size * share ** 0.6, peaks: n > 1 ? S.peaks.filter((_, i) => i % n === 0) : S.peaks, eye, fire: true } }); T.body.setGravityScale(P.gs, true); }
       else if (S.spell === "well") { T = this.add("orb", P.from, 0, { radius: 0.16, vel: P.v0, extra: { ...lands, W: pulls(S), n, hand: S.hand, aim: P.end, left: P.T } }); T.body.setGravityScale(0, true); T.col.setSensor(true); }
       else if (S.spell === "water") this.throwRing(S, P, eye, c, n);
-      else if (S.spell === "silk") T = this.throwNet(S, P, eye, c, n);
+      else if (S.spell === "silk") T = this.throwNet(S, P, goal.n[1] > 0.6 ? flatter(eye) : eye, c, n);
       else this.bolts.push({ P, t: 0, S, c, eye, spot: { ...goal, p: P.end }, k: n ** -0.4 });
       if (W.well && T && S.spell !== "well") this.wells.push({ at: [...from], ...pulls(S, W.well), K: pulls(S, W.well).K / n, hand: W.well.hand, age: 0, now: 0, cast: c, id: this.id++, of: T, life: 6.5, small: true });
     } this.say("launch", { spell: S.spell, at: from }); return c;
@@ -229,8 +229,10 @@ export class Sim {
 }
 const W = { h: 0, s: 0, u: 0, w: 0 };
 export function ringPoint(H, d, t) { // where a drop is while the ring still holds it
-  const P = H.P, L = H.loop, n = L.length, g = H.still ? 1 : 1 + 0.18 * min(1, t / 0.6), i = Math.floor(d.s) % n, u = d.s - Math.floor(d.s), j = H.open ? min(n - 1, i + 1) : (i + 1) % n, x = L[i][0] + (L[j][0] - L[i][0]) * u, y = L[i][1] + (L[j][1] - L[i][1]) * u, tx = L[j][0] - L[i][0], ty = L[j][1] - L[i][1], l = hypot(tx, ty) || 1, a = d.a + t * 13, w = d.r * (1 + 0.16 * Math.sin(d.s * 0.7 + t * 9)), out = Math.cos(a) * w, on = Math.sin(a) * w, X = x * g + ty / l * out, Y = y * g - tx / l * out, c = along(P, t), { right: r, up: v, fwd: f } = H.eye; return [c[0] + r[0] * X + v[0] * Y + f[0] * on, c[1] + r[1] * X + v[1] * Y + f[1] * on, c[2] + r[2] * X + v[2] * Y + f[2] * on];
+  const P = H.P, L = H.loop, n = L.length, b = H.still ? 1 : min(1, 0.14 + (t / 0.32) ** 1.4 * 0.86), g = b * (H.still ? 1 : 1 + 0.18 * min(1, t / 0.6)), i = Math.floor(d.s) % n, u = d.s - Math.floor(d.s), j = H.open ? min(n - 1, i + 1) : (i + 1) % n, x = L[i][0] + (L[j][0] - L[i][0]) * u, y = L[i][1] + (L[j][1] - L[i][1]) * u, tx = L[j][0] - L[i][0], ty = L[j][1] - L[i][1], l = hypot(tx, ty) || 1, a = d.a + t * 13, w = b * d.r * (1 + 0.16 * Math.sin(d.s * 0.7 + t * 9)), out = Math.cos(a) * w, on = Math.sin(a) * w, X = x * g + ty / l * out, Y = y * g - tx / l * out, c = along(P, t), { right: r, up: v, fwd: f } = H.eye; return [c[0] + r[0] * X + v[0] * Y + f[0] * on, c[1] + r[1] * X + v[1] * Y + f[1] * on, c[2] + r[2] * X + v[2] * Y + f[2] * on];
 }
+// a net meant for the floor flies nearly flat, so that it comes down over things
+const flatter = (e) => { const l = hypot(e.fwd[0], e.fwd[2]) || 1, f = [e.fwd[0] / l, 0.22, e.fwd[2] / l], k = hypot(...f), up = f.map((q) => q / k), r = e.right; return { right: r, up, fwd: [r[1] * up[2] - r[2] * up[1], r[2] * up[0] - r[0] * up[2], r[0] * up[1] - r[1] * up[0]].map((q) => -q) }; };
 function basis(X, Y, Z) { const t = X[0] + Y[1] + Z[2]; let q; if (t > 0) { const s = sqrt(t + 1) * 2; q = [(Y[2] - Z[1]) / s, (Z[0] - X[2]) / s, (X[1] - Y[0]) / s, s / 4]; } else if (X[0] > Y[1] && X[0] > Z[2]) { const s = sqrt(1 + X[0] - Y[1] - Z[2]) * 2; q = [s / 4, (Y[0] + X[1]) / s, (Z[0] + X[2]) / s, (Y[2] - Z[1]) / s]; } else if (Y[1] > Z[2]) { const s = sqrt(1 + Y[1] - X[0] - Z[2]) * 2; q = [(Y[0] + X[1]) / s, s / 4, (Z[1] + Y[2]) / s, (Z[0] - X[2]) / s]; } else { const s = sqrt(1 + Z[2] - X[0] - Y[1]) * 2; q = [(Z[0] + X[2]) / s, (Z[1] + Y[2]) / s, s / 4, (X[1] - Y[0]) / s]; } return { x: q[0], y: q[1], z: q[2], w: q[3] }; }
 function prisms(p, th) { return triangles(p).map((t) => { const o = []; for (const z of [-th, th]) for (const i of t) o.push(p[i][0], p[i][1], z); return new Float32Array(o); }); }
 export function report(c) { // what a cast actually did, in numbers

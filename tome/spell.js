@@ -10,7 +10,7 @@ const { hypot, max, min, abs, PI, sqrt, atan2 } = Math, clamp = (v, a, b) => max
 export const M = 0.95; // metres to one page unit (half the page's height)
 export const area = (p) => { let a = 0; p.forEach((q, i) => { const r = p[(i + 1) % p.length]; a += q[0] * r[1] - r[0] * q[1]; }); return a / 2; };
 // how much bigger than the page each thing opens
-const OPEN = { rock: 1.05, fire: 1, water: 1.1, well: 1, silk: 2.3, vine: 2.5, pit: 2.0, gate: 3.5 };
+export const OPEN = { rock: 1.05, fire: 1, water: 1.1, well: 1, silk: 2.3, vine: 2.5, pit: 2.7, gate: 3.5 };
 const crosses = (a, b, c, d) => { const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]); return o(a, b, c) * o(a, b, d) < 0 && o(c, d, a) * o(c, d, b) < 0; };
 // a closed line with the hand's wobble taken out: at most `most` corners
 export function outline(pts, most = 14) {
