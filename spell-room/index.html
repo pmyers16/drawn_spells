@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Living Ink</title>
+<meta name="claude:search" content="A physics sandbox for drawn magic. In a stone room full of crates and barrels you draw a sigil in the air, then tap to throw it: a fireball, a rock, a wave of water or a gravity well. Everything has weight, so boxes break, burn, float and fly. Also known as a spell physics demo, rune caster or wizard sandbox.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4b5a68">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze:wght@400;500;600&display=swap">
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/", "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.19.3/rapier.mjs" } }</script>
+<style>
+  :root { --char: #1d1a17; --lime: #f3ecdf; --dust: #cfc4b1; --edge: rgba(243, 236, 223, .28); color-scheme: dark; }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { margin: 0; height: 100%; background: #3b4650; color: var(--lime); font: 400 18px/1.35 Grenze, "Iowan Old Style", Palatino, Georgia, serif; overflow: hidden; overscroll-behavior: none; }
+  body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  canvas#room { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  button { font: 500 18px/1 Grenze, Georgia, serif; color: var(--lime); background: rgba(29, 26, 23, .82); border: 1px solid var(--edge); border-radius: 3px; min-height: 44px; padding: 0 14px; cursor: pointer; touch-action: manipulation; white-space: nowrap; }
+  button:hover { border-color: var(--lime); } button:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; } button[aria-pressed="true"] { background: var(--lime); color: var(--char); border-color: var(--lime); }
+  #read { position: fixed; left: calc(24px + env(safe-area-inset-left)); top: calc(18px + env(safe-area-inset-top)); width: min(400px, calc(100vw - 48px)); pointer-events: none; text-shadow: 0 1px 2px rgba(20, 17, 14, .95), 0 0 14px rgba(20, 17, 14, .8); }
+  h1 { font-weight: 500; font-size: 38px; line-height: 1; margin: 0 0 6px; } #read p { margin: 0 0 4px; font-size: 20px; line-height: 1.28; } #did { font-weight: 500; }
+  #tools { position: fixed; right: calc(20px + env(safe-area-inset-right)); top: calc(18px + env(safe-area-inset-top)); display: flex; gap: 8px; }
+  #spells { position: fixed; left: calc(24px + env(safe-area-inset-left)); bottom: calc(20px + env(safe-area-inset-bottom)); display: flex; gap: 8px; }
+  #spells button { display: grid; justify-items: center; gap: 5px; padding: 8px 10px 10px; min-width: 104px; } #spells button[aria-pressed="true"] { background: rgba(29, 26, 23, .95); color: var(--lime); box-shadow: 0 0 0 2px var(--lime); }
+  #spells canvas { width: 58px; height: 58px; }
+  #wait, #fail { position: fixed; inset: 0; display: grid; place-items: center; margin: 0; padding: 30px; text-align: center; background: #3b4650; font-size: 22px; } #fail { display: none; }
+  @media (max-width: 760px) { #read { left: 16px; top: calc(66px + env(safe-area-inset-top)); width: calc(100vw - 32px); } h1 { font-size: 28px; } #read p { font-size: 17px; } #tools { left: 16px; right: 16px; top: calc(12px + env(safe-area-inset-top)); } #tools button { flex: 1; } #spells { left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); gap: 6px; } #spells button { flex: 1; min-width: 0; padding: 6px 2px 8px; font-size: 15px; } #spells canvas { width: 44px; height: 44px; } }
+</style>
+</head>
+<body>
+<canvas id="room" aria-label="A stone room with crates and barrels. Drag to draw a sigil, tap to throw it."></canvas>
+<section id="read" aria-live="polite"><h1 id="title">Draw a spell</h1><p id="say"></p><p id="did"></p></section>
+<div id="tools"><button id="slow" aria-pressed="false">Slow motion</button><button id="reset">Reset room</button></div>
+<nav id="spells" aria-label="Spells"></nav>
+<p id="wait">Building the room</p><p id="fail">This page needs WebGL 2 and WebAssembly, and one of them didn't start in this browser. Try a current version of Chrome, Safari or Firefox.</p>
+<script type="module" src="./app.js"></script>
+</body>
+</html>
