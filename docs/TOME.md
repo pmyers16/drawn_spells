@@ -84,6 +84,6 @@ A few pairs need their own line because the body uses the nature up on the way: 
 - Three closed shapes of about the same size read as three portal mouths, even if you meant one as a stone.
 - A thing jumps when its middle crosses a portal. You never see it half in each.
 - Threads don't collide with each other, and a silk line cut by a portal just parts.
-- Up to four pits, two portals and seven vines stand at once. The oldest closes.
+- Up to three pits, two portals and seven vines stand at once. The oldest closes.
 - Strengths are tuned to be readable, not measured.
 - Checked in desktop Chrome with software rendering, at desktop and phone sizes. Not on an iPad, a phone or a real graphics card. Portals draw the room again for each mouth, so they're the likeliest thing to be slow.
