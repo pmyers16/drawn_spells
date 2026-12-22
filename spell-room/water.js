@@ -1,8 +1,8 @@
 // water.js — shallow water on the floor: a height and a velocity for every cell.
 // Velocities are carried along with the flow, water moves between cells by its velocity, and
-// slopes push it downhill. A wave is nothing special: it is a lot of water, let go, moving.
+// slopes push it downhill. It fills from whatever falls into it.
 export class Water {
-  constructor(size = 16, n = 96) { this.n = n; this.L = size; this.dx = size / n; this.h = new Float32Array(n * n); this.u = new Float32Array((n + 1) * n); this.w = new Float32Array(n * (n + 1)); this.u2 = new Float32Array(this.u); this.w2 = new Float32Array(this.w); this.solid = new Uint8Array(n * n); this.foam = new Float32Array(n * n); this.foam2 = new Float32Array(n * n); this.open = new Float32Array(n * n); this.volume = 0; this.sources = []; this.pull = null; }
+  constructor(size = 16, n = 96) { this.n = n; this.L = size; this.dx = size / n; this.h = new Float32Array(n * n); this.u = new Float32Array((n + 1) * n); this.w = new Float32Array(n * (n + 1)); this.u2 = new Float32Array(this.u); this.w2 = new Float32Array(this.w); this.solid = new Uint8Array(n * n); this.foam = new Float32Array(n * n); this.foam2 = new Float32Array(n * n); this.open = new Float32Array(n * n); this.volume = 0; this.pull = null; }
   cell(v) { return Math.floor((v + this.L / 2) / this.dx); }
   // height and velocity at a point, blended between cells
   at(x, z, out) {
@@ -10,8 +10,8 @@ export class Water {
     const f = a - i, g = b - j, k = j * n + i, H = this.h; out.h = (H[k] * (1 - f) + H[k + 1] * f) * (1 - g) + (H[k + n] * (1 - f) + H[k + n + 1] * f) * g;
     const c = Math.round(a), d = Math.round(b); out.u = 0.5 * (this.u[d * (n + 1) + c] + this.u[d * (n + 1) + c + 1]); out.w = 0.5 * (this.w[d * n + c] + this.w[(d + 1) * n + c]); return out;
   }
-  // pour: water let go from a strip, already moving. depth m, speed m/s, for `time` seconds.
-  pour(x, z, dx, dz, width, reach, depth, speed, time) { this.sources.push({ x, z, dx, dz, width, reach, depth, speed, time, t: 0 }); }
+  // a drop landing: its volume and its motion join the water already there
+  drop(x, z, vol, vx, vz) { const n = this.n, i = this.cell(x), j = this.cell(z); if (i < 1 || j < 1 || i >= n - 1 || j >= n - 1) return; let k = j * n + i; if (this.solid[k]) return; const d = vol / (this.dx * this.dx), h = this.h[k], f = d / (h + d + 1e-6); this.h[k] = h + d; for (const o of [0, 1]) { const a = j * (n + 1) + i + o, b = (j + o) * n + i; this.u[a] += (vx - this.u[a]) * f; this.w[b] += (vz - this.w[b]) * f; } this.foam[k] = Math.min(1, this.foam[k] + 0.25); }
   add(x, z, r, vol, vx, vz) { const n = this.n, k = Math.ceil(r / this.dx), ci = this.cell(x), cj = this.cell(z); let W = 0; const c = []; for (let j = cj - k; j <= cj + k; j++) for (let i = ci - k; i <= ci + k; i++) if (i > 0 && j > 0 && i < n - 1 && j < n - 1 && !this.solid[j * n + i]) { const d = Math.hypot(i - ci, j - cj) * this.dx; if (d <= r) { c.push(j * n + i); W++; } } for (const q of c) { this.h[q] = Math.max(0, this.h[q] + vol / W / (this.dx * this.dx)); const i = q % n, j = (q / n) | 0; if (vx || vz) { this.u[j * (n + 1) + i] = this.u[j * (n + 1) + i + 1] = vx; this.w[j * n + i] = this.w[(j + 1) * n + i] = vz; } } }
   // something moving through the water drags it along
   drag(x, z, vx, vz, k) { const i = this.cell(x), j = this.cell(z), n = this.n; if (i < 1 || j < 1 || i >= n - 1 || j >= n - 1 || this.h[j * n + i] < 0.02) return; for (const o of [0, 1]) { const a = j * (n + 1) + i + o, b = (j + o) * n + i; this.u[a] += (vx - this.u[a]) * k; this.w[b] += (vz - this.w[b]) * k; } this.foam[j * n + i] = Math.min(1, this.foam[j * n + i] + k * 0.6); }
@@ -19,7 +19,6 @@ export class Water {
   sampleW(x, y) { const n = this.n; x = Math.max(0, Math.min(n - 1.001, x)); y = Math.max(0, Math.min(n - 0.001, y)); const i = x | 0, j = y | 0, f = x - i, g = y - j, k = j * n + i, U = this.w; return (U[k] * (1 - f) + U[k + 1] * f) * (1 - g) + (U[k + n] * (1 - f) + U[k + n + 1] * f) * g; }
   step(dt) {
     const { n, dx, h, u, w, solid } = this, m = n + 1, c = dt / dx, g = 9.81;
-    for (const s of this.sources) { s.t += dt; const top = s.depth * Math.min(1, s.t / 0.12); for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { const x = (i + 0.5) * dx - this.L / 2 - s.x, z = (j + 0.5) * dx - this.L / 2 - s.z, a = x * s.dx + z * s.dz, b = Math.abs(-x * s.dz + z * s.dx); if (a < 0 || a > s.reach || b > s.width / 2 || solid[j * n + i]) continue; const e = Math.sqrt(Math.max(0, 1 - (2 * b / s.width) ** 4)); const k = j * n + i; h[k] = Math.max(h[k], top * e); u[j * m + i] = u[j * m + i + 1] = s.dx * s.speed; w[k] = w[k + n] = s.dz * s.speed; } } this.sources = this.sources.filter((s) => s.t < s.time);
     let sum = 0; for (let i = 0; i < h.length; i++) sum += h[i]; this.volume = sum * dx * dx; if (sum < 1e-3) { if (sum) { h.fill(0); u.fill(0); w.fill(0); } this.calm = true; return; } this.calm = false;
     // carry the velocity along with the flow
     for (let j = 0; j < n; j++) for (let i = 0; i < m; i++) { const k = j * m + i, U = u[k]; const l = i ? h[j * n + i - 1] : 0, r = i < n ? h[j * n + i] : 0; if (l + r < 1e-4) { this.u2[k] = 0; continue; } const W = this.sampleW(i - 0.5, j + 0.5); this.u2[k] = this.sampleU(i - U * c, j - W * c); }
