@@ -1,1 +1,1 @@
-{ "name": "grammar", "private": true, "type": "module", "scripts": { "test": "node tests/read.js && node tests/run.js" }, "devDependencies": { "@dimforge/rapier3d-compat": "0.19.3" } }
+{ "name": "grammar", "private": true, "type": "module", "scripts": { "test": "node tests/read.js && node tests/plan.js && node tests/run.js" }, "devDependencies": { "@dimforge/rapier3d-compat": "0.19.3" } }

@@ -81,6 +81,20 @@ Life in a square. It grows for a few seconds, then mends what is under its branc
 
 I couldn't find a tree in the first version's code. The nearest thing in the documents is the Bloom ward ("Mend, grow"), so the tree is built from that.
 
+## Three ways in, without drawing first
+
+These come from the practice aids in the first demo. They sit at the bottom left, or under the top row on a phone.
+
+- **Drawing guide.** How every core and mark is drawn, and what it means. Tap one and it appears faintly on the page, with a dot moving along it in the order a pen would. (`g`)
+- **Random sigil.** Rolls a sigil and lays it on the page to trace. The left page says what it will do. (`n`)
+- **Build a sigil.** Pick the core, a second core, where it acts and the marks. The faint sigil changes as you choose. (`b`)
+
+After a random or built sigil you can trace it, or press **Draw it for me** (`d`). While you trace, the left page says what's still missing. Undo brings back a page you cleared.
+
+- **The builder has no rules of its own.** It turns your choices into lines and gives them to the same reader that reads your hand (`plan.js`), so its name and description can't disagree with what the drawing does. The first demo did this too.
+- **It costs the same ink.** Having it drawn for you isn't a cheaper way to cast.
+- **They never cover the page you draw on.** They lie over the left of the room, or above the page on a phone, and close when you start to draw.
+
 ## Where this leaves the documents
 
 - **Direction of drawing doesn't matter.** SIGIL_SYSTEM reverses a core by drawing the ring the other way round. You can't see that on the finished page, so an arrow pointing in does it instead.
@@ -90,10 +104,11 @@ I couldn't find a tree in the first version's code. The nearest thing in the doc
 
 ## Checks
 
-`node tests/read.js` reads drawings. `node tests/run.js` runs the physics (set `RAPIER` to the path of `rapier.mjs`).
+`node tests/read.js` reads drawings. `node tests/plan.js` checks that what the builder and the dice draw reads back as what was asked for. `node tests/run.js` runs the physics (set `RAPIER` to the path of `rapier.mjs`).
 
 - All 108 combinations of core, form, give or take, and ring or square are read correctly, and so are all 72 pairs of cores.
 - 36 wobbly, lopsided sigils, drawn with a simulated pointer at three screen sizes: 108 of 108 read correctly, with the line visible before the pointer lifts each time it was checked.
+- Everything the builder can make reads back correctly: 2,916 systematic combinations, 6,000 mixed at random, and 3,000 rolled sigils.
 - 61 of 61 physics checks pass. They include 216 two-core sigils and 80 put together at random. The slowest physics step took about 3.5 ms.
 
 These hands are simulated. It hasn't been drawn on with a real finger or pencil, or run on a real graphics card.
