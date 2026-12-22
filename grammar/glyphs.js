@@ -11,8 +11,8 @@ silk: () => [KNOT()], gravity: () => [D.spiral(0, 0, 0.5, 0.05, -2.6, 90)],
 };
 const rim = (mark, deg, lift, s) => { const p = clock(deg, R + lift); return D.transform(mark, { s, rot: -deg, dx: p[0], dy: p[1] }); };
 export const MARK = {
-  arrow: (deg = 0) => rim([seg([0, -1], [0, 1]), D.line([[-0.55, 0.35], [0, 1], [0.55, 0.35]])], deg, 0.17, 0.13), line: (deg = 0) => rim([seg([0, -1], [0, 1])], deg, 0.21, 0.18), inward: (deg = 90) => rim([seg([0, -1], [0, 1]), D.line([[-0.55, -0.35], [0, -1], [0.55, -0.35]])], deg, 0.15, 0.11),
-  square: () => [D.line([[-0.36, -0.36], [-0.36, 0.36], [0.36, 0.36], [0.36, -0.36], [-0.36, -0.36]])], tick: (deg = 40) => rim([seg([0, -1], [0, 1])], deg, 0.08, 0.055), bead: (deg = 140) => rim([D.dot(0, 0)], deg, 0.1, 1), bar: (deg = 180) => rim([seg([-1, 0], [1, 0])], deg, 0.09, 0.13), coil: (deg = 220) => rim([D.spiral(0, 0, 1, 0.1, 1.9, 0)], deg, 0.14, 0.085), sill: () => [seg([-0.56, -0.68], [0.56, -0.68])],
+  arrow: (deg = 0) => rim([seg([0, -1], [0, 1]), D.line([[-0.55, 0.35], [0, 1], [0.55, 0.35]])], deg, 0.17, 0.13), line: (deg = 0) => rim([seg([0, -1], [0, 1])], deg, 0.21, 0.18), inward: (deg = 60) => rim([seg([0, -1], [0, 1]), D.line([[-0.55, -0.35], [0, -1], [0.55, -0.35]])], deg, 0.15, 0.11),
+  square: () => [D.line([[-0.4, -0.4], [-0.4, 0.4], [0.4, 0.4], [0.4, -0.4], [-0.4, -0.4]])], tick: (deg = 40) => rim([seg([0, -1], [0, 1])], deg, 0.08, 0.055), bead: (deg = 140) => rim([D.dot(0, 0)], deg, 0.1, 1), bar: (deg = 180) => rim([seg([-1, 0], [1, 0])], deg, 0.09, 0.13), coil: (deg = 220) => rim([D.spiral(0, 0, 1, 0.1, 1.9, 0)], deg, 0.14, 0.085), sill: () => [seg([-0.6, -0.75], [0.6, -0.75])],
 };
 export const ring = (r = R) => D.arc(0, 0, r);
 // page("silk", "arrow", ["tick", 40]) — a core (or [core, size, x, y]) and marks

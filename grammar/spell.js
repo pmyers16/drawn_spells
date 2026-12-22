@@ -6,7 +6,7 @@
 // The size and the exact shape of a mark don't matter. Which mark it is, and where, does.
 import { sort, even, box, areaOf, length, closing, describe, inside } from "./marks.js"; import { NAME, DOES, POURED, LABEL, taps } from "./lexicon.js";
 const { hypot, max, min, abs, PI, sqrt, atan2 } = Math, clamp = (v, a, b) => max(a, min(b, v));
-export const PRINTED = 0.46; const printed = Array.from({ length: 100 }, (_, i) => ({ x: PRINTED * Math.sin((i / 48) * PI), y: PRINTED * Math.cos((i / 48) * PI), p: 0.5 }));
+export const PRINTED = 0.52; const printed = Array.from({ length: 100 }, (_, i) => ({ x: PRINTED * Math.sin((i / 48) * PI), y: PRINTED * Math.cos((i / 48) * PI), p: 0.5 }));
 const roundness = (p) => (4 * PI * abs(areaOf(p))) / (length([...p, p[0]]) ** 2 || 1);
 export const area = (p) => { let a = 0; p.forEach((q, i) => { const r = p[(i + 1) % p.length]; a += q[0] * r[1] - r[0] * q[1]; }); return a / 2; };
 export function outline(pts, most = 9) { // a closed line's corners, with the hand's wobble taken out
@@ -39,7 +39,7 @@ const lean = r.reduce((t, q) => t + q, 0) / r.length - (lo + hi) / 2; if (!bare)
 }
 // ---------------------------------------------------------------- the whole sigil
 export function compose(strokes) {
-  strokes = strokes.filter((s) => s.length > 1); if (!strokes.length) return { stage: "blank", marks: [] }; const D = strokes.flatMap((s, i) => describe(s, i, 1)), Vs = vessels(D.filter((d, i) => D.findIndex((o) => o.src === d.src) === i)), own = Vs[0], V = own || { cx: 0, cy: 0, R: PRINTED }; const S = { stage: "ring", cx: V.cx, cy: V.cy, R: V.R, ring: own ? strokes[own.d.src] : printed, printed: !own, form: "open", take: false, hold: Vs.some((v) => v.square), tiers: max(1, Vs.filter((v) => !v.square).length), count: 1, echo: 0, wide: 0, linger: 0, wait: null, with: {}, cores: [], marks: [] };
+  strokes = strokes.filter((s) => s.length > 1); if (!strokes.length) return { stage: "blank", marks: [] }; const D = strokes.flatMap((s, i) => describe(s, i, 1)), Vs = vessels(D.filter((d, i) => D.findIndex((o) => o.src === d.src) === i)), own = Vs[0], V = own || { cx: 0, cy: 0, R: PRINTED }; const S = { stage: "ring", cx: V.cx, cy: V.cy, R: V.R, ring: own ? strokes[own.d.src] : printed, printed: !own, form: "open", take: false, hold: Vs.some((v) => v.square), tiers: max(1, Vs.filter((v) => !v.square).length), count: 1, echo: 0, wide: 0, linger: 0, wait: null, with: {}, cores: [], marks: [], strokes };
   const shells = new Set(Vs.map((v) => v.d.src)); for (const v of Vs) if (v.square) S.marks.push({ kind: "square", d: [v.d] }); const inner = Vs[Vs.length - 1] || V; if (own && !own.square) { const gap = max(0, 360 - (abs(own.sweep) * 180) / PI); if (gap > 30 && gap < 150) { const a = S.ring[0], b = S.ring[S.ring.length - 1], g = atan2((a.y + b.y) / 2 - V.cy, (a.x + b.x) / 2 - V.cx); S.gap = { deg: gap, x: Math.cos(g), y: Math.sin(g), leak: min(0.5, gap / 220) }; } }
   const far = (q) => hypot(q.x - V.cx, q.y - V.cy) / V.R, heart = [], rest = []; for (const d of D) { if (shells.has(d.src)) continue; const c = far({ x: d.e.cx, y: d.e.cy }), reach = d.dot ? c : max(...d.p.map(far)), low = d.dot ? c : min(...d.p.map(far)); const cross = own?.square ? 0.98 : 0.9; if (c > cross || (reach > 1.12 && low > 0.45) || reach > 1.45) rest.push(d); else heart.push(d); }
   rimMarks(rest, V, S); if (!heart.length) return S;

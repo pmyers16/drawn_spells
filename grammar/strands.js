@@ -88,6 +88,19 @@ export function spin(sim, at, { n = 14, R = 2, T = null, cast = null, tough = 1,
   for (let i = 0; i < n; i++) { const y = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996 + sim.t, r = sqrt(max(0, 1 - y * y)); let d = plane ? [Math.cos((i / n) * 2 * PI), -0.05, Math.sin((i / n) * 2 * PI)] : [r * Math.cos(a), y, r * Math.sin(a)]; const s = [at[0] + d[0] * 0.05, at[1] + d[1] * 0.05, at[2] + d[2] * 0.05], h = sim.world.castRay(new sim.R.Ray({ x: s[0], y: s[1], z: s[2] }, { x: d[0], y: d[1], z: d[2] }), R, true, undefined, undefined, undefined, T?.body); if (!h || h.timeOfImpact < 0.08) continue; const D = h.timeOfImpact, k = max(2, Math.round(D / 0.22)); let last = 0; for (let j = 1; j <= k; j++) { P.push(s.map((q, e) => q + (d[e] * D * j) / k)); const m = P.length - 1; links.push([last, m]); full.push((D / k) * 0.93); last = m; } pins.push([last, sim.by.get(h.collider.handle) || null, P[last]]); got++; if (got > 2 && got % 2) { const back = P.length - 1 - Math.ceil(k * 0.4), other = pins[pins.length - 2][0] - 1; if (back > 0 && other > 0 && back !== other) { const l = hypot(P[back][0] - P[other][0], P[back][1] - P[other][1], P[back][2] - P[other][2]); if (l < 1.3) { links.push([back, other]); full.push(l * 0.97); } } } }
   if (!links.length) return null; const S = new Strand(sim, { kind, P, links, full, pins, cast: null, tough }); S.landed = true; void cast; sim.strands.push(S); return S;
 }
+// A web that stands: an upright wheel of threads facing you. Each spoke runs on until it meets
+// something solid; where there's nothing to meet, the sigil itself holds the end in the air.
+export function hangWeb(sim, at, right, { R = 1.7, spokes = 14, rings = 7, cast = null, tough = 1 } = {}) {
+  const P = [[...at]], links = [], full = [], pins = [], arms = [], link = (a, b, k) => { links.push([a, b]); full.push(hypot(P[a][0] - P[b][0], P[a][1] - P[b][1], P[a][2] - P[b][2]) * k); };
+  for (let s = 0; s < spokes; s++) {
+    const a = ((s + 0.5) / spokes) * 2 * PI, d = [right[0] * Math.cos(a), Math.sin(a), right[2] * Math.cos(a)], h = sim.world.castRay(new sim.R.Ray({ x: at[0], y: at[1], z: at[2] }, { x: d[0], y: d[1], z: d[2] }), R * 2, true), D = h ? max(0.12, h.timeOfImpact) : R * 1.12, on = min(D, R), arm = []; let last = 0;
+    for (let i = 1; i <= rings; i++) { P.push(at.map((q, e) => q + (d[e] * on * i) / rings)); arm.push(P.length - 1); link(last, P.length - 1, 0.95); last = P.length - 1; }
+    const more = Math.round((D - on) / 0.3); for (let i = 1; i <= more; i++) { P.push(at.map((q, e) => q + d[e] * (on + ((D - on) * i) / more))); link(last, P.length - 1, 0.95); last = P.length - 1; }
+    pins.push([last, (h && sim.by.get(h.collider.handle)) || null, P[last]]); arms.push(arm);
+  }
+  for (let s = 0; s < spokes; s++) for (let i = 0; i < rings; i++) link(arms[s][i], arms[(s + 1) % spokes][i], 0.97);
+  const S = new Strand(sim, { kind: "silk", P, links, full, pins, cast: null, tough }); S.landed = true; S.thick = 0.1; S.spun = true; S.cast = cast; sim.strands.push(S); return S;
+}
 // A vine from loose parts: a stem that forks, for things that sprout where they land.
 export function sprout(sim, at, n, { size = 1, T = null, cast = null, rnd = Math.random, count = 3, along = null } = {}) {
   const P = [[...at]], links = [], full = [], up = [n[0] * 0.8, n[1] * 0.8 + 0.5, n[2] * 0.8]; const grow = (from, dir, len, depth) => { let last = from, d = [...dir]; const k = max(2, Math.round(len / 0.2)); for (let j = 0; j < k; j++) { d = d.map((q, e) => q + (rnd() - 0.5) * 0.42 + up[e] * 0.09); const l = hypot(...d); d = d.map((q) => q / l); const b = P[last]; P.push([b[0] + d[0] * 0.2, max(b[1] + d[1] * 0.2, -9), b[2] + d[2] * 0.2]); const m = P.length - 1; links.push([last, m]); full.push(0.2); last = m; if (depth && j === Math.floor(k * 0.5)) grow(m, d.map((q) => q + (rnd() - 0.5) * 1.8), len * 0.5, depth - 1); } };

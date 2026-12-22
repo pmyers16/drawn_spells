@@ -2,7 +2,7 @@
 //   core · form (open, barb, lance) · gives or takes · held or not · and the marks
 // and every act below is a push, a temperature, some water, some threads or a hole. The marks are
 // handled once, at the top, so they work on every core: splitting, repeating, width, waiting.
-import { DT, G, ROOM, KIND, along, plan } from "./sim.js"; import { Strand, spin, orbWeb } from "./strands.js"; import { mouth } from "./gates.js"; import { Tree, mend } from "./tree.js";
+import { DT, G, ROOM, KIND, along, plan } from "./sim.js"; import { Strand, spin, orbWeb, hangWeb } from "./strands.js"; import { mouth } from "./gates.js"; import { Tree, mend } from "./tree.js";
 const { hypot, max, min, abs, PI, sqrt, sin, cos } = Math, clamp = (v, a, b) => max(a, min(b, v)), add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a) => { const l = hypot(...a) || 1; return a.map((q) => q / l); };
 const circle = (r, n = 30) => Array.from({ length: n }, (_, i) => [r * cos((i / n) * 2 * PI), r * sin((i / n) * 2 * PI)]);
 const OLD = { force: "rock", ember: "fire", rime: "water", silk: "silk", bloom: "vine", span: "gate", gravity: "well", gale: "air", lumen: "light" };
@@ -49,7 +49,9 @@ export const Acts = {
       case "lumen": if (S.take) this.zone("dark", low, 2.7 * k, D(7, 40), c); else this.lamps.push({ p: flown ? up : add(low, [0, 1.3, 0]), left: D(14, Infinity), on: flown ? T : null, off: T && flown ? sub(up, this.pos(T)) : null, r: 3.4 * k, id: this.id++ }); if (this.lamps.length > 4) this.lamps.shift(); break;
       case "bloom": if (S.take) this.zone("wither", low, 2.6 * k, D(1.2, 12), c); else if (flown) this.snare(T ? up : low, k, c, T); else if (S.hold) { this.trees.push(new Tree(this, low, k * 1.05, c)); if (this.trees.length > 3) this.trees[0].fall(); } else this.zone("mend", low, 3.1 * k, D(2.6, 2.6), c); break;
       case "span": if (S.take) { this.bring(this.near(p, T, 1.1), eye, c); } else if (flown) { const X = this.near(p, T, 0.9); if (X && b) this.send(X, b, c); } else if (b) { const r = 0.56 * k, M = [at, b].map((q) => mouth(this.fit(q, r), q.n, circle(r), r, eye)); this.apart(M); const g = this.gates.open(M, c); g.left = D(16, Infinity); this.keep("gate"); this.say("gate", { at: M[0].c }); B = "gate"; body = g; } break;
-      case "silk": if (S.take) this.reel(up, 3.4 * k, c); else { const w = spin(this, add(p, n, 0.75 * k), { n: Math.round(26 * k), R: 3.1 * k, cast: c, tough: 1.2 }); if (w) { w.cast = c; if (!S.hold) w.fade = 24 * (1 + S.linger); } } break;
+      case "silk": if (S.take) this.reel(up, 3.4 * k, c); else { // it stands where you point, facing you, clear of whatever you pointed at
+        const q = n[1] > 0.7 ? [p[0], p[1] + 1.25 * k, p[2]] : add(p, n, 0.55), full = () => this.world.castRay(new this.R.Ray(vec(q), { x: 0, y: 1, z: 0 }), 0.05, true)?.timeOfImpact === 0; q[1] = max(q[1], 1.0 * k); for (let i = 0; i < 12 && full(); i++) q[1] += 0.25;
+        const w = hangWeb(this, q, unit([eye.right[0], 0, eye.right[2]]), { R: 1.7 * k, cast: c, tough: 1.6 * k }); if (!S.hold) w.fade = 24 * (1 + S.linger); } break;
       case "gravity": this.wells.push({ at: add(p, n, 1.15), K: (S.take ? -1 : 1) * 84 * k, R: 5 * k, hand: 1, age: 0, now: 0, cast: c, id: this.id++, life: D(4, 11) }); break;
     } const keep = c.S; c.S = { ...keep, spell: B, count: 1 }; this.arrive(c, B === "gate" ? body.mouths[0].c : p, n, T, body); c.S = keep;
   },
@@ -95,7 +97,7 @@ export const Acts = {
     for (const s of this.streams) { s.t += DT; this.flowAlong(s, live, hots); } this.streams = this.streams.filter((s) => s.t < s.life);
     for (const l of this.lifts) { l.t += DT; if (!this.things.has(l.T.id)) { l.t = 99; continue; } const p = this.pos(l.T), v = l.T.body.linvel(), m = l.T.mass; l.x ??= [p[0], p[2]]; if (l.t < l.life) { const f = [(l.x[0] - p[0]) * 14 - v.x * 6, (l.y + 0.12 * sin(l.t * 3) - p[1]) * 16 - v.y * 7 + G, (l.x[1] - p[2]) * 14 - v.z * 6].map((q) => clamp(q, -45, 45) * m * DT); l.T.body.applyImpulse(vec(f), true); const w = l.T.body.angvel(); l.T.body.setAngvel({ x: w.x * 0.96, y: w.y * 0.97 + 0.02, z: w.z * 0.96 }, true); } else if (l.slam && !l.hit) { l.hit = true; l.T.body.setLinvel({ x: 0, y: -17, z: 0 }, true); } } this.lifts = this.lifts.filter((l) => l.t < l.life + 0.1);
     for (const g of this.gates.sets) if (g.left !== undefined) { g.left -= DT; if (g.left <= 0) this.gates.shut(g); } for (const p of this.ground.pits) if (p.shuts !== undefined && !p.moving && (p.shuts -= DT) <= 0 && !p.closing) this.ground.fill(p);
-    for (const v of this.strands) { if (v.fade !== undefined && (v.fade -= DT) <= 0) v.links.forEach((l, i) => { if (l.on && (i + ((this.t * 60) | 0)) % 9 === 0) l.on = false; }); if (v.reel) for (const l of v.links) l.L = max(l.L0 ??= l.L, 0) && max(l.L0 * v.reel, l.L - l.L0 * 0.55 * DT); }
+    for (const v of this.strands) { if (v.spun) v.thick = min(1.25, v.thick + DT * 3); if (v.fade !== undefined && (v.fade -= DT) <= 0) v.links.forEach((l, i) => { if (l.on && (i + ((this.t * 60) | 0)) % 9 === 0) l.on = false; }); if (v.reel) for (const l of v.links) l.L = max(l.L0 ??= l.L, 0) && max(l.L0 * v.reel, l.L - l.L0 * 0.55 * DT); }
     for (const t of this.trees) t.step(live, hots); this.trees = this.trees.filter((t) => !t.gone); mend(this); this.standing(live);
   },
   inZone(z, live) {
