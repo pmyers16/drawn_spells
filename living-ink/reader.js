@@ -327,15 +327,16 @@ export function read(raw, opts = {}) {
   for (const s of live) {
     const root = (q) => dots.some((d) => hyp(d.x - q.x, d.y - q.y) < 0.2) || live.some((o) => o !== s && o.closed && o.pts.some((v) => hyp(v.x - q.x, v.y - q.y) < 0.16));
     const a = s.pts[0], b = s.pts[s.pts.length - 1]; s.flip = !s.closed && root(b) && !root(a);
-    const step = Math.max(1, Math.round(0.05 / s.ds)), k = (s.closed ? 0.3 : 1) * (0.6 + 0.8 * s.width);
+    const step = Math.max(1, Math.round(0.05 / s.ds)), tied = knots.filter((q) => s.pts.some((v) => hyp(v.x - q.x, v.y - q.y) < 0.03)).length, k = ((s.closed ? 0.3 : 1) * (0.6 + 0.8 * s.width)) / (1 + 0.8 * tied); // a line that is tied down can't carry
     for (let i = 0; i + step < s.pts.length; i += step) { const p = s.pts[i], q = s.pts[i + step], L = hyp(q.x - p.x, q.y - p.y) || 1e-6, f = s.flip ? -1 : 1; flows.push({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, tx: (f * (q.x - p.x)) / L, ty: (f * (q.y - p.y)) / L, w: k * L, stroke: s.index }); }
   }
   for (const t of tips) if (t.lone) { const s = live.find((o) => !o.closed && o.flip && [o.pts[0], o.pts[o.pts.length - 1]].some((q) => hyp(q.x - t.x, q.y - t.y) < 0.01)); if (s) t.s = 0.15 * (hyp(s.pts[0].x - t.x, s.pts[0].y - t.y) < 0.01 ? 1 : 0.5) * clamp(s.len / 0.6, 0.1, 1); }
 
   let tx = 0, ty = 0, burst = 0;
-  for (const t of tips) { tx += t.dx * t.s; ty += t.dy * t.s; burst += t.s; }
-  for (const s of live) if (!s.closed) { const a = s.pts[0], b = s.pts[s.pts.length - 1], f = (s.flip ? -1 : 1) * 0.12; tx += f * (b.x - a.x); ty += f * (b.y - a.y); }
-  const grip = 1 / (1 + 0.45 * knots.length), mag = hyp(tx, ty), go = mag > TUNE.still ? ((mag - TUNE.still) / mag) * grip : 0;
+  for (const t of tips) { // lines move things; only points move the spell, and only points nothing encloses
+    burst += t.s; const at = field.reg[cellOf(clamp(t.y + 0.07 * t.dy, -1.24, 1.24)) * N + cellOf(clamp(t.x + 0.07 * t.dx, -1.24, 1.24))]; t.inside = at > 0 ? at : 0;
+    const free = t.inside ? 1 - field.loops[at - 1].hold : 1; if (!t.lone) { tx += t.dx * t.s * free; ty += t.dy * t.s * free; } }
+  const grip = 1 / (1 + 0.45 * knots.length), mag = hyp(tx, ty), go = mag > TUNE.still ? (((mag - TUNE.still) / mag) * grip) / (1 + 0.6 * mag) : 0; // unbalanced points carry the spell off
   const tempo = clamp(Math.sqrt(pre.speed / 1.6), 0.6, 1.7), force = (0.65 + 0.7 * pre.press) * Math.sqrt(tempo);
   const spin = curls.reduce((m, c) => m + c.spin, 0), held = field.loops.reduce((m, l) => m + l.hold * Math.sqrt(l.area), 0);
   const laws = { line: Math.min(1, live.filter((s) => !s.closed).reduce((m, s) => m + s.len, 0) * 0.16), point: Math.min(1.5, burst), turn: curls.reduce((m, c) => m + Math.abs(c.spin) * 0.6, 0), close: held * 0.7, cross: Math.min(1.6, knots.length * 0.16), dot: Math.min(1, dots.length * 0.4), wave: waves.reduce((m, w) => m + Math.min(1, w.amp * 3), 0), again: Math.min(1.5, rhymes.length * 0.8) + (beats > 1 ? 0.5 : 0) };

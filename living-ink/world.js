@@ -26,11 +26,11 @@ export function flowAt(r, x, y, h, out, law) {
   }
   for (const c of r.curls) {
     const dx = x - c.x, dy = y - c.y, d = hyp(dx, dy) + 1e-4, q = d / c.r; if (q > 3) continue;
-    const s = Math.sign(c.spin) * Math.min(1.7, 0.25 + 0.85 * Math.abs(c.spin)), w = (2.1 * q) / (0.42 + q * q * q) * Math.exp(-h * 0.25);
+    const s = Math.sign(c.spin) * Math.min(1.7, 0.1 + 0.95 * Math.abs(c.spin)), screw = Math.min(1.7, Math.max(0, Math.abs(c.spin) - 0.3) * 1.1), w = (2.1 * q) / (0.42 + q * q * q) * Math.exp(-h * 0.25);
     vx += (-dy / d) * s * w * 0.9; vy += (dx / d) * s * w * 0.9;
     const rad = c.grow * Math.abs(s) * w * 0.42; vx += (dx / d) * rad; vy += (dy / d) * rad;
-    if (s > 0) { vz += 1.75 * s * Math.exp(-q * q * 1.1) * (1 - smoothstep(1.0, 1.6, h)); const pull = 0.35 * s * w * (h < 0.5 ? 1 : 0.4) * (c.grow > 0.3 ? 0.3 : 1); vx -= (dx / d) * pull; vy -= (dy / d) * pull; }
-    else vz += 2.2 * s * Math.exp(-q * q);
+    if (s > 0) { vz += 2.3 * screw * Math.exp(-q * q * 0.75) * (1 - smoothstep(1.0, 1.6, h)); const pull = 0.35 * s * w * (h < 0.5 ? 1 : 0.4) * (c.grow > 0.3 ? 0.3 : 1); vx -= (dx / d) * pull; vy -= (dy / d) * pull; }
+    else vz -= 2.2 * screw * Math.exp(-q * q);
     if (law) law[2] += Math.abs(s) * w;
   }
   for (const o of r.doors) { // an opening lets go
@@ -38,7 +38,7 @@ export function flowAt(r, x, y, h, out, law) {
     if (a >= -0.04) { const w = 1.9 * Math.exp(-((lat / (0.45 * o.gap + 0.2 * a)) ** 2)) / (1 + a) * low; vx += o.dx * w; vy += o.dy * w; if (law) law[3] += w; }
     else if (d < 2) { const w = 1.5 * low * smoothstep(0, 0.1, d); vx -= (dx / d) * w; vy -= (dy / d) * w; if (law) law[3] += w * 0.5; }
   }
-  for (const o of r.dots) { const dx = x - o.x, dy = y - o.y, dz = h - 0.28, d = hyp(dx, dy, dz) + 1e-3; if (d > 1.4) continue; const w = 1.5 * o.w * smoothstep(0.02, 0.2, d) * Math.exp(-d * 1.1); vx -= (dx / d) * w; vy -= (dy / d) * w; vz -= (dz / d) * w * 1.5; vx += -dy / d * w * 0.35; vy += dx / d * w * 0.35; if (law) law[5] += w; }
+  for (const o of r.dots) { const dx = x - o.x, dy = y - o.y, dz = h - 0.28, d = hyp(dx, dy, dz) + 1e-3; if (d > 1.4) continue; const w = 1.5 * o.w * smoothstep(0.02, 0.2, d) * Math.exp(-d * 1.1); vx -= (dx / d) * w; vy -= (dy / d) * w; vz -= (dz / d) * w * 1.5; const o2 = 0.35 * Math.sign(r.spin) * w; vx += (-dy / d) * o2; vy += (dx / d) * o2; if (law) law[5] += w; }
   out[0] = vx; out[1] = vy; out[2] = vz; return out;
 }
 export function gripAt(r, x, y) { let s = 0; for (const k of r.knots) { const d2 = (x - k.x) ** 2 + (y - k.y) ** 2; if (d2 < 0.3) s += Math.exp(-d2 / 0.05) * 1.7; } return 1 - Math.exp(-s); }
