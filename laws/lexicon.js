@@ -6,15 +6,14 @@ export const CORES = ["force", "ember", "rime", "gale", "volt", "lumen", "bloom"
 export const BROKEN = ["gravity", "force", "bloom", "span"];
 export const LAW = { gravity: 1, force: 1, bloom: 1, span: 1 };
 export const LABEL = { force: "Stone", ember: "Fire", rime: "Water", gale: "Air", volt: "Lightning", lumen: "Light", bloom: "Life", span: "Space", silk: "Silk", gravity: "Gravity" };
-export const RULES = { gravity: "Which way is down, and how strongly.", force: "How tightly matter holds.", bloom: "How readily life spreads.", span: "How far apart places are." };
+export const RULES = { gravity: "Which way is down, and how strongly.", force: "How high the land stands.", bloom: "How readily life spreads.", span: "How close together things are." };
 export const NAME = { gravity: ["Gravity raised", "Gravity lowered"], force: ["Stone raised", "Stone lowered"], bloom: ["Life raised", "Life lowered"], span: ["Space raised", "Space torn"] };
 export const DOES = {
   gravity: ["Everything there weighs three times as much. Land packs down, flyers fall, walkers can hardly lift a foot.", "Up is down there. Water and loose earth rise to the edge of the law, and hang."],
-  force: ["Everything there holds firm. Water sets hard, on the ground or in the air, and so does flesh.", "Nothing there holds. Bedrock flows, and heavy things sink. When it ends, whatever was loose sets where it is."],
+  force: ["The ground there grows into a mountain, and throws whatever stands on it. It stays when the law ends.", "The ground there falls away into a crater, and things made of stone come apart. It stays when the law ends."],
   bloom: ["Life spreads over whatever is there. Barren ground turns to forest, and roots hold what stands still.", "Life leaves. Forest and flesh turn to dust."],
-  span: ["A step becomes a mile. Whatever is in there moves, and gets nowhere.", "Two places touch. What goes in where you tap first falls out over where you tap next."],
+  span: ["Everything there is pushed apart. Water parts, and whatever stands there is driven to the edge.", "A hole opens, and swallows what's near. When it closes, it throws everything back out. If a second hole is open, what the first takes comes out of that one."],
 };
-export const taps = (S) => (S.take && S.cores?.some((c) => c.core === "span") ? 2 : 1);
 export const MARKS = ["inward", "rings", "arrow", "line", "square", "tick", "bead", "bar", "coil", "sill", "gap"];
 export const MARK_LABEL = { arrow: "Travels", line: "A road", inward: "Lowers", square: "Stays", tick: "Splits", bead: "Repeats", bar: "A wall", coil: "Lasts", sill: "Waits", rings: "Reach", gap: "Leaks" };
 export const HOW = { force: "Any closed shape.", bloom: "A stem that goes up through a cup.", span: "Two loops joined by a line.", gravity: "A spiral.",
