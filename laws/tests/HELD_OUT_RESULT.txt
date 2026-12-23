@@ -121,3 +121,54 @@ What the three misses were:
 After those changes: 11 of 12. The one that still fails is "A hole where Gravity is raised". With the fault gone, a heavy
 lake loses about 45% and an ordinary one 93%. So the prediction itself was wrong: weight slows a hole and doesn't stop it.
 It is left failing. This set is spent now, and only good for catching regressions.
+
+
+================================================================
+THIRD SET (tests/run.js C): Pressure, Chaos, the new Space, and laws going opposite ways
+Predictions committed in 8b59146. Engine frozen in 84e1187. Run once.
+================================================================
+
+pass  A crater on the plain, then Pressure under it
+      expected: The crater brings magma nearer. Two rings of Pressure reach it now, and it erupts.
+      measured: flat 0, dug 1271.321   [4.7 s]
+pass  An eruption where Gravity is lowered
+      expected: The lava goes up and doesn't come down. It hangs at the edge of the law while the law holds.
+      measured: ordinary 0, hung 1166.4   [8.0 s]
+pass  A hole over an eruption
+      expected: Void swallows the lava as it comes out.
+      measured: took 1180.8   [3.2 s]
+pass  A forest on the volcano, then Pressure
+      expected: Lava burns what it reaches. Trees near the top are gone.
+      measured: before 0.75, after 0.211   [7.0 s]
+pass  A walker sent ahead, and a crater dug while it's gone
+      expected: It comes back out where the ground used to be, and falls.
+      measured: was away, up 6.424, now well   [1.1 s]
+pass  Space lowered with Life raised, on barren ground
+      expected: The forest was planted ages ago. It's full grown the moment the tear opens.
+      measured: now 0, ancient 79   [0.8 s]
+pass  Order over a hanging lake
+      expected: Order holds it in the sky, even after Gravity is back.
+      measured: up 0.79   [21.5 s]
+pass  Chaos raised with Stone raised, in one sigil
+      expected: Stone goes its own way in every piece. Some ground rises and some falls.
+      measured: up 26.138, down 24.609   [1.1 s]
+pass  Pressure raised and lowered in the same place
+      expected: They cancel. Nothing bursts.
+      measured: up 0.008   [0.9 s]
+pass  The old sea, poured over fresh lava
+      expected: The lava sets hard, and the water goes up as steam.
+      measured: dry 929.488, wet 105.254, steam 1070.4   [2.5 s]
+pass  A geyser where Gravity is raised
+      expected: It's too heavy to go far.
+      measured: ordinary 34.914, heavy 19.017   [4.2 s]
+FAIL  The Warden and Pressure
+      expected: It refuses the blast. With Gravity lowered as well, it can't refuse both.
+      measured: one 3.852, two 7.093   [1.5 s]
+pass  Gravity raised, but only in Void's company
+      expected: Gravity up and Void down in one sigil: heavy things stay put while the hole is open.
+      measured: alone swallowed, both well   [1.5 s]
+pass  Ranks, then a crater under them
+      expected: Order holds them in place. When it ends, they fall in.
+      measured: was ranked, held -0.029, after -5.301   [1.7 s]
+
+13 of 14
