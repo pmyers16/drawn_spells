@@ -107,3 +107,17 @@ pass  The Warden and a hole
       measured: one well, two apart   [1.2 s]
 
 9 of 12
+
+What the three misses were:
+
+  Stone raised under a walker. The check stopped at 4.0 s with the walker still falling. It lands, and breaks, at 4.2 s.
+      The prediction was right and the check was too short. It now waits 6 s.
+  A hole where Gravity is raised. The heavy lake stayed, as predicted, but the ordinary one it was compared with hardly
+      went in either (0.001). A fault: standing water could pile up over a hole and drown it, because a hole only took
+      water that was already in the air. Holes now take standing water that reaches them.
+  The hanging lake, and Space raised. A fault: the second law's ceiling was at 43 m and the lake hung at 50 m. A law
+      cast at something in the sky now reaches up to it.
+
+After those changes: 11 of 12. The one that still fails is "A hole where Gravity is raised". With the fault gone, a heavy
+lake loses about 45% and an ordinary one 93%. So the prediction itself was wrong: weight slows a hole and doesn't stop it.
+It is left failing. This set is spent now, and only good for catching regressions.

@@ -46,7 +46,7 @@ export class Patch {
     if (this.sill) { if (!bodies.some((b) => !b.gone && hypot(b.p[0] - this.x, b.p[2] - this.z) < this.R)) return; this.age = -this.sill.delay; this.sill = null; }
     this.age += dt; const t = this.age; if (this.path && t > 0) { const u = min(1, t / this.path.T), k = 4 * u * (1 - u); this.x = this.path.a[0] + (this.path.b[0] - this.path.a[0]) * u + this.path.side[0] * k; this.z = this.path.a[1] + (this.path.b[1] - this.path.a[1]) * u + this.path.side[1] * k; }
     if (this.follow && !this.follow.gone) { this.x = this.follow.p[0]; this.z = this.follow.p[2]; }
-    const end = this.rise + this.hold; if (t <= 0) this.w = 0; else if (t < end) this.w = max(this.ending ? 0 : 0, smooth(0, this.rise, t)); else { this.ending = true; this.w = 1 - smooth(end, end + this.fall, t); if (t >= end + this.fall && !this.full()) { if (this.again > 0) { this.again--; this.age = -0.6; this.ending = false; this.grown = 0; } else this.done = true; } }
+    const end = this.rise + this.hold; if (t <= 0) this.w = 0; else if (t < end) this.w = max(this.ending ? 0 : 0, smooth(0, this.rise, t)); else { this.ending = true; this.w = 1 - smooth(end, end + this.fall, t); if (t >= end + this.fall && !this.full()) { if (this.again > 0) { this.again--; this.age = -0.6; this.ending = false; this.grown = 0; if (this.hole) this.hole.burst = false; } else this.done = true; } }
     this.peak = max(this.peak, this.w); if (this.hole) this.hole.R = this.hole.r * (this.full() ? max(0.5, this.w) : this.w); if (this.laws.force) this.heave(dt);
   }
   full() { const h = this.hole; return !!h && (h.store[0] > 0 || h.store[1] > 0 || h.bodies.length > 0); }
