@@ -62,3 +62,48 @@ pass  A tear where Gravity is lowered
       measured: plain 0, up 12823.2
 
 These fourteen are now spent. The next round needs new ones.
+
+
+================================================================
+SECOND SET (tests/run.js B): the new Stone and Space
+Predictions committed in 7acf538. Engine frozen in edaccc1. Run once.
+================================================================
+
+pass  A mountain through the lake
+      expected: It comes up out of the water, and the water runs off it.
+      measured: peak 18.203, wet 0.001, kept 1   [1.1 s]
+pass  A crater dug beside the lake
+      expected: The lake runs in and fills it.
+      measured: before 335.982, after 5470.981   [1.0 s]
+pass  A crater in the top of a mountain
+      expected: It makes a volcano: a peak with a bowl in it.
+      measured: bowl 51.616, lip 54.203   [1.8 s]
+FAIL  Stone raised under a walker
+      expected: It's thrown into the air, and the fall breaks it.
+      measured: up 10.005, state thrown   [0.3 s]
+pass  Stone raised with an arrow
+      expected: It leaves a range of hills behind it, not one peak.
+      measured: at0 16.495, at1 15.758, at2 16.451, at3 8.114   [0.6 s]
+pass  A forest, then a mountain under it
+      expected: The forest goes up with the ground.
+      measured: before 53, after 53, height 23.344   [1.1 s]
+pass  Two holes: one over the lake, then one over the plain
+      expected: What the first takes in comes out of the second.
+      measured: lake 0.082, plain 5263.863   [8.3 s]
+FAIL  A hole where Gravity is raised
+      expected: Everything is too heavy for it. The lake stays.
+      measured: heavy 0, ordinary 0.001   [2.3 s]
+pass  Space raised along a line across the lake
+      expected: A dry road through the water.
+      measured: before 2.985, during 0   [0.8 s]
+pass  Rooted walkers and a hole
+      expected: Roots hold. The ones that aren't rooted go in.
+      measured: rooted rooted, loose swallowed   [0.6 s]
+FAIL  The hanging lake, and Space raised in the middle of it
+      expected: The lake in the sky opens up like the one on the ground did.
+      measured: before 1149.6, during 958.4   [6.8 s]
+pass  The Warden and a hole
+      expected: It can refuse the hole alone. Loosen Stone as well and it goes in, or comes apart.
+      measured: one well, two apart   [1.2 s]
+
+9 of 12
