@@ -1,7 +1,6 @@
 // pressure.js — what happens when a place pushes outward harder than it's held in, or not at all.
 //
-// Raised, it builds. When it has built enough it bursts, at the weakest spot in reach: wherever the least rock
-// lies over the magma. What comes out depends on what's there. Water goes up. If magma is near enough, it erupts.
+// Raised, it builds. When it has built enough it bursts, where you put it and wherever the rock over the magma is thin. What comes out depends on what's there. Water goes up. If magma is near enough, it erupts.
 // Lowered, there's no air. Water boils cold, magma froths, and when the law ends the air slams back in.
 import { PRESSURE, clamp, hash, ordinary } from "./law.js"; import { N, HALF } from "./land.js"; import { WATER, EARTH, LAVA, VOL, MOST } from "./flight.js";
 const { min, max, abs, sin, cos, PI, sqrt, floor } = Math, hypot = (a, b, c = 0) => sqrt(a * a + b * b + c * c), O = ordinary();
@@ -11,6 +10,8 @@ export function pressures(world, dt) {
 // the weakest spots: nearest the middle, unless the rock is thinner somewhere else
 export function weakest(world, p) {
   const { land } = world, find = (cx, cz, R) => { let best = 1e9, at = [cx, cz], s = max(1, floor(R / 14)); for (let j = -14; j <= 14; j++) for (let i = -14; i <= 14; i++) { const x = cx + i * (s === 1 ? R / 14 : s), z = cz + j * (s === 1 ? R / 14 : s), q = hypot(x - cx, z - cz) / R; if (q > 0.86 || abs(x) > 118 || abs(z) > 118) continue; const v = land.crust(x, z) + q * 3; if (v < best) { best = v; at = [x, z]; } } return { x: at[0], z: at[1], crust: land.crust(...at) }; };
+  // It bursts where you put it. And if magma is within reach somewhere else inside the law, it comes up there as well.
+  if (!p.long) { const mid = { x: p.x, z: p.z, crust: land.crust(p.x, p.z) }, thin = find(p.x, p.z, p.R), near = hypot(thin.x - p.x, thin.z - p.z) < max(4, p.R * 0.2); if (thin.crust < PRESSURE.reach[p.tier] && thin.crust < mid.crust * 0.75) return near ? [thin] : [thin, mid]; return [mid]; }
   if (p.long) return [0.12, 0.5, 0.88].map((u) => find(p.x + p.seg[0] * u, p.z + p.seg[1] * u, p.R)); return [find(p.x, p.z, p.R)];
 }
 const dome = (q) => (q < 1 ? (1 - q * q) ** 2 : 0);
@@ -39,7 +40,7 @@ function open(world, x, z, r, d, speed) {
 }
 // magma, as long as the law holds
 function pour(world, p, v, dt, amt) {
-  const { land, air } = world, t = p.tier, y = land.top(v.x, v.z), beat = 0.62 + 0.38 * sin(world.t * 2.3 + p.id) * sin(world.t * 0.9), S = PRESSURE.v[t] * sqrt(amt) * (0.55 + 0.35 * beat); v.owed = (v.owed || 0) + PRESSURE.pour[t] * amt * dt * (0.5 + beat); while (v.owed >= 1) { v.owed--; if (air.n > MOST - 600) continue; const s = (p.n9 = (p.n9 || 0) + 1), a = hash(s, 1, p.id) * 2 * PI, r = [1, 2, 3.4][t] * sqrt(hash(s, 2, p.id)), k = S * 0.24 * hash(s, 3, p.id); air.add(LAVA, v.x + cos(a) * r, y + 0.6, v.z + sin(a) * r, cos(a) * k, S * (0.55 + 0.6 * hash(s, 4, p.id)), sin(a) * k); }
+  const { land, air } = world, t = p.tier, y = land.top(v.x, v.z), beat = 0.62 + 0.38 * sin(world.t * 2.3 + p.id) * sin(world.t * 0.9), S = PRESSURE.v[t] * sqrt(amt) * (0.72 + 0.34 * beat); v.owed = (v.owed || 0) + PRESSURE.pour[t] * amt * dt * (0.5 + beat); while (v.owed >= 1) { v.owed--; if (air.n > MOST - 600) continue; const s = (p.n9 = (p.n9 || 0) + 1), a = hash(s, 1, p.id) * 2 * PI, r = [1, 2, 3.4][t] * sqrt(hash(s, 2, p.id)), k = S * 0.20 * hash(s, 3, p.id) ** 0.7; air.add(LAVA, v.x + cos(a) * r, y + 0.6, v.z + sin(a) * r, cos(a) * k, S * (0.55 + 0.6 * hash(s, 4, p.id)), sin(a) * k); }
   land.spill(v.x, v.z, PRESSURE.pour[t] * 0.10 * amt * dt); if (floor(world.t * 30) % 3 === 0) world.say({ type: "ash", at: [v.x, y + S * 0.6, v.z], r: 2 + t * 3, k: S }); world.quake = min(1, world.quake + dt * 0.5);
 }
 // a body of water going up all at once, then what still finds its way to the vent
@@ -49,7 +50,7 @@ function jet(world, p, dt) {
 function lowered(world, p, dt, amt) {
   const { land, air } = world, t = p.tier; if (p.ending) { if (!p.shut) { p.shut = true; const y = land.top(p.x, p.z) + land.depth(p.x, p.z); blast(world, p.x + p.seg[0] / 2, y + 1, p.z + p.seg[1] / 2, p.far, -PRESSURE.v[t] * 0.62 * sqrt(amt), p); world.quake = 1; world.say({ type: "implode", at: [p.x + p.seg[0] / 2, y + p.H * 0.25, p.z + p.seg[1] / 2], r: p.R, tier: t }); } return; }
   // magma under no pressure froths up
-  if (p.age < 1.2 || p.path || p.follow) return; const v = (p.vents ||= weakest(world, p))[0]; if (v.crust >= PRESSURE.reach[t] * amt * 0.95 || (p.froth || 0) > [140, 620, 1500][t]) return; v.owed = (v.owed || 0) + PRESSURE.pour[t] * 0.9 * dt; const y = land.top(v.x, v.z); while (v.owed >= 1) { v.owed--; const s = (p.froth = (p.froth || 0) + 1), a = hash(s, 1, p.id) * 2 * PI, r = [1.4, 3, 5.5][t] * sqrt(hash(s, 2, p.id)), u = hash(s, 5, p.id); if (!air.add(EARTH, v.x + cos(a) * r, y + 0.4, v.z + sin(a) * r, cos(a) * (0.4 + 2.6 * u * u), [3, 6.5, 12][t] * (0.35 + hash(s, 3, p.id)), sin(a) * (0.4 + 2.6 * u * u))) break; air.held[air.n - 1] = 2; }
+  if (p.age < 1.2 || p.path || p.follow) return; const v = (p.vents ||= weakest(world, p))[0]; if (v.crust >= PRESSURE.reach[t] * amt * 0.95 || (p.froth || 0) > [140, 620, 1500][t]) return; v.owed = (v.owed || 0) + PRESSURE.pour[t] * 0.9 * dt; const y = land.top(v.x, v.z); while (v.owed >= 1) { v.owed--; const s = (p.froth = (p.froth || 0) + 1), a = hash(s, 1, p.id) * 2 * PI, r = [1.4, 3, 5.5][t] * sqrt(hash(s, 2, p.id)), u = hash(s, 5, p.id); if (!air.add(EARTH, v.x + cos(a) * r, y + 0.4, v.z + sin(a) * r, cos(a) * (0.4 + 2.6 * u * u), [3, 6.5, 12][t] * (0.25 + 1.15 * hash(s, 3, p.id)) * (1.1 - 0.75 * hash(s, 2, p.id)), sin(a) * (0.4 + 2.6 * u * u))) break; air.held[air.n - 1] = 2; }
   if (floor(world.t * 30) % 5 === 0) world.say({ type: "heave", at: [v.x, y, v.z], r: 2 + t * 2 });
 }
 // Everything within R is thrown outward from a point, or inward if v is negative. What's rooted, locked in rank, or refuses Pressure stays.

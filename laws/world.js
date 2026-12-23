@@ -11,7 +11,7 @@ export class World {
     this.caster = { p: [LEDGE.x, this.land.top(LEDGE.x, LEDGE.z), LEDGE.z], o: [LEDGE.x, this.land.top(LEDGE.x, LEDGE.z), LEDGE.z], v: [0, 0, 0], h: 1.7, want: [0, 0], face: PI, law: ordinary(), spent: { gravity: 0, stone: 0, life: 0, pressure: 0, void: 0, space: 0, chaos: 0 }, up: false };
   }
   say(e) { this.events.push(e); if (this.events.length > 400) this.events.shift(); const c = this.casts[this.casts.length - 1]; if (c && e.who) (c.fates[e.type] ||= new Set()).add(e.who.id); }
-  law(x, y, z, o = this.q) { return lawAt(this.patches, x, y, z, o); }
+  law(x, y, z, o = this.q, cell = -1) { return lawAt(this.patches, x, y, z, o, null, cell); }
   // the law that loosened this is still in force?
   loosens(id) { const p = this.patches.find((q) => q.id === id); return !!p && !(p.ending && 1 + p.w * p.laws.stone > LOOSE); }
   looseBy(x, y, z) { let best = 0, m = 0.1; for (const p of this.patches) if (p.laws.stone < 0) { const w = p.weight(x, y, z); if (w > m) { m = w; best = p.id; } } return best; }
@@ -72,7 +72,7 @@ export class World {
   // water boils off a cell: over lava, or where there's no air
   steamOff(c, v) { const { land } = this; v = min(v, land.water[c]); if (v > 0) this.leave(STEAM, c, (c % N) - HALF + 0.5, floor(c / N) - HALF + 0.5, v, land.rock[c] + land.soil[c] + land.water[c] + 0.3, 3); }
   boil(dt) { const { land } = this, B = land.lawful; if (!B || !this.patches.some((p) => p.laws.pressure < 0)) return; for (let j = max(2, B.z0); j < min(N - 2, B.z1); j++) for (let i = max(2, B.x0); i < min(N - 2, B.x1); i++) { const c = i + j * N, w = land.water[c], e = -land.press[c]; if (e < 0.3 || w < 0.01) continue; if (this.air.n > MOST - 1500) return; this.steamOff(c, dt * e * (0.5 + 0.5 * noise(i / 5 + this.t * 0.3, j / 5, 18)) * 1.15); } }
-  sendAhead(L, x, y, z, kind) { for (const p of L) { const T = p.tear; if (y < T.y - 3 || y > T.y + T.tall) continue; if (hypot(x - T.x, z - T.z) < max(0.8, T.wide * 0.4 * T.open)) { ahead(this, p, kind); return true; } } return false; }
+  sendAhead(L, x, y, z, kind) { for (const p of L) { const T = p.tear; if (y < T.y - 3 || y > T.y + T.tall) continue; if (hypot(x - T.x, z - T.z) < max(0.8, T.wide * 0.34 * T.open)) { ahead(this, p, kind); return true; } } return false; }
   landed(kind, x, y, z, speed) { if (speed > 5) { this.splashes = (this.splashes || 0) + 1; if (this.splashes % 5 === 0) this.say({ type: kind === WATER ? "splash" : "dust", at: [x, y, z], k: speed }); } }
 
   // ---------------------------------------------------------------- the dummies on the plain

@@ -29,9 +29,9 @@ export const STONE = { up: [11, 27, 58], down: [6, 15, 31], rim: 0.17, T: [0.9, 
 // Void: how big a hole is, how high it hangs, and how hard it pulls. Raised, it pushes instead.
 export const HOLE = { r: [1.1, 2.9, 7], y: [4.2, 10.5, 24], pull: 3.4, swirl: 0.3, push: 3.4 };
 // Pressure: how long it builds, how deep it reaches for magma, how fast it throws things (m/s), and what keeps coming (parcels a second).
-export const PRESSURE = { build: [1.1, 2.1, 3.6], reach: [9, 24, 60], v: [15, 30, 44], pour: [35, 120, 280] };
+export const PRESSURE = { build: [1.1, 2.1, 3.6], reach: [9, 24, 60], v: [15, 30, 44], pour: [40, 160, 420] };
 // Space: how tall and wide a tear stands, how far ahead After is (seconds), and how much of the old sea there is (parcels).
-export const TEAR = { tall: [12, 32, 68], wide: [2.6, 7.5, 16], ahead: [6, 9, 12], sea: [420, 3600, 9500], pull: 1.9 };
+export const TEAR = { tall: [12, 32, 60], wide: [3.4, 12, 25], ahead: [6, 9, 12], sea: [420, 3600, 9500], pull: 1.9 };
 // Chaos: how big a piece is, how long it keeps one law, how far it can jump. Lowered: how far apart the columns stand.
 export const CHAOS = { piece: [3.4, 7, 13], keep: 2.7, jump: [1.6, 4, 8], pull: 2.1, step: [2.4, 4.2, 7], calm: 0.76 };
 export const EDGE = 0.14, CROWN = 0.2, LIP = 0.05; // how soft the side is, how far the top curves down, how soft the top is
@@ -39,6 +39,7 @@ export const EDGE = 0.14, CROWN = 0.2, LIP = 0.05; // how soft the side is, how 
 // The six-sided lattice everything falls into where Chaos is lowered. The nearest place in it, `a` metres between places.
 export function hexAt(x, z, a, out) { const h = a * 0.8660254, j = Math.round(z / h); let best = 1e9, bi = 0, bj = 0; for (let e = -1; e <= 1; e++) { const J = j + e, off = J & 1 ? 0.5 : 0, i = Math.round(x / a - off), dx = x - (i + off) * a, dz = z - J * h, d = dx * dx + dz * dz; if (d < best) { best = d; bi = i; bj = J; } } out[0] = (bi + (bj & 1 ? 0.5 : 0)) * a; out[1] = bj * h; out[2] = bi; out[3] = bj; return out; }
 
+export const GRID = 256; // cells across the valley, a metre each
 let NEXT = 1;
 export class Patch {
   // laws: { gravity: ±, stone: ±, … }  amounts already signed and scaled
@@ -71,22 +72,26 @@ export class Patch {
   // how much of its height the land gains this step. A travelling one spreads it along the way; a square keeps it coming, slowly, to double.
   heave(dt) { const t = this.age, T = this.sudden ? 0.3 : STONE.T[this.tier]; if (t <= 0 || this.ending) { this.dg = 0; return; } let g; if (this.path) g = t < this.path.T ? this.grown + (dt * this.path.speed) / this.R : this.grown; else if (this.follow) g = min(2, this.grown + dt * 0.3); else g = t < T ? (t / T) ** 1.35 : this.hold === Infinity ? min(2, 1 + (t - T) * 0.06) : 1; this.dg = max(0, g - this.grown); this.grown = max(this.grown, g); }
   release() { if (this.age < this.rise + this.hold) { this.w = smooth(0, this.rise, this.age); this.hold = max(0, this.age - this.rise); this.again = 0; if (this.age < this.rise) { this.age = this.rise; } } }
+  // A law that stays put remembers how far every cell is from its middle, and which piece it's in.
+  settleIn() { if (this.path || this.follow || this.grid) return this.grid; const h = GRID / 2, x0 = clamp(floor(this.x - this.far + h), 0, GRID), x1 = clamp(floor(this.x + this.far + h) + 2, 0, GRID), z0 = clamp(floor(this.z - this.far + h), 0, GRID), z1 = clamp(floor(this.z + this.far + h) + 2, 0, GRID), nx = max(0, x1 - x0), nz = max(0, z1 - z0), q = new Float32Array(nx * nz), K = this.laws.chaos ? new Array(nx * nz).fill(null) : null; for (let j = 0, e = 0; j < nz; j++) for (let i = 0; i < nx; i++, e++) { const x = i + x0 - h + 0.5, z = j + z0 - h + 0.5; q[e] = this.reach(x, z); if (K && q[e] < 1) K[e] = this.pieceAt(x, z); } return (this.grid = { x0, z0, nx, nz, q, K }); }
   // 0 in the middle, 1 at the edge
   reach(x, z) {
     let dx = x - this.x, dz = z - this.z; if (this.long) { const u = clamp((dx * this.seg[0] + dz * this.seg[1]) / this.long, 0, 1); dx -= this.seg[0] * u; dz -= this.seg[1] * u; }
     const m = this.m, a = m[0] * dx + m[1] * dz, b = m[2] * dx + m[3] * dz; let q = sqrt(a * a + b * b); if (this.rag) { const t = atan2(b, a), s = this.seed; q *= 1 + this.rag * (0.5 * sin(3 * t + s) + 0.3 * sin(7 * t + s * 2.3) + 0.2 * sin(13 * t + s * 4.1)); } return q;
   }
   ceiling(q) { return this.y + this.H * (1 - CROWN * q * q); }
-  weight(x, y, z) { if (this.w <= 0 || abs(x - this.x) > this.far || abs(z - this.z) > this.far) return 0; const q = (this.q = this.reach(x, z)); if (q >= 1) return 0; const s = 1 - smooth(1 - EDGE, 1, q), top = this.ceiling(q), l = this.H * LIP; return y >= top + l ? 0 : y <= top - l ? s * this.w : s * this.w * (1 - smooth(top - l, top + l, y)); }
+  weight(x, y, z) { if (this.w <= 0 || abs(x - this.x) > this.far || abs(z - this.z) > this.far) return 0; const q = (this.q = this.reach(x, z)); return this.height(q, y); }
+  height(q, y) { if (q >= 1) return 0; const s = 1 - smooth(1 - EDGE, 1, q), top = this.ceiling(q), l = this.H * LIP; return y >= top + l ? 0 : y <= top - l ? s * this.w : s * this.w * (1 - smooth(top - l, top + l, y)); }
   pieceAt2(x, z) { const c = this.piece, s = this.seed * 0.7; return [floor(x / c + 0.42 * sin((z / c) * 1.7 + s)), floor(z / c + 0.42 * sin((x / c) * 1.9 + s * 1.3))]; }
   // ---- Chaos. The place comes apart into pieces with crooked edges. Which piece is this, and what has it been dealt? The
   // deal comes from the drawing, so the same drawing always deals the same hands, and a slightly different one doesn't.
-  pieceAt(x, z) { const c = this.piece, s = this.seed * 0.7, u = x / c + 0.42 * sin((z / c) * 1.7 + s), v = z / c + 0.42 * sin((x / c) * 1.9 + s * 1.3), i = floor(u), j = floor(v), key = (i + 512) * 1024 + j + 512, t = max(0, this.age) / CHAOS.keep; let K = this.cells.get(key); if (!K) { const off = hash(i, j, this.seed + 9); K = { i, j, off, deal: -1, dir: [0, -1, 0], k: 0, up: 0, h: 0 }; this.cells.set(key, K); } const deal = floor(t + K.off); if (deal !== K.deal) { K.deal = deal; const S = this.seed * 31 + deal * 7, a = hash(i, j, S + 1) * 2 * PI, y = hash(i, j, S + 2) * 2 - 1, q = sqrt(1 - y * y), g = CHAOS.pull * (0.55 + 0.6 * hash(i, j, S + 3)); K.dir[0] = cos(a) * q * g; K.dir[1] = y * g; K.dir[2] = sin(a) * q * g; const r = hash(i, j, S + 4); K.k = r < 0.5 ? -1.5 + r : 0.5 + r; K.life = hash(i, j, S + 5); K.turn = hash(i, j, S + 6); K.up = hash(i, j, S + 7) * 2 - 1; } return K; }
+  pieceAt(x, z) { const c = this.piece, s = this.seed * 0.7, u = x / c + 0.42 * sin((z / c) * 1.7 + s), v = z / c + 0.42 * sin((x / c) * 1.9 + s * 1.3), i = floor(u), j = floor(v), key = (i + 512) * 1024 + j + 512, t = max(0, this.age) / CHAOS.keep; let K = this.cells.get(key); if (!K) { const off = hash(i, j, this.seed + 9); K = { i, j, off, deal: -1, dir: [0, -1, 0], k: 0, up: 0, h: 0 }; this.cells.set(key, K); } return this.dealt(K, t); }
+  dealt(K, t = max(0, this.age) / CHAOS.keep) { const { i, j } = K, deal = floor(t + K.off); if (deal !== K.deal) { K.deal = deal; const S = this.seed * 31 + deal * 7, a = hash(i, j, S + 1) * 2 * PI, y = hash(i, j, S + 2) * 2 - 1, q = sqrt(1 - y * y), g = CHAOS.pull * (0.55 + 0.6 * hash(i, j, S + 3)); K.dir[0] = cos(a) * q * g; K.dir[1] = y * g; K.dir[2] = sin(a) * q * g; const r = hash(i, j, S + 4); K.k = r < 0.5 ? -1.5 + r : 0.5 + r; K.life = hash(i, j, S + 5); K.turn = hash(i, j, S + 6); K.up = hash(i, j, S + 7) * 2 - 1; } return K; }
 }
 
 // The ordinary law, and the law at a point. `out` is reused so nothing is allocated in the inner loops.
 export const ordinary = () => ({ x: 0, y: -1, z: 0, firm: 0, life: 0, press: 0, order: 0, wild: 0, a: 1, by: null, any: false, dg: 0, ds: 0, dt: 0, grip: 0 });
-export function lawAt(patches, x, y, z, out, without = null) {
+export function lawAt(patches, x, y, z, out, without = null, cell = -1) {
   let gx = 0, gy = 0, gz = 0, sx = 0, sy = 0, sz = 0, grip = 0, tx = 0, tz = 0, ty = 0, cx = 0, cy = 0, cz = 0, f = 0, l = 0, pr = 0, ord = 0, wild = 0, any = false; out.by = null;
   for (let i = 0; i < patches.length; i++) {
     const p = patches[i], L = p.laws, h = p.hole, T = p.tear; if (p.w <= 0) continue;
@@ -94,9 +99,9 @@ export function lawAt(patches, x, y, z, out, without = null) {
       const dx = h.x - x, dy = h.y - y, dz = h.z - z, d2 = dx * dx + dy * dy + dz * dz, d = d2 < p.R * p.R ? sqrt(d2) : 1e9; if (d < p.R && d > 1e-3) { any = true; const a = (HOLE.pull * -L.void * p.w * (1 - max(d, h.r) / p.R) ** 1.15) / d, c = (a * HOLE.swirl * d) / (hypot(dx, dz) + 1); sx += dx * a - dz * c; sy += dy * a; sz += dz * a + dx * c; grip += a * d; } }
     if (T && !T.past && !p.ending && without !== "space") { // After has no air. Whatever is near is drawn to the tear
       const dx = T.x - x, dz = T.z - z, over = max(0, y - T.y - T.tall), d2 = dx * dx + dz * dz + over * over, r = p.R; if (d2 < r * r && d2 > 0.04) { any = true; const d = sqrt(d2), a = (TEAR.pull * L.space * p.w * (1 - d / r) ** 0.8) / d; tx += dx * a; tz += dz * a; ty -= over * a; } }
-    const w = p.weight(x, y, z); if (w <= 0) continue; any = true; const q = p.q;
+    const G = cell < 0 ? null : p.grid; let w = 0, q = 1, e9 = 0; if (G) { const i = (cell % GRID) - G.x0, j = ((cell / GRID) | 0) - G.z0; if (i < 0 || j < 0 || i >= G.nx || j >= G.nz) continue; e9 = j * G.nx + i; q = G.q[e9]; if (q >= 1) continue; w = p.height(q, y); } else { w = p.weight(x, y, z); q = p.q; } if (w <= 0) continue; any = true;
     // Chaos: each piece deals its own hand. On its own it deals a pull. With another law, it deals out that one, more or less of it, or the other way up.
-    let g = 1, c = L.chaos ? (L.chaos > 0 ? L.chaos : -L.chaos * smooth(CHAOS.calm, CHAOS.calm + 0.08, q) * 0.8) : 0, K = null; if (without === "chaos") c = 0; else if (L.chaos) { if (L.chaos < 0) { const o = -L.chaos * w * (1 - smooth(CHAOS.calm - 0.05, CHAOS.calm + 0.02, q)); if (o > ord) { ord = o; out.a = p.step6; out.by = p; } } if (c > 0.02) { K = p.pieceAt(x, z); const v = w * min(1, c); wild = max(wild, v); if (p.alone || L.chaos < 0) { cx += K.dir[0] * v; cy += (K.dir[1] + 1) * v; cz += K.dir[2] * v; if (p.alone && L.chaos > 0) l += (K.life > 0.8 ? 1.2 : K.life < 0.14 ? -1.2 : 0) * v; } else g = K.k; } }
+    let g = 1, c = L.chaos ? (L.chaos > 0 ? L.chaos : -L.chaos * smooth(CHAOS.calm, CHAOS.calm + 0.08, q) * 0.8) : 0, K = null; if (without === "chaos") c = 0; else if (L.chaos) { if (L.chaos < 0) { const o = -L.chaos * w * (1 - smooth(CHAOS.calm - 0.05, CHAOS.calm + 0.02, q)); if (o > ord) { ord = o; out.a = p.step6; out.by = p; } } if (c > 0.02) { K = G ? p.dealt(G.K[e9]) : p.pieceAt(x, z); const v = w * min(1, c); wild = max(wild, v); if (p.alone || L.chaos < 0) { cx += K.dir[0] * v; cy += (K.dir[1] + 1) * v; cz += K.dir[2] * v; if (p.alone && L.chaos > 0) l += (K.life > 0.8 ? 1.2 : K.life < 0.14 ? -1.2 : 0) * v; } else g = K.k; } }
     if (L.gravity && without !== "gravity") { const e = K && g !== 1 ? 1 : 0, P = p.pull; if (e) { gx += w * K.dir[0]; gy += w * (K.dir[1] + 1); gz += w * K.dir[2]; } else { gx += w * P[0]; gy += w * P[1]; gz += w * P[2]; } } if (p.turn && L.gravity && without !== "gravity") { const dx = x - p.x, dz = z - p.z, d = hypot(dx, dz) || 1; gx += (-dz / d) * p.turn * 0.7 * w; gz += (dx / d) * p.turn * 0.7 * w; }
     if (L.void > 0 && without !== "void") { let dx = x - p.x, dz = z - p.z; if (p.long) { const u = clamp((dx * p.seg[0] + dz * p.seg[1]) / p.long, 0, 1); dx -= p.seg[0] * u; dz -= p.seg[1] * u; } const d = hypot(dx, dz) || 1e-3, a = (HOLE.push * L.void * g * w * min(1, d / (0.1 * p.R))) / d; sx += dx * a; sz += dz * a; }
     if (L.stone && without !== "stone") f += w * L.stone * g; if (L.life && without !== "life") l += w * L.life * g; if (L.pressure && without !== "pressure") pr += w * L.pressure;

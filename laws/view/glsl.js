@@ -1,5 +1,5 @@
 // glsl.js — what every surface in the valley shares: the light, the haze, the law, and the drawn sigil.
-import * as THREE from "three"; import { N, HALF } from "../land.js"; import { EDGE, CROWN } from "../law.js";
+import * as THREE from "three"; import { N, HALF } from "../land.js"; import { EDGE, CROWN } from "../law.js"; import { LAW } from "../lexicon.js";
 export const PATCHES = 8, SIGILS = 3;
 const v3 = (n = 1) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0));
 // One set of uniforms, shared by reference by every material.
@@ -8,15 +8,16 @@ export const U = {
   uSun: { value: new THREE.Vector3(0.36, 0.25, -0.9).normalize() }, uSunC: { value: new THREE.Color(5.0, 2.95, 1.5) }, uAmb: { value: new THREE.Color(0.26, 0.38, 0.64) }, uLow: { value: new THREE.Color(0.20, 0.15, 0.13) },
   uNoise: { value: null }, uSky: { value: null }, uShade: { value: null }, uShadeM: { value: new THREE.Matrix4() }, uShadeOn: { value: 1 },
   uA0: { value: null }, uA1: { value: null }, uB: { value: null }, uC: { value: null },
-  uP: { value: v3(PATCHES) }, uPm: { value: v3(PATCHES) }, uPs: { value: v3(PATCHES) }, uPl: { value: v3(PATCHES) }, uPn: { value: 0 }, // place; shape; strip and height; laws
+  uP: { value: v3(PATCHES) }, uPm: { value: v3(PATCHES) }, uPs: { value: v3(PATCHES) }, uPl: { value: v3(PATCHES) }, uPk: { value: v3(PATCHES) }, uPn: { value: 0 }, uEra: { value: 0 }, uWave: { value: new THREE.Vector4(0, 0, 0, 0) }, // place; shape; strip and height; laws
   uBend: { value: v3(3) }, uSig: { value: Array.from({ length: SIGILS }, () => null) }, uSigP: { value: v3(SIGILS) }, uSigC: { value: v3(SIGILS) }, uSigK: { value: v3(SIGILS) },
   uGlow: { value: v3(4) }, uGlowC: { value: v3(4) },
 };
-export const HUE = { gravity: [0.42, 0.40, 1.0], force: [1.0, 0.60, 0.24], bloom: [0.42, 1.0, 0.42], span: [0.92, 0.34, 0.95] };
+export const HUE = { gravity: [0.42, 0.40, 1.0], force: [1.0, 0.60, 0.24], bloom: [0.42, 1.0, 0.42], rime: [1.0, 0.22, 0.12], lumen: [0.92, 0.34, 0.95], span: [0.30, 0.88, 1.0], silk: [1.0, 0.94, 0.36] };
+for (const [core, law] of Object.entries(LAW)) HUE[law] = HUE[core]; // by law as well as by core
 export const LIB = /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2D;
-uniform float uT, uMix, uShadeOn; uniform int uPass, uPn; uniform vec3 uEye, uSun, uSunC, uAmb, uLow; uniform sampler2D uNoise, uSky, uShade, uA0, uA1, uB, uC; uniform mat4 uShadeM;
-uniform vec4 uP[${PATCHES}], uPm[${PATCHES}], uPs[${PATCHES}], uPl[${PATCHES}], uBend[3], uSigP[${SIGILS}], uSigC[${SIGILS}], uSigK[${SIGILS}], uGlow[4], uGlowC[4]; uniform sampler2D uSig[${SIGILS}];
+uniform float uT, uMix, uShadeOn, uEra; uniform vec4 uWave; uniform int uPass, uPn; uniform vec3 uEye, uSun, uSunC, uAmb, uLow; uniform sampler2D uNoise, uSky, uShade, uA0, uA1, uB, uC; uniform mat4 uShadeM;
+uniform vec4 uP[${PATCHES}], uPm[${PATCHES}], uPs[${PATCHES}], uPl[${PATCHES}], uPk[${PATCHES}], uBend[3], uSigP[${SIGILS}], uSigC[${SIGILS}], uSigK[${SIGILS}], uGlow[4], uGlowC[4]; uniform sampler2D uSig[${SIGILS}];
 const float N = ${N}., HALF = ${HALF}.;
 float sat(float x){ return clamp(x, 0., 1.); }
 float hash1(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -31,14 +32,22 @@ vec3 bend(vec3 p){ for (int i = 0; i < 3; i++) { vec4 b = uBend[i]; if (b.w == 0
 vec2 round2(vec3 d){ return vec2(atan(d.x, -d.z) / 6.2831853 + .5, asin(clamp(d.y, -1., 1.)) / 3.14159265 + .5); }
 vec3 sky(vec3 d){ return textureLod(uSky, round2(d), 0.).rgb; }
 float shade(vec3 p, vec3 n){ if (uShadeOn < .5) return 1.; vec4 s = uShadeM * vec4(p + n * .35, 1.); vec3 q = s.xyz * .5 + .5; if (any(lessThan(q.xy, vec2(.002))) || any(greaterThan(q.xy, vec2(.998)))) return 1.; vec2 z = vec2(textureSize(uShade, 0)), f = q.xy * z - .5; ivec2 i = ivec2(floor(f)); f = fract(f); float t = 0.; float b = .0011; mat4 w = mat4(0.); for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) w[y][x] = texelFetch(uShade, i + ivec2(x - 1, y - 1), 0).r < q.z - b ? 0. : 1.; for (int y = 0; y < 4; y++) { float wy = y == 0 ? 1. - f.y : y == 3 ? f.y : 1.; t += wy * (w[y][0] * (1. - f.x) + w[y][1] + w[y][2] + w[y][3] * f.x); } return t / 9.; }
-vec3 hazeC(vec3 d){ float s = max(0., dot(d, uSun)); return mix(vec3(.15, .19, .30), vec3(.46, .30, .24), .28 + .42 * s) + vec3(1.5, .72, .28) * pow(s, 10.) * .42 + vec3(1., .6, .3) * pow(s, 90.) * .6; }
-vec3 air(vec3 c, vec3 p){ vec3 d = p - uEye; float l = length(d); d /= l; float h = exp(-max(0., min(p.y, uEye.y)) * .006), a = 1. - exp(-l * .00125 * h - max(0., l - 150.) * .0005); return mix(c, hazeC(d), a); }
+vec3 hazeC(vec3 d){ if (uEra > .5) return vec3(.030, .012, .016) + vec3(.55, .07, .03) * pow(max(0., dot(d, uSun)), 5.); if (uEra < -.5) { float g = max(0., dot(d, uSun)); return mix(vec3(.20, .36, .42), vec3(.80, .66, .42), .22 + .5 * g) + vec3(1.6, 1.1, .5) * pow(g, 8.) * .5; } float s = max(0., dot(d, uSun)); return mix(vec3(.15, .19, .30), vec3(.46, .30, .24), .28 + .42 * s) + vec3(1.5, .72, .28) * pow(s, 10.) * .42 + vec3(1., .6, .3) * pow(s, 90.) * .6; }
+vec3 air(vec3 c, vec3 p){ vec3 d = p - uEye; float l = length(d); d /= l; float h = exp(-max(0., min(p.y, uEye.y)) * .006), a = uEra > .5 ? 1. - exp(-l * .00012) : 1. - exp(-l * .00125 * h - max(0., l - 150.) * .0005); return mix(c, hazeC(d), a); }
 vec3 glows(vec3 p, vec3 n){ vec3 s = vec3(0.); for (int i = 0; i < 4; i++) { if (uGlow[i].w <= 0.) continue; vec3 d = uGlow[i].xyz - p; float l = length(d); s += uGlowC[i].rgb * uGlow[i].w * (.35 + .65 * max(0., dot(n, d / l))) / (1. + l * l * uGlowC[i].w); } return s; }
 vec3 light(vec3 p, vec3 n, float sh, float ao){ float up = n.y * .5 + .5; return uSunC * max(0., dot(n, uSun)) * sh + mix(uLow, uAmb, up) * ao + hazeC(normalize(vec3(n.x, .1, n.z))) * .16 * ao + glows(p, n); }
 // what you drew, written on the land at the size it reaches. Red: in what order. Alpha: the line.
 vec4 sigil(vec2 p){ vec4 o = vec4(0.);
   ${Array.from({ length: SIGILS }, (_, i) => `{ vec4 k = uSigK[${i}]; if (k.x > 0.) { vec2 d = (p - uSigP[${i}].xy) / uSigP[${i}].z; float c = cos(uSigP[${i}].w), s = sin(uSigP[${i}].w); vec2 u = vec2(d.x * c + d.y * s, d.x * s - d.y * c) * .26 + .5; if (all(greaterThan(u, vec2(0.))) && all(lessThan(u, vec2(1.)))) { vec4 t = textureLod(uSig[${i}], u, 0.); float wr = smoothstep(k.y + .02, k.y - .02, t.r), tip = smoothstep(.09, .0, k.y - t.r) * wr; float a = t.a * wr * k.x; o.rgb += uSigC[${i}].rgb * a * (1. + 5. * tip * step(k.y, 1.05)); o.a = max(o.a, a); } } }`).join("\n  ")}
   return o; }
+// The six-sided lattice, as law.js has it: the nearest place in it, and how far from the join.
+vec3 hexCell(vec2 p, float a){ float h = a * .8660254, j = floor(p.y / h + .5), best = 1e9; vec2 n = vec2(0.); for (float e = -1.; e <= 1.; e++) { float J = j + e, off = mod(J, 2.) * .5, i = floor(p.x / a - off + .5); vec2 c = vec2((i + off) * a, J * h); float d = dot(p - c, p - c); if (d < best) { best = d; n = c; } } vec2 d = abs(p - n); return vec3(n, a * .5 - max(d.x, d.x * .5 + d.y * .8660254)); }
+// Chaos on a surface: crooked pieces with light in the cracks, each with its own idea of colour. Lowered, straight joins.
+vec3 chaos(vec3 p, vec3 c, float ny){ for (int i = 0; i < ${PATCHES}; i++) { if (i >= uPn) break; vec4 k = uPk[i]; if (k.z == 0.) continue; float w = uP[i].w, q = reach(i, p.xz); if (q > 1. || p.y > topOf(i, q) + 1.) continue; float wild = (k.z > 0. ? 1. : smoothstep(.76, .84, q)) * w * smoothstep(1., .96, q); vec3 h = vec3(1., .94, .36);
+  if (wild > .01) { vec2 g = vec2(p.x / k.x + .42 * sin(p.z / k.x * 1.7 + k.y), p.z / k.x + .42 * sin(p.x / k.x * 1.9 + k.y * 1.3)), f = fract(g), id = floor(g); float e = min(min(f.x, 1. - f.x), min(f.y, 1. - f.y)) * k.x, z = hash1(id + floor(uT * .37 + hash1(id)) * 7.), z2 = hash1(id + 3.7); vec3 o = z < .25 ? c.gbr : z < .5 ? c.brg : z < .7 ? c.rgb * vec3(1.5, .7, .6) : c.rgb * vec3(.6, .8, 1.5); c = mix(c, o * (.6 + .9 * z2), .72 * wild); c += mix(h, vec3(.4, .7, 1.4), z2) * (exp(-e * 7.) * 2.4 * (.35 + .65 * ny) + exp(-e * 1.1) * .10) * wild * (.55 + .45 * sin(uT * (2. + 5. * z) + z2 * 40.)); }
+  if (k.z < 0.) { float o = (1. - smoothstep(.72, .78, q)) * w; vec3 x = hexCell(p.xz, k.w); float t = hash1(x.xy); c = mix(c, vec3(dot(c, vec3(.3, .55, .15))) * vec3(1.02, 1.0, .94) * (.82 + .36 * t), .55 * o); c *= 1. - .55 * o * smoothstep(.32, .0, x.z); c += h * o * (exp(-abs(x.z - .06) * 16.) * .34 * smoothstep(.55, .95, ny) + .05 * smoothstep(.94, 1., sin(uT * 1.1 - length(x.xy - uP[i].xy) * .35))); } } return c; }
+// the front of something that has always been here, arriving
+vec3 wave(vec3 p){ if (uWave.w <= 0.) return vec3(0.); float d = abs(length(p.xz - uWave.xy) - uWave.z); return vec3(.55, 1.3, 1.6) * (exp(-d * 1.6) * 2.6 + exp(-d * .3) * .35) * uWave.w; }
 // the edge of a law, where it meets a surface
 vec3 border(vec3 p){ vec3 s = vec3(0.); for (int i = 0; i < ${PATCHES}; i++) { if (i >= uPn) break; float w = uPm[i].x == 0. ? 0. : uP[i].w; if (w <= 0.) continue; float q = reach(i, p.xz); if (q > 1.06 || p.y > topOf(i, q) + 1.) continue; float R = 1. / max(length(uPm[i].xy), 1e-4), e = abs(q - .985) * R; s += hue(i) * w * (exp(-e * 2.2) * 1.5 + exp(-e * .45) * .16 + .02); } return s; }
 `;
