@@ -172,3 +172,11 @@ pass  Ranks, then a crater under them
       measured: was ranked, held -0.029, after -5.301   [1.7 s]
 
 13 of 14
+
+What the one miss was:
+
+  The Warden and Pressure. It did refuse the blast. But the ground was blown out from under it, and the check measured
+      its height above the ground, so dropping into the crater counted as being thrown 3.9 m up. The check now measures
+      from where it stood: 1.4 m, which is the ground swelling under it before the burst. Nothing in the engine changed.
+
+This set is spent now, and only good for catching regressions.

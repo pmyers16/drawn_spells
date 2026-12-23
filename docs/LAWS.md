@@ -4,7 +4,7 @@ An engine whose physics can be broken, on the branch `architects-laws`, in the f
 
 Play it: `cd laws && python3 -m http.server`, then open the address it prints. It loads three.js and one font from the web.
 
-![Stone raised: a mountain behind the lake. Stone lowered: a crater. Space torn: a hole swallowing the lake. Two holes: the lake pouring out of the second. Space raised: the lake pushed apart. Gravity lowered: the lake rising. A forest with Gravity and Stone lowered behind it. Ravyn after too many laws](figures/laws.jpg)
+![Pressure raised under the lake: the lake goes up in one piece, and the old volcano wakes. Space lowered: a tear into Before, with an Architect at work in the old sea. Space raised: a tear into After, and the last figure. Chaos raised: every piece its own law. Chaos lowered: columns, and water in a grid. Gravity lowered with Void raised: the lake flung out to the rim. Stone raised with Space lowered: a mountain that was always there. Pressure lowered: the lake boiled into cloud, and magma set as floating rock](figures/laws.jpg)
 
 ## Why
 
@@ -12,28 +12,58 @@ Every earlier version cast spells *inside* physics. Gravity was 9.81, and a grav
 
 ## The rule
 
-Every point in the valley has its own answer to four questions.
+Every point in the valley has its own answer to seven questions.
 
 | Core | The question | Raised | Lowered (an arrow pointing in) |
 |---|---|---|---|
-| **Gravity** | Which way is down, and how strongly? | Three times the weight. Land packs down, flyers fall | Up is down. Water and loose earth rise |
-| **Stone** | How high does the land stand? | A mountain grows, and throws off whatever stands on it | The ground falls away into a crater. Stone things come apart |
-| **Life** | How readily does life spread? | Barren ground turns to forest | Forest and flesh turn to dust |
-| **Space** | How close together are things? | Everything is pushed apart. Water parts | A hole opens and swallows what's near |
+| **Gravity** (a spiral) | Which way is down, and how strongly? | Three times the weight. Land packs down, flyers fall | Up is down. Water and loose earth rise |
+| **Stone** (any closed shape) | How high does the land stand? | A mountain grows, and throws off whatever stands on it | The ground falls away into a crater. Stone things come apart |
+| **Life** (a stem through a cup) | How readily does life spread? | Barren ground turns to forest | Forest and flesh turn to dust |
+| **Pressure** (a six-point star) | How hard does everything push outward? | It builds underground, then bursts: a blast, a geyser or an eruption | No air. Water boils cold, flyers drop, magma froths into floating rock. When the air comes back, everything is thrown to the middle |
+| **Void** (a circle with a dot) | How much nothing lies between things? | Everything is pushed apart. Water parts | Everything falls to one point: a hole |
+| **Space** (two joined loops) | Which age does this place belong to? | A tear into After. What it pulls in skips ahead | A tear into Before. The old sea pours out. What falls in has been here ever since |
+| **Chaos** (a line that crosses itself) | How far are things from order? | Every piece of the place gets a law of its own | Perfect order, and all the disorder driven out to the rim |
 
-Stone and Life leave their mark: a mountain, a crater or a forest is still there when the law ends. Gravity and Space let go.
+Stone, Life, Pressure and Chaos leave their mark when the law ends. Gravity and Void let go. The sea that comes through a tear stays.
 
-**A hole keeps what it takes.** When it closes, it throws everything back out. If a second hole opens while the first is still open, whatever the first takes comes out of the second. Ravyn herself is never taken.
-
-| Rings | Mountain | Crater | Hole hangs at |
-|---|---|---|---|
-| One | 11 m high | 6 m deep | 4 m |
-| Two | 27 m | 15 m | 10 m |
-| Three | 58 m | 31 m | 24 m |
+| Rings | Mountain | Crater | Hole hangs at | Pressure reaches down | A tear stands | After is |
+|---|---|---|---|---|---|---|
+| One | 11 m high | 6 m deep | 4 m | 9 m | 12 m tall | 6 s ahead |
+| Two | 27 m | 15 m | 10 m | 24 m | 32 m | 9 s |
+| Three | 58 m | 31 m | 24 m | 60 m | 60 m | 12 s |
 
 Those are full strength. A weak or shaky sigil does less.
 
 What's written down is how each *material* answers each law. No spell is written down anywhere. `world.js` turns a sigil into patches of changed law, and that's the last anything hears of the sigil.
+
+### Pressure
+
+The dark mountain is a dormant volcano. Magma lies 6 m under the floor of its crater, and 46 m under the plain. A crater brings the magma nearer, so two rings that only blast the plain will erupt from the bottom of a deep crater. Lava runs downhill, burns what it covers, and cools into new rock. Water sets it at once and goes up as steam.
+
+It bursts where you put it, and also anywhere inside the law where the rock is thin enough.
+
+### Void
+
+This is what used to be called Space. A hole keeps what it takes and throws it all back out when it closes. If a second hole opens while the first is still open, whatever the first takes comes out of the second. Ravyn is never taken.
+
+### Space
+
+A tear is the same valley, from the same spot, in another age. It has no side: it faces you from wherever you look.
+
+- **Before.** The great ring is whole and lit, the lake is a sea 17 m higher, the volcano is burning, and the Architects are there.
+- **After.** No water, no air, a swollen red sun, the ring fallen. One figure is left, and it has Ravyn's outline. That's a guess about her story. It's easy to take out.
+
+**With a second core, Space says when that law happens.** Lowered, it was cast ages ago, so what you see is what ages leave: a mountain is worn and wooded, a crater is a lake, a forest is full grown, islands have hung for so long that trees cover them. It appears without throwing anyone, because it was always there. Raised, the other law hasn't arrived yet. When it does, it comes all at once.
+
+Ideas taken from elsewhere: one place at two times, from *Titanfall 2* ("Effect and Cause") and *Dishonored 2* ("A Crack in the Slab"). A window cut between worlds that lets things leak through, from *The Subtle Knife*.
+
+### Chaos
+
+**Raised,** the place breaks into crooked pieces. Each is dealt a pull in some direction, a jump or a drop, and sometimes life or dust. After 2.7 seconds it's dealt another hand. Now and then a piece forgets what it's made of, and lake turns to stone or stone to lake. The deal comes from your drawing. The same drawing deals the same hands every time, and a slightly different one deals others.
+
+**Lowered,** ground settles into six-sided columns, water hangs in a grid, trees stand in rows, and whatever walks there locks into rank. A real fridge has to put its heat somewhere, and so does this: the outer quarter is pure disorder.
+
+**With a second core, Chaos says how evenly that law falls.** Raised, the other law goes its own way in every piece. Lowered, it keeps to columns and steps.
 
 ## Broken, but predictable
 
@@ -50,17 +80,17 @@ They work on any law, and are handled once.
 | Mark | Meaning here |
 |---|---|
 | Rings | Reach. One is a few metres, two the field, three the valley. The printed ring counts as the first |
-| Arrow in | The law goes down instead of up |
+| Arrow in | That law goes down instead of up. With two cores, it lowers the one it points at. Two arrows, or one from above or below, lower both |
 | Square | It stays until you let it go. Three at most. A mountain or crater keeps growing, slowly, to twice its size |
 | Arrow out | The changed place travels to where you tap. With Stone it leaves a range of hills |
 | Arrow out and a square | It stays with whatever is nearest |
-| Long line | A road from you to where you tap. Space raised makes a dry road through water. Space torn makes two joined holes |
+| Long line | A road from you to where you tap. Void raised makes a dry road through water. Void lowered makes two joined holes |
 | Ticks, dots, bar, curl, line underneath, gap | Splits, repeats, a wall, lasts, waits, leaks |
 | A lean | Down leans with it, twice as far |
 
 **Tap something in the sky** and the law reaches up to it.
 
-**Two cores** break both laws in the same place. Gravity and Stone, both lowered, tear up a hillside and leave it in the sky, because Stone comes back a moment before Gravity does.
+**Two cores** break both laws in the same place, and each can go its own way. Gravity lowered with Void raised flings things about twice as far as Void alone. Gravity and Stone, both lowered, tear up a hillside and leave it in the sky, because Stone comes back a moment before Gravity does.
 
 ## What nobody wrote
 
@@ -72,19 +102,25 @@ They work on any law, and are handled once.
 - **A crater in the top of a mountain** is a volcano's shape: a peak with a bowl in it.
 - **A mountain under a lake** comes up through it, and the water runs off. **A crater beside a lake** fills from it.
 - **A mountain under a forest** carries the forest up.
-- **Space raised in a hanging lake** opens it up, just as it does on the ground.
+- **Void raised in a hanging lake** opens it up, just as it does on the ground.
 - **Roots hold.** What Life has rooted stays put under a hole. What isn't rooted goes in.
 - **Raised Gravity slows a hole but doesn't stop it.** The lake heaps up underneath and about half still goes in. I'd predicted that none would.
+- **An eruption where Gravity is lowered** hangs its lava at the edge of the law, where it cools into rock.
+- **A hole over an eruption** swallows the lava, and throws it out when it closes.
+- **Send something ahead, then dig a crater where it stood.** It comes back in mid-air, and falls.
+- **Order over a hanging lake** keeps it in the sky after Gravity is back.
+- **Raised and lowered Pressure** in the same place cancel, and nothing bursts.
+- **The old sea over fresh lava** sets it hard and fills the air with steam.
 
 ## Combat
 
-There's no damage number. The changed world does the harm: things are thrown and fall, are swallowed and spat out, are rooted, turn to dust, come apart, or are under a hillside when it comes down. The dummies differ only by what they're made of.
+There's no damage number. The changed world does the harm: things are thrown and fall, are swallowed and spat out, are rooted, burn, turn to dust, come apart, lock in place, skip ahead, turn out to have been statues all along, or are under a hillside when it comes down. The dummies differ only by what they're made of.
 
 | Dummy | So |
 |---|---|
-| Walker | Flesh. Life roots it or turns it to dust. A mountain throws it, and the fall can break it |
+| Walker | Flesh. Life roots it or turns it to dust. Lava burns it. With no air it drops, and gets up when the air is back. A mountain throws it, and the fall can break it |
 | Brute | Stone. Slow to rise, and it comes apart where Stone is lowered |
-| Flyer | Holds itself up against ordinary weight, and no more |
+| Flyer | Holds itself up against ordinary weight, and no more. It needs air |
 | Warden | Refuses whichever law presses on it hardest. It can refuse one, not two. It glows the colour of the one it's refusing |
 
 They don't fight back yet.
@@ -101,6 +137,9 @@ Her dress, hair and sleeves follow the law where she stands, so a change of grav
 | Stone | Her skin splits into facets along the tattoos, with light in the seams |
 | Life | Things grow from her that aren't hers |
 | Space | Parts of her no longer line up |
+| Pressure | Something red-hot moves under her skin |
+| Void | Holes open in her, with stars in them |
+| Chaos | Her tattoos won't stay where they were drawn |
 
 Her tattoos spread with all of it. It never comes back, short of starting over. So far it only shows: it doesn't change what she can do.
 
@@ -108,39 +147,36 @@ Her tattoos spread with all of it. It never comes back, short of starting over. 
 
 - **WebGL 2, not WebGPU.** The whole simulation runs on the processor instead of the graphics card. It's fast enough for one valley, it gives the same answer every time, and it can be tested without a screen. WebGPU would be the way to more water or a bigger valley.
 - **No Rapier.** I'd planned to keep it for solid things. Round bodies against land that changes shape every step turned out simpler to write than to rebuild its ground each time. It also let holes take solid things directly.
-- **Stone and Space were rebuilt.** At first Stone was how tightly matter holds, and Space was how far apart places are. Both worked, and neither could be read: nobody would guess that Stone freezes a lake, or what a stretched mile looks like. Now the name tells you the effect. What was lost: water that sets hard in the air, and anything sealed in the ground.
+- **Stone and Void were rebuilt.** At first Stone was how tightly matter holds, and Void (then called Space) was how far apart places are. Both worked, and neither could be read: nobody would guess that Stone freezes a lake, or what a stretched mile looks like. Now the name tells you the effect. What was lost: water that sets hard in the air, and anything sealed in the ground.
+- **Three symbols changed meaning.** The star was Water, the circle with a dot was Light, and the crossing line was Silk. None of them had a law here. Fire, Air and Lightning still don't.
 - **Islands** are their own pieces cut out of the land, so the ground can stay a simple grid.
 
 ## Checks
 
-`node tests/run.js A`, `S` or `B`, `node tests/read.js` and `node tests/stress.js`. Every check draws a sigil, reads it with the same reader that reads a hand, casts it, and measures the valley.
+`node tests/run.js A`, `S`, `B` or `C`, `node tests/read.js` and `node tests/stress.js`. Every check draws a sigil, reads it with the same reader that reads a hand, casts it, and measures the valley.
 
 | Check | Result |
 |---|---|
-| Fourteen single laws, tuned against | 14 of 14 |
-| **Second held-out set:** twelve combinations with the new Stone and Space, written before they were built, run once | **9 of 12** |
-| The same twelve after two fixes and one longer check | 11 of 12 |
-| First held-out set, from before the rebuild, run once | 12 of 14, honestly counted |
-| The six of those that still apply | 6 of 6 |
-| Random sigils cast on top of each other: crashes, bad numbers, lost water, stuck laws | None in 28 runs of six casts |
-| Built sigils read back | 1,152 of 1,158 |
-| Whole sigils drawn by a shaky simulated pointer, at three screen sizes | 48 of 48 |
+| Thirty-one single laws and pairs, tuned against | 31 of 31 |
+| **Third held-out set:** fourteen combinations of the new laws, written before they were built, run once | **13 of 14** |
+| Second held-out set (the new Stone and Void), run once | 9 of 12 |
+| First held-out set, run once | 12 of 14, honestly counted |
+| The spent sets now | 14 of 14, 11 of 12, and 6 of the 6 that still apply |
+| Random sigils of all seven laws cast on top of each other: crashes, bad numbers, stuck laws | None in 24 runs of six casts |
+| Built sigils read back, with every pairing and direction | 5,045 of 5,051 |
+| Whole sigils drawn by a shaky simulated pointer, at three screen sizes | 104 of 105 |
 
-The three misses, in `tests/HELD_OUT_RESULT.txt`:
-
-- **A two-ring hole over the lake took almost nothing.** A fault. The lake piled up over the hole and drowned it. Fixed.
-- **Space raised under a hanging lake didn't reach it.** A fault. The law's ceiling was lower than the lake. Fixed: a law cast at something in the sky reaches it.
-- **A walker thrown by a mountain** was still falling when the check stopped looking. It does break when it lands. The check now waits two seconds longer.
-
-The one still marked as a miss is a prediction that was wrong, not a fault: raised Gravity doesn't stop a hole.
+The one miss in the third set was the check, not the engine. The Warden refused the blast, but the ground was blown out from under it, and the check measured its height above the ground. All of it is in `tests/HELD_OUT_RESULT.txt`.
 
 One author wrote both the predictions and the engine, so this is weaker evidence than it looks. The real test is someone else saying what a sigil will do before they cast it.
 
 ## Limits
 
-- **Not run on a real graphics card, an iPad or a phone.** It was checked in desktop Chrome with software rendering, where it's far too slow to judge speed. One step of the world, 30 times a second, typically takes 5 to 13 ms on the test machine. The heaviest pile of random three-ring casts took about 20 ms typically and 75 ms at worst, which would show as a stutter. The picture gets coarser by itself if frames run slow.
-- **The six misread sigils** are all Stone with Space inside a leaning square with three rings.
-- **Six cores have no law yet:** Fire, Water, Air, Lightning, Light and Silk. The page says so.
+- **Not run on a real graphics card, an iPad or a phone.** It was checked in desktop Chrome with software rendering, where it's far too slow to judge speed. One step of the world, 30 times a second, has 33 ms. A three-ring law typically takes 4 to 16 ms of it on the test machine. Chaos is the heaviest. The moment something bursts can take 70 ms, and several three-ring laws at once can run over, which would show as a stutter. The picture gets coarser by itself if frames run slow.
+- **The six misread sigils** are all Stone with Space inside a leaning square with three rings. The one misread hand-drawn one was a small Life taken for Fire at phone size.
+- **Three cores have no law yet:** Fire, Air and Lightning. The page says so.
+- **You can't go through a tear,** and nothing lives on the other side but scenery. What you do to Before shows up here, but you can't aim at it through the tear.
+- **Water isn't conserved any more,** on purpose: the old sea adds to it, and Chaos turns it to stone.
 - **You can't stand on an island,** and water passes through them.
 - **Water in the air is about 24,000 parcels** at most. More than that waits its turn on the ground.
 - **At most 150 pieces of land** are in the air at once.
@@ -151,8 +187,9 @@ One author wrote both the predictions and the engine, so this is weaker evidence
 | File | Role |
 |---|---|
 | `law.js` | The law at a point, and the patches that change it |
-| `land.js`, `flight.js`, `bodies.js` | Ground, lake and life; matter in the air; torn land and dummies |
+| `land.js`, `flight.js`, `bodies.js` | Ground, lake, lava and life; matter in the air; torn land and dummies |
+| `pressure.js`, `tear.js` | Eruptions, geysers and implosions; tears in time, and what ages leave |
 | `world.js` | A sigil becomes patches; everything steps |
-| `view/` | Light, valley, sky, water in the air, trees, holes, Ravyn |
+| `view/` | Light, valley, sky, water in the air, trees, holes, tears and the other ages, Ravyn |
 | `marks.js`, `spell.js`, `flaws.js`, `plan.js`, `glyphs.js`, `drawings.js` | The reader, from `grammar/`. Only the ring count and the wording changed |
 | `app.js`, `sound.js`, `index.html`, `style.css` | The page |
