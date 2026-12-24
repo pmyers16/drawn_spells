@@ -6,7 +6,7 @@
 //
 // The method is "position based fluids" (Macklin and Mueller, 2013), with solids filled in as fixed drops.
 const { max, min, sqrt, floor, ceil, PI } = Math;
-export const GAP = 0.35, REACH = GAP * 2.05, ROOM = GAP ** 3, SPARE = 0.07; // metres between drops, how far one feels another, cubic metres each holds
+export const GAP = 0.3, REACH = GAP * 2.05, ROOM = GAP ** 3, SPARE = 0.07; // metres between drops, how far one feels another, cubic metres each holds
 const H = REACH, H2 = H * H, POLY = 315 / (64 * PI * H ** 9), SPIKY = 45 / (PI * H ** 6);
 const near = (r2) => { const k = H2 - r2; return POLY * k * k * k; };
 // how full a drop's surroundings are when it's packed as it should be
@@ -73,8 +73,8 @@ export class Water {
     if (boxes.length) { for (let i = 0; i < n; i++) { const i3 = i * 3; for (let q = from[i], last = -1; q < from[i + 1]; q++) { if (A[q] < n) continue; const k = which[A[q] - n]; if (k === last) continue; last = k; const b = boxes[k], at = boxes[k + 1], h = b.s / 2, d = [x[i3] - at[0], x[i3 + 1] - at[1], x[i3 + 2] - at[2]]; if (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] > 3 * h * h) continue; const l = world.back(boxes[k + 2], d); let a = 0, deep = Infinity; for (let e = 0; e < 3; e++) { const g = h - Math.abs(l[e]); if (g < deep) { deep = g; a = e; } } if (deep <= 0) continue; const o = [0, 0, 0]; o[a] = (l[a] < 0 ? -1 : 1) * deep; const w = world.turn(boxes[k + 2], o), f = m[i] / dt; for (let e = 0; e < 3; e++) x[i3 + e] += w[e]; world.push(b, [x[i3], x[i3 + 1], x[i3 + 2]], [-w[0] * f, -w[1] * f, -w[2] * f], dt); } } }
     let fast = 0; for (let i = 0; i < n; i++) { const i3 = i * 3; if (x[i3 + 1] < 0.02) x[i3 + 1] = 0.02; for (const a of [0, 2]) x[i3 + a] = max(-side, min(side, x[i3 + a])); for (let a = 0; a < 3; a++) v[i3 + a] = (x[i3 + a] - old[i3 + a]) / dt; fast = max(fast, v[i3] ** 2 + v[i3 + 1] ** 2 + v[i3 + 2] ** 2); }
     // neighbours drag each other along a little. A thick liquid does it more
-    const U = D; U.fill(0); for (let i = 0; i < n; i++) { const c = this.of[this.kind[i]].m.syrup || 0.04; for (let q = from[i]; q < from[i + 1]; q++) { const o = A[q]; if (o >= n) continue; const dx = x[i * 3] - x[o * 3], dy = x[i * 3 + 1] - x[o * 3 + 1], dz = x[i * 3 + 2] - x[o * 3 + 2], r2 = dx * dx + dy * dy + dz * dz; if (r2 >= H2) continue; const k = (c * near(r2)) / FULL, wi = (2 * m[o]) / (m[i] + m[o]); for (let a = 0; a < 3; a++) { const d = (v[o * 3 + a] - v[i * 3 + a]) * k; U[i * 3 + a] += d * wi; U[o * 3 + a] -= d * (2 - wi); } } } for (let i = 0; i < N3; i++) v[i] += U[i];
-    let sum = 0; for (let i = 0; i < N3; i++) sum += v[i] * v[i]; this.mean = sqrt(sum / n); this.fast = sqrt(fast); this.full = full;
+    const U = D, mates = new Uint8Array(n); U.fill(0); for (let i = 0; i < n; i++) { const c = this.of[this.kind[i]].m.syrup || 0.04; for (let q = from[i]; q < from[i + 1]; q++) { const o = A[q]; if (o >= n) continue; const dx = x[i * 3] - x[o * 3], dy = x[i * 3 + 1] - x[o * 3 + 1], dz = x[i * 3 + 2] - x[o * 3 + 2], r2 = dx * dx + dy * dy + dz * dz; if (r2 >= H2) continue; mates[i]++; mates[o]++; const k = (c * near(r2)) / FULL, wi = (2 * m[o]) / (m[i] + m[o]); for (let a = 0; a < 3; a++) { const d = (v[o * 3 + a] - v[i * 3 + a]) * k; U[i * 3 + a] += d * wi; U[o * 3 + a] -= d * (2 - wi); } } } for (let i = 0; i < N3; i++) v[i] += U[i];
+    let sum = 0; for (let i = 0; i < N3; i++) sum += v[i] * v[i]; this.mean = sqrt(sum / n); this.fast = sqrt(fast); this.full = full; this.mates = mates; // how much water each has round it
   }
   meet(n, ns, sx, lo, hi) {
     // sort everything into boxes, so each drop only looks at its neighbours
