@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>The breaking room</title>
-<meta name="claude:search" content="A playable 3D physics test room. You throw boulders at brick walls, pillars, a tower, an ice bridge and a stone golem, and they crack, split and fall where they are weakest. Sliders change how heavy everything is and how strongly it holds together. Includes slow motion, undo and a view that colours each block by strain. Water floods, floats things and leans on dams, and wind goes round what it meets and carries rubble. A stone hall with long shadows.">
+<meta name="claude:search" content="A playable 3D physics test room. You throw boulders at brick walls, pillars, a tower, an ice bridge and a stone golem, and they crack, split and fall where they are weakest. Sliders change how heavy everything is and how strongly it holds together. Includes slow motion, undo and a view that colours each block by strain. Water floods, floats things and leans on dams, and wind goes round what it meets and carries rubble. Timber burns, wet timber won't, and lightning runs through pools. A stone hall.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -12,21 +12,22 @@
 <body>
 <canvas id="room" aria-label="A bare stone hall. Click to throw a boulder where you point"></canvas>
 <div id="load"><p>Opening the room</p></div>
-<header><h1>The breaking room</h1><nav id="scenes" aria-label="What to break"></nav></header>
-<p id="hint">Click or tap anything to throw a boulder at it. Drag to look around, scroll or pinch to come closer.</p>
-<p id="now" aria-live="off"></p>
+<header><h1>The breaking room</h1><nav id="scenes" aria-label="What to break"></nav><div id="row"><p id="hint">Click or tap anything to throw a boulder at it, set it alight or call lightning. Drag to look around, scroll or pinch to come closer.</p><p id="now" aria-live="off"></p></div></header>
 <section id="tray" aria-label="Controls">
 <button id="fold" aria-expanded="true" aria-controls="sets">Controls</button>
 <div id="sets">
-<fieldset><legend>Boulder</legend>
+<fieldset><legend>Your hand</legend>
+<label>Click to <select id="tool"><option value="throw">Throw</option><option value="fire">Set alight</option><option value="bolt">Call lightning</option></select></label>
 <label>Size <output id="sizeOut"></output><input id="size" type="range" min="0.5" max="2.6" step="0.1" value="1.4"></label>
 <label>Speed <output id="speedOut"></output><input id="speed" type="range" min="4" max="45" step="1" value="22"></label>
 <label>Made of <select id="of"></select></label></fieldset>
 <fieldset><legend>Laws</legend>
 <label>Weight <output id="downOut"></output><input id="down" type="range" min="-0.5" max="2" step="0.05" value="1"></label>
 <label>Hold <output id="holdOut"></output><input id="hold" type="range" min="-0.3" max="0.6" step="0.02" value="0"></label>
-<label>Air weight <output id="thickOut"></output><input id="thick" type="range" min="1" max="10" step="0.5" value="1"></label></fieldset>
+<label>Warmth <output id="warmOut"></output><input id="warm" type="range" min="-20" max="600" step="5" value="15"></label>
+<label>Life <output id="growOut"></output><input id="grow" type="range" min="-1" max="1" step="0.1" value="0"></label></fieldset>
 <fieldset><legend>Air</legend>
+<label>Air weight <output id="thickOut"></output><input id="thick" type="range" min="1" max="10" step="0.5" value="1"></label>
 <label>Wind speed <output id="windOut"></output><input id="wind" type="range" min="0" max="120" step="5" value="0"></label>
 <label>Blows <select id="way"><option value="right">Right</option><option value="left">Left</option><option value="away">Away</option><option value="near">At you</option><option value="up">Up</option></select></label>
 <label>Laws apply <select id="where"><option value="all">All over</option><option value="left">Left half</option></select></label></fieldset>

@@ -11,16 +11,23 @@
 //   split    how much a sudden squeeze splits it sideways. High is brittle: ice bursts, iron doesn't
 //   grip     friction; bounce: how much of a hit it gives back
 //   pours    it's a liquid, so none of the numbers about holding together mean anything. syrup: how thick it is
+//   carries  how easily heat runs through it; warms: how much heat a kilogram takes to get one degree hotter
+//   swells   how many degrees hotter than its neighbour it can be before the swelling cracks them apart. Left out: it gives
+//   softens  above this many degrees it starts to lose its strength
+//   burns    at: how hot it must be. gives: joules a kilogram. lasts: seconds for a whole block, when it's going well
+//   melts    at: how hot. takes: joules to melt a kilogram. into: what it turns into
+//   drinks   how much water it can soak up, as a share of its weight
+//   wires    how easily charge runs through it
 //   clear    you can see through it. Only the drawing reads this
 //   look     colour outside, colour where it has broken, roughness. Only the drawing reads this
 export const MATERIALS = {
-  stone:  { heavy: 2500, pull: 4.0e5, slide: 7.0e5, squeeze: 9.0e6, stiff: 7.0e6, tough: 4000, split: 0.05,  grip: 0.70, bounce: 0.05, look: { skin: [0.40, 0.375, 0.35], core: [0.62, 0.585, 0.54], rough: 0.92 } },
-  mortar: { heavy: 1900, pull: 1.6e5, slide: 1.3e5, squeeze: 3.0e6, stiff: 4.0e6, tough: 800, split: 0.05,   grip: 0.75, bounce: 0.02, look: { skin: [0.52, 0.48, 0.42], core: [0.60, 0.56, 0.50], rough: 0.98 } },
-  brick:  { heavy: 1900, pull: 3.0e5, slide: 5.0e5, squeeze: 7.0e6, stiff: 5.0e6, tough: 3000, split: 0.06,  grip: 0.72, bounce: 0.05, look: { skin: [0.45, 0.235, 0.17], core: [0.60, 0.33, 0.24], rough: 0.95 } },
-  clay:   { heavy: 1800, pull: 1.8e5, slide: 2.8e5, squeeze: 2.0e6, stiff: 3.0e6, tough: 1200, split: 0.03,  grip: 0.80, bounce: 0.01, look: { skin: [0.50, 0.30, 0.17], core: [0.62, 0.38, 0.22], rough: 1.0 } },
-  ice:    { heavy: 920,  pull: 1.5e5, slide: 2.4e5, squeeze: 4.0e6, stiff: 8.0e6, tough: 300, split: 0.9,   grip: 0.10, bounce: 0.05, look: { skin: [0.55, 0.72, 0.80], core: [0.80, 0.90, 0.94], rough: 0.18 } },
-  wood:   { heavy: 620,  pull: 1.6e6, slide: 1.2e6, squeeze: 9.0e6, stiff: 5.0e6, tough: 20000, split: 0.02, grip: 0.55, bounce: 0.15, look: { skin: [0.30, 0.19, 0.11], core: [0.62, 0.45, 0.27], rough: 0.85 } },
-  iron:   { heavy: 7800, pull: 3.0e7, slide: 2.4e7, squeeze: 9.0e7, stiff: 40.0e6, tough: 200000, split: 0, grip: 0.50, bounce: 0.12, look: { skin: [0.21, 0.215, 0.23], core: [0.42, 0.43, 0.45], rough: 0.42 } },
-  glass:  { heavy: 2500, pull: 4.0e5, slide: 6.0e5, squeeze: 2.0e7, stiff: 9.0e6, tough: 60, split: 1.6, grip: 0.35, bounce: 0.08, clear: true, look: { skin: [0.50, 0.66, 0.64], core: [0.78, 0.92, 0.90], rough: 0.06 } },
-  water:  { heavy: 1000, pours: true, syrup: 0.04, look: { skin: [0.16, 0.36, 0.40], core: [0.75, 0.88, 0.90], rough: 0.05 } },
+  stone:  { heavy: 2500, pull: 4.0e5, slide: 7.0e5, squeeze: 9.0e6, stiff: 7.0e6, tough: 4000, split: 0.05,  grip: 0.70, bounce: 0.05, carries: 2.5, warms: 850, swells: 420, drinks: 0.02, wires: 2e-5, look: { skin: [0.40, 0.375, 0.35], core: [0.62, 0.585, 0.54], rough: 0.92 } },
+  mortar: { heavy: 1900, pull: 1.6e5, slide: 1.3e5, squeeze: 3.0e6, stiff: 4.0e6, tough: 800, split: 0.05,   grip: 0.75, bounce: 0.02, carries: 1.0, warms: 900, swells: 500, drinks: 0.08, wires: 4e-5, look: { skin: [0.52, 0.48, 0.42], core: [0.60, 0.56, 0.50], rough: 0.98 } },
+  brick:  { heavy: 1900, pull: 3.0e5, slide: 5.0e5, squeeze: 7.0e6, stiff: 5.0e6, tough: 3000, split: 0.06,  grip: 0.72, bounce: 0.05, carries: 0.8, warms: 850, swells: 700, drinks: 0.1, wires: 2e-5, look: { skin: [0.45, 0.235, 0.17], core: [0.60, 0.33, 0.24], rough: 0.95 } },
+  clay:   { heavy: 1800, pull: 1.8e5, slide: 2.8e5, squeeze: 2.0e6, stiff: 3.0e6, tough: 1200, split: 0.03,  grip: 0.80, bounce: 0.01, carries: 1.2, warms: 900, swells: 900, drinks: 0.15, wires: 2e-3, look: { skin: [0.50, 0.30, 0.17], core: [0.62, 0.38, 0.22], rough: 1.0 } },
+  ice:    { heavy: 920,  pull: 1.5e5, slide: 2.4e5, squeeze: 4.0e6, stiff: 8.0e6, tough: 300, split: 0.9,   grip: 0.10, bounce: 0.05, carries: 2.2, warms: 2100, swells: 90, drinks: 0, wires: 1e-5, melts: { at: 0, takes: 3.34e5, into: "water" }, look: { skin: [0.55, 0.72, 0.80], core: [0.80, 0.90, 0.94], rough: 0.18 } },
+  wood:   { heavy: 620,  pull: 1.6e6, slide: 1.2e6, squeeze: 9.0e6, stiff: 5.0e6, tough: 20000, split: 0.02, grip: 0.55, bounce: 0.15, carries: 0.2, warms: 1700, drinks: 0.2, wires: 3e-6, burns: { at: 250, gives: 9e6, lasts: 45 }, look: { skin: [0.30, 0.19, 0.11], core: [0.62, 0.45, 0.27], rough: 0.85 } },
+  iron:   { heavy: 7800, pull: 3.0e7, slide: 2.4e7, squeeze: 9.0e7, stiff: 40.0e6, tough: 200000, split: 0, grip: 0.50, bounce: 0.12, carries: 50, warms: 450, drinks: 0, wires: 10, softens: 550, look: { skin: [0.21, 0.215, 0.23], core: [0.42, 0.43, 0.45], rough: 0.42 } },
+  glass:  { heavy: 2500, pull: 4.0e5, slide: 6.0e5, squeeze: 2.0e7, stiff: 9.0e6, tough: 60, split: 1.6, grip: 0.35, bounce: 0.08, clear: true, carries: 1.0, warms: 800, swells: 110, drinks: 0, wires: 1e-6, look: { skin: [0.50, 0.66, 0.64], core: [0.78, 0.92, 0.90], rough: 0.06 } },
+  water:  { heavy: 1000, pours: true, syrup: 0.04, carries: 0.6, warms: 4186, wires: 0.05, look: { skin: [0.16, 0.36, 0.40], core: [0.75, 0.88, 0.90], rough: 0.05 } },
 };

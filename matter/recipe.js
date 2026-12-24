@@ -8,6 +8,7 @@
 //     seams: [ { of: "mortar", brick: [2, 1, 1] },                   weaker joints: between bricks, counted in blocks
 //              { of: "clay",   within: [[-1, 2, -1], [1, 2.5, 1]] } ],  or anywhere inside a box
 //     rough: 0,                                                       0 is cut stone, 1 is a natural rock
+//     a part can also start warm: 400 (degrees), wet: 1 (soaked) or alive: true, and heart: [x, y, z] says where its life sits
 //     moving: [0, 0, 0], spinning: [0, 0, 0], laws: { hold: 0.5 } }
 //
 // This file turns one into blocks, joints and corners. It knows no thing by name.
@@ -17,7 +18,7 @@ export const dice = (i, j, k, s = 0) => { let h = (i * 374761393 + j * 668265263
 export function build(recipe) {
   const s = recipe.block || 0.5, cells = new Map(), rough = recipe.rough || 0;
   for (const p of recipe.made) {
-    const [x, y, z] = p.from || [0, 0, 0], put = (i, j, k) => (p.of ? cells.set(key(i, j, k), { g: [i, j, k], of: p.of }) : cells.delete(key(i, j, k)));
+    const [x, y, z] = p.from || [0, 0, 0], put = (i, j, k) => (p.of ? cells.set(key(i, j, k), { g: [i, j, k], of: p.of, from: p }) : cells.delete(key(i, j, k)));
     if (p.box) { const [w, h, d] = p.box.map((v) => max(1, round(v / s))), i0 = round(x / s - w / 2), j0 = round(y / s), k0 = round(z / s - d / 2); for (let j = 0; j < h; j++) for (let k = 0; k < d; k++) for (let i = 0; i < w; i++) put(i0 + i, j0 + j, k0 + k); }
     if (p.ball) { const r = p.ball / s, n = Math.ceil(r); for (let j = -n; j < n; j++) for (let k = -n; k < n; k++) for (let i = -n; i < n; i++) if (sqrt((i + 0.5) ** 2 + (j + 0.5) ** 2 + (k + 0.5) ** 2) < r + 0.12) put(i + round(x / s), j + round((y + p.ball) / s), k + round(z / s)); }
   }
@@ -30,7 +31,7 @@ export function build(recipe) {
     if (j === base && rough < 1) c[1] = j * s; // the foot is cut flat, so it stands
     corners.set(id, c); return c;
   };
-  const blocks = list.map(({ g: [i, j, k], of }) => { const c = []; for (let q = 0; q < 8; q++) c.push(corner(i + (q & 1), j + ((q >> 1) & 1), k + (q >> 2))); return { g: [i, j, k], of, l: [(i + 0.5) * s, (j + 0.5) * s, (k + 0.5) * s], corners: c }; });
+  const blocks = list.map(({ g: [i, j, k], of, from }) => { const c = []; for (let q = 0; q < 8; q++) c.push(corner(i + (q & 1), j + ((q >> 1) & 1), k + (q >> 2))); return { g: [i, j, k], of, from, l: [(i + 0.5) * s, (j + 0.5) * s, (k + 0.5) * s], corners: c }; });
   const seam = (a, b, axis) => {
     for (const m of recipe.seams || []) {
       if (m.brick) { const [bw, bh, bd] = m.brick, row = floor(a.g[1] / bh), of = (q) => { const r = floor(q.g[1] / bh), shift = r % 2 ? floor(bw / 2) : 0; return `${floor((q.g[0] + shift) / bw)},${r},${floor(q.g[2] / bd)}`; }; void row; if (of(a) !== of(b)) return m.of; }
