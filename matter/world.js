@@ -15,17 +15,18 @@ const back = (q, v) => turn([-q[0], -q[1], -q[2], q[3]], v), cross = (a, b) => [
 export { turn };
 
 export class World {
-  constructor(R, { floor = 40 } = {}) {
+  constructor(R, { floor = 40, sides = 0 } = {}) {
     this.R = R; this.floor = floor; this.w = new R.World(vec(ORDINARY.down)); this.w.timestep = DT; this.events = new R.EventQueue(true); this.laws = new Laws(); this.seen = 0; this.t = 0;
-    this.things = []; this.blocks = []; this.parts = []; this.of = new Map(); this.said = []; this.next = 1; this.dial = fresh(); this.fresh = [];
+    this.things = []; this.blocks = []; this.parts = []; this.of = new Map(); this.said = []; this.next = 1; this.count = 0; this.dial = fresh();
     this.w.createCollider(R.ColliderDesc.cuboid(floor, 1, floor).setFriction(0.8), this.w.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(0, -1, 0)));
+    if (sides) for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) this.w.createCollider(R.ColliderDesc.cuboid(x ? 1 : floor, sides, z ? 1 : floor).setFriction(0.6), this.w.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(x * (floor + 1), sides, z * (floor + 1))));
   }
   // ---------------------------------------------------------------- making things
   make(recipe) {
-    const made = build(recipe), thing = { id: this.next++, name: recipe.name || "", recipe, s: made.s, laws: recipe.laws || null }, base = this.blocks.length, a = (recipe.turn || 0) / 2, q = [0, Math.sin(a), 0, Math.cos(a)];
-    const mine = made.blocks.map((b, i) => ({ id: base + i, thing, m: MATERIALS[b.of], of: b.of, l: b.l, g: b.g, corners: b.corners, s: made.s, kg: MATERIALS[b.of].heavy * made.s ** 3, heft: 1, joints: [], part: null, felt: null, lean: null, worn: 0, first: 0 }));
-    for (const j of made.joints) { const A = mine[j.a], B = j.b < 0 ? null : mine[j.b], m = j.of ? MATERIALS[j.of] : weaker(A.m, B?.m), g = { A, B, k: j.k, e: j.e || 1, m, cut: false, near: 0 }; A.joints.push(g); A.first++; if (B) { B.joints.push(g); B.first++; } }
-    this.blocks.push(...mine); this.things.push(thing); this.fresh.push(...mine);
+    const made = build(recipe), thing = { id: this.next++, name: recipe.name || "", recipe, s: made.s, laws: recipe.laws || null }, base = this.count, a = (recipe.turn || 0) / 2, q = [0, Math.sin(a), 0, Math.cos(a)];
+    const mine = made.blocks.map((b, i) => ({ id: base + i, thing, m: MATERIALS[b.of], of: b.of, l: b.l, g: b.g, corners: b.corners, s: made.s, kg: MATERIALS[b.of].heavy * made.s ** 3, heft: 1, joints: [], part: null, inner: [0, 0, 0, 0, 0, 0], felt: null, lean: null, worn: 0, first: 0 }));
+    for (const j of made.joints) { const A = mine[j.a], B = j.b < 0 ? null : mine[j.b], m = j.of ? MATERIALS[j.of] : weaker(A.m, B?.m), g = { A, B, k: j.k, e: j.e || 1, m, cut: false, near: 0 }; A.joints.push(g); A.first++; if (B) { B.joints.push(g); B.first++; A.inner[j.k * 2 + 1] = 1; B.inner[j.k * 2] = 1; } }
+    this.count += mine.length; this.blocks.push(...mine); this.things.push(thing);
     for (const c of pieces(mine)) this.part(thing, c, [...(recipe.at || [0, 0, 0])], q, recipe.moving || [0, 0, 0], recipe.spinning || [0, 0, 0]); return thing;
   }
   /** one whole piece: blocks that are still joined, and the body that carries them */
@@ -34,7 +35,7 @@ export class World {
     for (const b of blocks) this.skin(b, p); this.weigh(p); this.parts.push(p); return p;
   }
   skin(b, p) {
-    const R = this.R, rough = b.thing.recipe.rough, bumpy = rough ? 1 : 0.12, snug = rough ? 0.95 : 0.93, pts = new Float32Array(24); b.corners.forEach((c, i) => { for (let a = 0; a < 3; a++) { const flat = ((i >> a) & 1 ? 0.5 : -0.5) * b.s; pts[i * 3 + a] = (flat + (c[a] - b.l[a] - flat) * bumpy) * snug; } }); const I = (b.kg * b.heft * b.s * b.s) / 6, d = (R.ColliderDesc.convexHull(pts) || R.ColliderDesc.cuboid(b.s * 0.46, b.s * 0.46, b.s * 0.46)).setTranslation(...b.l).setFriction(b.m.grip).setRestitution(b.m.bounce).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(0).setMassProperties(b.kg * b.heft, { x: 0, y: 0, z: 0 }, { x: I, y: I, z: I }, { x: 0, y: 0, z: 0, w: 1 });
+    const R = this.R, rough = b.thing.recipe.rough >= 1, bumpy = rough ? 1 : 0.12, snug = rough ? 0.95 : 0.93, pts = new Float32Array(24); b.corners.forEach((c, i) => { for (let a = 0; a < 3; a++) { const flat = ((i >> a) & 1 ? 0.5 : -0.5) * b.s; pts[i * 3 + a] = (flat + (c[a] - b.l[a] - flat) * bumpy) * (b.inner[a * 2 + ((i >> a) & 1)] ? snug : 1); } }); const I = (b.kg * b.heft * b.s * b.s) / 6, d = (R.ColliderDesc.convexHull(pts) || R.ColliderDesc.cuboid(b.s * 0.46, b.s * 0.46, b.s * 0.46)).setTranslation(...b.l).setFriction(b.m.grip).setRestitution(b.m.bounce).setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(0).setMassProperties(b.kg * b.heft, { x: 0, y: 0, z: 0 }, { x: I, y: I, z: I }, { x: 0, y: 0, z: 0, w: 1 });
     b.part = p; b.c = this.w.createCollider(d, p.body).handle; this.of.set(b.c, b);
   }
   weigh(p) { let m = 0, c = [0, 0, 0]; for (const b of p.blocks) { const k = b.kg * b.heft; m += k; for (let a = 0; a < 3; a++) c[a] += k * b.l[a]; } p.kg = m; p.com = c.map((v) => v / m); }
@@ -45,6 +46,11 @@ export class World {
   /** how fast a block was going, just before this moment */
   speedOf(b) { const p = b.part, o = p.old || p; return p.rooted ? [0, 0, 0] : this.speed(o.v, o.w, o.q, b.l, p.com); }
   middle(p) { const r = turn(p.q, p.com); return [r[0] + p.t[0], r[1] + p.t[1], r[2] + p.t[2]]; }
+  /** the first block a line meets, and how far along: from a point o, in a direction d one metre long */
+  along(o, d) {
+    let far = Infinity, block = null; for (const p of this.parts) { const O = back(p.q, [o[0] - p.t[0], o[1] - p.t[1], o[2] - p.t[2]]), D = back(p.q, d); for (const b of p.blocks) { let a = 0, z = far; for (let i = 0; i < 3 && a <= z; i++) { const h = b.s / 2, k = 1 / (D[i] || 1e-12), u = (b.l[i] - h - O[i]) * k, v = (b.l[i] + h - O[i]) * k; a = max(a, min(u, v)); z = min(z, max(u, v)); } if (a <= z && a < far) { far = a; block = b; } } }
+    const ground = d[1] < 0 ? -o[1] / d[1] : Infinity; return ground < far ? { far: ground, block: null } : { far, block };
+  }
   remove(thing) { for (const p of this.parts.filter((p) => p.thing === thing)) { for (const b of p.blocks) { this.of.delete(b.c); b.part = null; b.gone = true; } this.w.removeRigidBody(p.body); } this.parts = this.parts.filter((p) => p.thing !== thing); this.things = this.things.filter((t) => t !== thing); this.blocks = this.blocks.filter((b) => b.thing !== thing); }
 
   // ---------------------------------------------------------------- one moment
@@ -63,7 +69,7 @@ export class World {
     }
     // what's been leaning on a block for a while is a steady load. Whatever is on top of that is a blow
     for (const p of this.parts) if (!p.still || p.rooted) for (const b of p.blocks) { if (!b.felt && !b.lean) continue; const l = (b.lean ||= [0, 0, 0]), now = [0, 0, 0]; if (b.felt) for (const h of b.felt) { const e = h.B === b ? 1 : -1; for (let a = 0; a < 3; a++) now[a] += e * h.f[a]; } else if (p.rooted && this.resting(b)) continue; for (let a = 0; a < 3; a++) l[a] += (now[a] - l[a]) * (b.felt ? 0.12 : 0.4); if (!b.felt && hypot(...l) < b.kg) b.lean = null; touched.add(p); }
-    if (changed) for (const p of this.parts) touched.add(p);
+    for (const p of this.parts) if (changed || p.worst === undefined) touched.add(p);
     // 3. how hard is every joint pulled? Whatever is closest to breaking goes first, because once it has gone the push stops growing
     let spend = SOLVES; const over = [], look = (p) => { if (p.blocks.length < 2 || p.gone) return; const r = this.measure(p, changed); if (r === null) return; spend--; if (r >= 1) over.push(p); };
     for (const p of [...touched].sort((a, b) => a.id - b.id)) { if (spend <= -SOLVES) { p.load = null; continue; } look(p); }
@@ -78,18 +84,20 @@ export class World {
   }
   /** the load through one piece: how near its worst joint is to letting go. Null if nothing much has changed */
   measure(p, force) {
-    const { blocks } = p, n = blocks.length, s = p.thing.s, F = new Float64Array(n * 3), M = new Float64Array(n * 3), o = this.dial, holds = new Float64Array(n); let hard = false; const lean = [0, 0, 0], H = new Float64Array(n * 3); blocks.forEach((b, i) => { b.i = i; });
-    let S = [0, 0, 0], T = [0, 0, 0]; const spin = back(p.q, p.old?.w || p.w); blocks.forEach((b, i) => { this.laws.at(this.where(b), p.thing.laws, o); holds[i] = o.hold; const k = b.kg * o.heft; for (let a = 0; a < 3; a++) lean[a] = k * o.down[a]; if (b.lean) { for (let a = 0; a < 3; a++) lean[a] += b.lean[a]; }
-      if (b.felt) { const now = [0, 0, 0]; for (const h of b.felt) { const e = (h.B === b ? 1 : -1) * h.share; for (let a = 0; a < 3; a++) now[a] += e * h.f[a]; } for (let a = 0; a < 3; a++) now[a] -= b.lean[a]; if (hypot(...now) > 5 * b.kg) { hard = true; H.set(back(p.q, now), i * 3); } } const f = back(p.q, lean); if (!p.rooted) { const r = [0, 1, 2].map((a) => b.l[a] - p.com[a]), out = cross(spin, cross(spin, r)); for (let a = 0; a < 3; a++) f[a] -= k * out[a]; } for (let a = 0; a < 3; a++) { F[i * 3 + a] = f[a]; S[a] += f[a]; } });
+    const { blocks } = p, n = blocks.length, s = p.thing.s, F = new Float64Array(n * 3), M = new Float64Array(n * 3), o = this.dial, holds = new Float64Array(n); let hard = false; const lean = [0, 0, 0], H = new Float64Array(n * 3), seat = new Float64Array(n * 3); blocks.forEach((b, i) => { b.i = i; if (b.lean) seat.set(b.lean, i * 3); }); this.spread(blocks, seat);
+    let S = [0, 0, 0], T = [0, 0, 0]; const spin = back(p.q, p.old?.w || p.w); blocks.forEach((b, i) => { this.laws.at(this.where(b), p.thing.laws, o); holds[i] = o.hold; const k = b.kg * o.heft; for (let a = 0; a < 3; a++) lean[a] = k * o.down[a] + seat[i * 3 + a];
+      if (b.felt) { const now = [0, 0, 0]; for (const h of b.felt) { const e = (h.B === b ? 1 : -1) * h.share; for (let a = 0; a < 3; a++) now[a] += e * h.f[a]; } for (let a = 0; a < 3; a++) now[a] -= b.lean?.[a] || 0; if (hypot(...now) > 5 * b.kg) { hard = true; H.set(back(p.q, now), i * 3); } } const f = back(p.q, lean); if (!p.rooted) { const r = [0, 1, 2].map((a) => b.l[a] - p.com[a]), out = cross(spin, cross(spin, r)); for (let a = 0; a < 3; a++) f[a] -= k * out[a]; } for (let a = 0; a < 3; a++) { F[i * 3 + a] = f[a]; S[a] += f[a]; } });
     // a piece that's free to move takes up most of the push by moving. Only the unevenness is left for the joints
     if (!p.rooted) { let I = [0, 0, 0, 0, 0, 0], m = 0; blocks.forEach((b, i) => { const k = b.kg * b.heft, r = [0, 1, 2].map((a) => b.l[a] - p.com[a]), t = cross(r, [F[i * 3], F[i * 3 + 1], F[i * 3 + 2]]), e = (k * s * s) / 6; m += k; for (let a = 0; a < 3; a++) T[a] += t[a]; I[0] += k * (r[1] ** 2 + r[2] ** 2) + e; I[1] += k * (r[0] ** 2 + r[2] ** 2) + e; I[2] += k * (r[0] ** 2 + r[1] ** 2) + e; I[3] -= k * r[0] * r[1]; I[4] -= k * r[0] * r[2]; I[5] -= k * r[1] * r[2]; }); const al = solve3(I, T); blocks.forEach((b, i) => { const k = b.kg * b.heft, r = [0, 1, 2].map((a) => b.l[a] - p.com[a]), g = cross(al, r), e = (k * s * s) / 6; for (let a = 0; a < 3; a++) { F[i * 3 + a] -= k * (S[a] / m + g[a]); M[i * 3 + a] -= e * al[a]; } }); }
     let same = false; if (p.load && p.X && p.load.length === F.length && !p.joints?.stale) { let d = 0, z = 0; for (let i = 0; i < F.length; i++) { d += (F[i] - p.load[i]) ** 2; z += p.load[i] ** 2; } same = d < 0.0025 * z + 1; } if (same && !hard && !force) return null;
     if (!p.joints || p.joints.stale) { const seen = new Set(); p.joints = []; for (const b of blocks) for (const g of b.joints) if (!seen.has(g)) { seen.add(g); p.joints.push(g); } p.X = null; }
     if (!p.X || p.X.length !== n * 6) p.X = new Float64Array(n * 6); const J = p.joints.map((g) => [g.A.i, g.B ? g.B.i : -1, g.k, g.e]); if (!same) { settle({ n, s, joints: J, F, M, X: p.X, most: 260, close: 4e-3 }); p.load = F; }
-    let X = p.X; if (hard) { // a blow, on top of the steady load
+    let X = p.X; if (hard) this.spread(blocks, H); if (hard) { // a blow, on top of the steady load
       let E = 0; for (const b of blocks) E += b.m.stiff / n; const W = new Float64Array(n); X = new Float64Array(n * 6); blocks.forEach((b, i) => { W[i] = (b.kg * b.heft) / (DT * DT * E); }); settle({ n, s, joints: J, F: H, W, X, most: 160, close: 1e-2 }); for (let i = 0; i < X.length; i++) X[i] += p.X[i]; }
     let worst = 0; const c = {}; p.joints.forEach((g, j) => { carried(J[j], X, s, c); g.near = near(c, g.m, g.B ? min(holds[g.A.i], holds[g.B.i]) : holds[g.A.i]); if (g.near > worst) worst = g.near; }); p.worst = worst; p.hard = hard; return worst;
   }
+  /** Two hard faces never meet perfectly. Neighbours that are both being touched share the push between them */
+  spread(blocks, F) { for (let pass = 0; pass < 4; pass++) { const G = F.slice(); let any = false; for (const b of blocks) if (b.felt || b.lean) for (const g of b.joints) if (g.A === b && g.B && (g.B.felt || g.B.lean)) { any = true; const i = b.i * 3, j = g.B.i * 3; for (let a = 0; a < 3; a++) { const d = (F[i + a] - F[j + a]) * 0.16; G[i + a] -= d; G[j + a] += d; } } if (!any) return; F.set(G); } }
   /** cut the joints that carry too much, and give back everything that needs looking at again */
   crack(p) {
     const { blocks, worst, hard } = p, s = p.thing.s;
@@ -104,7 +112,7 @@ export class World {
    *  the same share of it: each ends part way between how it was moving before and after. That way the push still adds up and
    *  no energy can appear. Then what the cracks cost comes out of the speed they meet at. The pieces are met again next moment */
   pay(p, others, spent, purse, worst) {
-    const all = [p], seen = new Set(all); for (let i = 0; i < all.length; i++) if (!all[i].rooted || !i) for (const h of this.hits) { const P = h.A?.part, Q = h.B?.part; if (P !== all[i] && Q !== all[i]) continue; if (!h.eased) { h.eased = true; h.share /= worst; } for (const O of [P, Q]) if (O && !O.rooted && !seen.has(O)) { seen.add(O); all.push(O); } }
+    const all = [p], seen = new Set(all); for (let i = 0; i < all.length; i++) { if (all[i].kin?.t === this.t) for (const O of all[i].kin.all) if (!O.rooted && !seen.has(O)) { seen.add(O); all.push(O); } /* pieces that were one thing a moment ago shared its blow */ if (all[i].rooted && i) continue; for (const h of this.hits) { const P = h.A?.part, Q = h.B?.part; if (P !== all[i] && Q !== all[i]) continue; if (!h.eased) { h.eased = true; h.share /= worst; } for (const O of [P, Q]) if (O && !O.rooted && !seen.has(O)) { seen.add(O); all.push(O); } } }
     for (const h of this.hits) h.eased = false; const e = 1 / worst; for (const O of all) { if (O.rooted || !O.old) continue; const fall = O.fall || (O.fall = this.falling(O)); O.v = O.v.map((v, a) => O.old.v[a] + fall[a] + (v - O.old.v[a] - fall[a]) * e); O.w = O.w.map((w, a) => O.old.w[a] + (w - O.old.w[a]) * e); }
     const k = 1 - sqrt(max(0, 1 - spent / purse)); for (const O of others) { if (O.rooted) continue; const m = p.rooted ? 1 : p.kg / (p.kg + O.kg); for (let a = 0; a < 3; a++) { const d = (O.v[a] - p.v[a]) * k; O.v[a] -= d * m; if (!p.rooted) p.v[a] += d * (1 - m); } }
     for (const O of all) { O.fall = null; if (!O.rooted) { O.body.setLinvel(vec(O.v), true); O.body.setAngvel(vec(O.w), true); } }
@@ -116,14 +124,15 @@ export class World {
     for (const c of rest) { for (const b of c) { this.of.delete(b.c); this.w.removeCollider(this.w.getCollider(b.c), false); } }
     p.blocks = keep; p.joints = null; p.X = null; p.load = null; p.rooted = root(keep); this.weigh(p); if (was && !p.rooted) p.body.setBodyType(this.R.RigidBodyType.Dynamic, true); if (!p.rooted) { p.v = this.speed(v, w, q, p.com, com); p.body.setLinvel(vec(p.v), true); p.body.setAngvel(vec(w), true); p.old = was ? { t, q, v: p.v, w } : before(p.com); } made.push(p);
     for (const c of rest) { let m = 0, k = [0, 0, 0]; for (const b of c) { const g = b.kg * b.heft; m += g; for (let a = 0; a < 3; a++) k[a] += g * b.l[a]; } k = k.map((x) => x / m); const n = this.part(p.thing, c, [...t], [...q], this.speed(v, w, q, k, com), [...w]); n.old = was || !old ? { t: n.t, q: n.q, v: n.v, w: n.w } : before(k); made.push(n); if (this.laws.places.length || p.thing.laws) { if (!n.rooted) this.obey(n, true); } }
+    const kin = p.kin?.t === this.t ? p.kin : { t: this.t, all: [] }; for (const q of made) { q.kin = kin; if (!kin.all.includes(q)) kin.all.push(q); }
     this.said.push({ type: "break", at: this.middle(p), n: rest.length, kg: rest.reduce((s, c) => s + c.reduce((t, b) => t + b.kg, 0), 0), of: keep[0].of }); return made;
   }
   speed(v, w, q, com, was) { const d = turn(q, [com[0] - was[0], com[1] - was[1], com[2] - was[2]]), e = cross(w, d); return [v[0] + e[0], v[1] + e[1], v[2] + e[2]]; }
 
   // ---------------------------------------------------------------- saving the whole world, and putting it back
-  save() { return { t: this.t, next: this.next, snap: this.w.takeSnapshot(), laws: [...this.laws.places], cracked: this.cracked, things: [...this.things], blocks: this.blocks.map((b) => [b, b.c, b.heft, b.worn, [...b.joints], b.lean && [...b.lean]]), parts: this.parts.map((p) => ({ ...p, body: p.body.handle, blocks: [...p.blocks], X: p.X && p.X.slice(), load: p.load && p.load.slice(), joints: p.joints && (p.joints.stale ? null : [...p.joints]) })) }; }
+  save() { return { t: this.t, next: this.next, count: this.count, snap: this.w.takeSnapshot(), laws: [...this.laws.places], cracked: this.cracked, things: [...this.things], blocks: this.blocks.map((b) => [b, b.c, b.heft, b.worn, [...b.joints], b.lean && [...b.lean]]), parts: this.parts.map((p) => ({ ...p, kin: null, body: p.body.handle, blocks: [...p.blocks], X: p.X && p.X.slice(), load: p.load && p.load.slice(), joints: p.joints && (p.joints.stale ? null : [...p.joints]) })) }; }
   restore(k) {
-    this.w.free?.(); this.w = this.R.World.restoreSnapshot(k.snap); this.events = new this.R.EventQueue(true); this.t = k.t; this.next = k.next; this.cracked = k.cracked; this.things = [...k.things]; this.laws.places = [...k.laws]; this.laws.version++; this.seen = this.laws.version; this.of.clear(); this.said = [];
+    this.w.free?.(); this.w = this.R.World.restoreSnapshot(k.snap); this.events = new this.R.EventQueue(true); this.t = k.t; this.next = k.next; this.count = k.count; this.cracked = k.cracked; this.things = [...k.things]; this.laws.places = [...k.laws]; this.laws.version++; this.seen = this.laws.version; this.of.clear(); this.said = [];
     this.blocks = k.blocks.map(([b, c, heft, worn, joints, lean]) => { b.c = c; b.heft = heft; b.worn = worn; b.joints = [...joints]; b.felt = null; b.lean = lean && [...lean]; b.gone = false; for (const g of b.joints) g.cut = false; this.of.set(c, b); return b; }); this.parts = k.parts.map((s) => { const p = { ...s, blocks: [...s.blocks], X: s.X && s.X.slice(), load: s.load && s.load.slice(), joints: s.joints && [...s.joints], body: this.w.getRigidBody(s.body) }; for (const b of p.blocks) b.part = p; return p; });
   }
   // ---------------------------------------------------------------- sums, for the tests and the page

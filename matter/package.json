@@ -1,1 +1,1 @@
-{ "name": "matter", "private": true, "type": "module", "scripts": { "test": "node tests/run.js" }, "devDependencies": { "@dimforge/rapier3d-compat": "0.21.0" } }
+{ "name": "matter", "private": true, "type": "module", "scripts": { "test": "node tests/run.js && node tests/rough.js" }, "devDependencies": { "@dimforge/rapier3d-compat": "0.21.0" } }

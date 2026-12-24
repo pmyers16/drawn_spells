@@ -27,7 +27,7 @@ export function build(recipe) {
     const id = key(i, j, k); let c = corners.get(id); if (c) return c; c = [i * s, j * s, k * s]; const g = [i, j, k];
     for (let a = 0; a < 3; a++) { let lo = 0, hi = 0; for (let q = 0; q < 8; q++) { const d = [q & 1, (q >> 1) & 1, q >> 2]; if (has(i - 1 + d[0], j - 1 + d[1], k - 1 + d[2])) d[a] ? hi++ : lo++; } const edge = lo === 0 || hi === 0 || lo !== hi; c[a] += (dice(...g, a + 11) - 0.5) * s * 0.46 * (edge ? 0.10 + 0.55 * rough : 1); }
     const ball = recipe.made.find((p) => p.ball && p.of); if (ball && rough) { const m = [ball.from?.[0] || 0, (ball.from?.[1] || 0) + ball.ball, ball.from?.[2] || 0], d = [0, 1, 2].map((a) => c[a] - m[a]), l = Math.hypot(...d), r = ball.ball * (0.94 + 0.12 * dice(...g, 31)); if (l > r * 0.93 && l < ball.ball + s * 1.8 && recipe.made.length === 1) for (let a = 0; a < 3; a++) c[a] = m[a] + (d[a] * r) / l; }
-    if (j === base && !rough) c[1] = j * s; // the foot is cut flat, so it stands
+    if (j === base && rough < 1) c[1] = j * s; // the foot is cut flat, so it stands
     corners.set(id, c); return c;
   };
   const blocks = list.map(({ g: [i, j, k], of }) => { const c = []; for (let q = 0; q < 8; q++) c.push(corner(i + (q & 1), j + ((q >> 1) & 1), k + (q >> 2))); return { g: [i, j, k], of, l: [(i + 0.5) * s, (j + 0.5) * s, (k + 0.5) * s], corners: c }; });
