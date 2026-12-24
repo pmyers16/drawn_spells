@@ -129,19 +129,26 @@ They don't fight back yet.
 
 ## Ravyn
 
-Her dress, hair and sleeves follow the law where she stands, so a change of gravity shows in her outline. A part of every law she rewrites stays in her: one ring costs 2% of that law, two cost 7%, three cost 24%.
+She's a real model now: about 159,000 triangles, 15 MB, in `laws/ravyn/`. Her hair and skirt swing live and follow the law where she stands, so a change of gravity still shows in her outline.
 
-| Law | What it does to her |
+**Only her ink changes.** The dark blades on her left arm melt and light up in the colour of the law, from the fingertips toward her throat. Part of every law she rewrites stays in her (one ring costs 2% of that law, two cost 7%, three cost 24%), and the more she has spent, the further up her arm the ink stays lit. It never goes back, short of starting over. So far it only shows: it doesn't change what she can do.
+
+**She draws what you draw.** Her left first finger follows your pen, and the sigil hangs in the air in front of her until it's cast.
+
+**She lifts the law herself.** Raised: she scoops down and brings it up. Lowered: she scoops up and presses it down. Nothing changes in the valley until her arm has the weight, which takes about 2.7 seconds for three rings and less for fewer. She can't walk until it's done.
+
+## Controls
+
+| Do this | It does |
 |---|---|
-| Gravity | Nothing on her hangs any more. Her feet leave the ground |
-| Stone | Her skin splits into facets along the tattoos, with light in the seams |
-| Life | Things grow from her that aren't hers |
-| Space | Parts of her no longer line up |
-| Pressure | Something red-hot moves under her skin |
-| Void | Holes open in her, with stars in them |
-| Chaos | Her tattoos won't stay where they were drawn |
-
-Her tattoos spread with all of it. It never comes back, short of starting over. So far it only shows: it doesn't change what she can do.
+| Draw in the circle | Writes the sigil |
+| Space, or **Aim** | Folds the page away, so a click anywhere casts. Again to go back to drawing |
+| Right-click | Casts there, even with the page open |
+| W A S D or the arrows | Walk (1.7 m/s). Shift runs (5.2 m/s) |
+| Drag, scroll | Look round, move closer |
+| Tab, or **Inspect** | All but stops the valley for a close look at Ravyn. Drag round her, scroll to come closer, right-drag to move the view. The seven laws light her ink |
+| 1 to 7 | Take a page from the tome |
+| Escape | Go back, or clear |
 
 ## Decisions that differ from the plan
 
@@ -190,6 +197,7 @@ One author wrote both the predictions and the engine, so this is weaker evidence
 | `land.js`, `flight.js`, `bodies.js` | Ground, lake, lava and life; matter in the air; torn land and dummies |
 | `pressure.js`, `tear.js` | Eruptions, geysers and implosions; tears in time, and what ages leave |
 | `world.js` | A sigil becomes patches; everything steps |
-| `view/` | Light, valley, sky, water in the air, trees, holes, tears and the other ages, Ravyn |
+| `view/` | Light, valley, sky, water in the air, trees, holes, tears and the other ages |
+| `view/ravyn.js`, `view/figure.js`, `ravyn/` | Ravyn: how she moves; how the valley lights her and pulls on her; her model, ink and bones |
 | `marks.js`, `spell.js`, `flaws.js`, `plan.js`, `glyphs.js`, `drawings.js` | The reader, from `grammar/`. Only the ring count and the wording changed |
 | `app.js`, `sound.js`, `index.html`, `style.css` | The page |
