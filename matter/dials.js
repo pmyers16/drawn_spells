@@ -1,0 +1,29 @@
+// dials.js: the laws. Numbers an ordinary physics engine fixes for the whole universe are dials here, and
+// every place can have its own setting. So can every thing, which carries its laws about with it.
+//
+// Step 1 has three. Each is read in one spot in the engine, so adding one means one change, and everything obeys it.
+export const ORDINARY = {
+  down: [0, -9.81, 0], // which way things fall, and how hard (metres a second, every second)
+  hold: 1,             // how strongly things hold together, times what their material says
+  heft: 1,             // how hard things are to move and how much they weigh, times what their material says
+};
+/** A law is { in: point => 0..1, set: { dial: value } }. Where `in` is between 0 and 1 the dial is part way there. */
+export class Laws {
+  constructor() { this.places = []; this.version = 0; }
+  add(law) { this.places.push(law); this.version++; return law; }
+  drop(law) { this.places = this.places.filter((l) => l !== law); this.version++; }
+  clear() { this.places = []; this.version++; }
+  /** the law at a point, for a thing that may carry laws of its own */
+  at(p, own, out) {
+    out.down[0] = ORDINARY.down[0]; out.down[1] = ORDINARY.down[1]; out.down[2] = ORDINARY.down[2]; out.hold = ORDINARY.hold; out.heft = ORDINARY.heft;
+    for (const l of this.places) { const k = l.in ? l.in(p) : 1; if (k > 0) blend(out, l.set, k); }
+    if (own) blend(out, own, 1);
+    return out;
+  }
+}
+function blend(out, set, k) {
+  if (set.down) for (let i = 0; i < 3; i++) out.down[i] += (set.down[i] - out.down[i]) * k;
+  if (set.hold !== undefined) out.hold *= set.hold ** k; // dials that multiply also stack
+  if (set.heft !== undefined) out.heft *= set.heft ** k;
+}
+export const fresh = () => ({ down: [0, 0, 0], hold: 1, heft: 1 });
