@@ -7,7 +7,7 @@
 //   there's no chance in it. The same start always gives the same end
 //
 // Rapier (https://rapier.rs) finds what touches what and moves whole pieces. Everything else is here and in glue.js.
-import { MATERIALS } from "./materials.js"; import { Laws, ORDINARY, fresh } from "./dials.js"; import { build } from "./recipe.js"; import { settle, carried, near } from "./glue.js";
+import { MATERIALS } from "./materials.js"; import { Laws, ORDINARY, fresh } from "./dials.js"; import { build } from "./recipe.js"; import { settle, carried, near } from "./glue.js"; import { Water } from "./water.js"; import { Air } from "./air.js";
 const { max, min, abs, sqrt, hypot } = Math;
 export const DT = 1 / 60, SOLVES = 14; // how many load sums one moment may spend
 const turn = (q, v) => { const [x, y, z, w] = q, tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]); return [v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx]; };
@@ -17,12 +17,14 @@ export { turn };
 export class World {
   constructor(R, { floor = 40, sides = 0 } = {}) {
     this.R = R; this.floor = floor; this.w = new R.World(vec(ORDINARY.down)); this.w.timestep = DT; this.events = new R.EventQueue(true); this.laws = new Laws(); this.seen = 0; this.t = 0;
-    this.things = []; this.blocks = []; this.parts = []; this.of = new Map(); this.said = []; this.next = 1; this.count = 0; this.dial = fresh();
+    this.things = []; this.blocks = []; this.parts = []; this.of = new Map(); this.said = []; this.next = 1; this.water = new Water(); this.air = new Air(); this.owed = new Map(); this.turn = turn; this.back = back; this.ordinary = ORDINARY.down; this.count = 0; this.dial = fresh();
     this.w.createCollider(R.ColliderDesc.cuboid(floor, 1, floor).setFriction(0.8), this.w.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(0, -1, 0)));
     if (sides) for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) this.w.createCollider(R.ColliderDesc.cuboid(x ? 1 : floor, sides, z ? 1 : floor).setFriction(0.6), this.w.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(x * (floor + 1), sides, z * (floor + 1))));
   }
   // ---------------------------------------------------------------- making things
   make(recipe) {
+    for (const p of recipe.made) if (p.of && MATERIALS[p.of].pours) { const at = recipe.at || [0, 0, 0], f = p.from || [0, 0, 0], lo = [at[0] + f[0] - p.box[0] / 2, at[1] + f[1], at[2] + f[2] - p.box[2] / 2]; this.water.pour(MATERIALS[p.of], lo, lo.map((v, a) => v + p.box[a]), recipe.moving, p.of); }
+    if (recipe.made.every((p) => p.of && MATERIALS[p.of].pours)) return null; if (recipe.made.some((p) => p.of && MATERIALS[p.of].pours)) recipe = { ...recipe, made: recipe.made.filter((p) => !p.of || !MATERIALS[p.of].pours) };
     const made = build(recipe), thing = { id: this.next++, name: recipe.name || "", recipe, s: made.s, laws: recipe.laws || null }, base = this.count, a = (recipe.turn || 0) / 2, q = [0, Math.sin(a), 0, Math.cos(a)];
     const mine = made.blocks.map((b, i) => ({ id: base + i, thing, m: MATERIALS[b.of], of: b.of, l: b.l, g: b.g, corners: b.corners, s: made.s, kg: MATERIALS[b.of].heavy * made.s ** 3, heft: 1, joints: [], part: null, inner: [0, 0, 0, 0, 0, 0], felt: null, lean: null, worn: 0, first: 0 }));
     for (const j of made.joints) { const A = mine[j.a], B = j.b < 0 ? null : mine[j.b], m = j.of ? MATERIALS[j.of] : weaker(A.m, B?.m), g = { A, B, k: j.k, e: j.e || 1, m, cut: false, near: 0 }; A.joints.push(g); A.first++; if (B) { B.joints.push(g); B.first++; A.inner[j.k * 2 + 1] = 1; B.inner[j.k * 2] = 1; } }
@@ -39,6 +41,12 @@ export class World {
     b.part = p; b.c = this.w.createCollider(d, p.body).handle; this.of.set(b.c, b);
   }
   weigh(p) { let m = 0, c = [0, 0, 0]; for (const b of p.blocks) { const k = b.kg * b.heft; m += k; for (let a = 0; a < 3; a++) c[a] += k * b.l[a]; } p.kg = m; p.com = c.map((v) => v / m); }
+  /** something flowing pushes on a block at a point. Its body moves by it, and its joints have to carry it */
+  push(b, at, J, dt) { const p = b.part, f = (b.flow ||= [0, 0, 0]); for (let a = 0; a < 3; a++) f[a] += J[a] / dt; if (p.rooted) return; let o = this.owed.get(p); if (!o) this.owed.set(p, (o = [0, 0, 0, 0, 0, 0, this.middle(p)])); const r = [at[0] - o[6][0], at[1] - o[6][1], at[2] - o[6][2]]; for (let a = 0; a < 3; a++) o[a] += J[a]; const t = cross(r, J); for (let a = 0; a < 3; a++) o[3 + a] += t[a]; }
+  flows() {
+    this.owed.clear(); for (const b of this.wet || []) b.flow = null; this.water.step(DT, this); this.air.step(DT, this); const wet = []; for (const p of this.parts) for (const b of p.blocks) if (b.flow || (b.soak && hypot(...b.soak) > b.kg * 0.05)) wet.push(b); else b.soak = null; this.wet = wet;
+    for (const [p, o] of this.owed) { const wake = !p.still || hypot(o[0], o[1], o[2]) > p.kg * 0.02; p.body.applyImpulse(vec(o), wake); p.body.applyTorqueImpulse(vec(o.slice(3, 6)), wake); }
+  }
   /** where a block is now */
   where(b) { const r = turn(b.part.q, b.l); return [r[0] + b.part.t[0], r[1] + b.part.t[1], r[2] + b.part.t[2]]; }
   /** is something asleep still sitting on this? Rapier stops reporting pushes between things that have gone to sleep */
@@ -58,6 +66,7 @@ export class World {
     this.t += DT; const { w } = this, changed = this.laws.version !== this.seen, odd = this.laws.places.length > 0; this.seen = this.laws.version;
     // 1. the laws where everything is. Ordinary weight is already in; this adds only what a place or a thing makes different
     for (const p of this.parts) if (!p.rooted && (changed || odd || p.thing.laws)) { if (!changed && p.still) continue; this.obey(p, changed); }
+    if (this.water.n || this.air.awake || this.wet?.length || changed || this.laws.places.length) this.flows();
     // 2. move everything, and find what hit what
     w.step(this.events); const hits = (this.hits = []);
     this.events.drainContactForceEvents((e) => { const f = e.totalForce(); const h = { A: this.of.get(e.collider1()), B: this.of.get(e.collider2()), f: [f.x, f.y, f.z], share: 1 }; hits.push(h); });
@@ -69,6 +78,7 @@ export class World {
     }
     // what's been leaning on a block for a while is a steady load. Whatever is on top of that is a blow
     for (const p of this.parts) if (!p.still || p.rooted) for (const b of p.blocks) { if (!b.felt && !b.lean) continue; const l = (b.lean ||= [0, 0, 0]), now = [0, 0, 0]; if (b.felt) for (const h of b.felt) { const e = h.B === b ? 1 : -1; for (let a = 0; a < 3; a++) now[a] += e * h.f[a]; } else if (p.rooted && this.resting(b)) continue; for (let a = 0; a < 3; a++) l[a] += (now[a] - l[a]) * (b.felt ? 0.12 : 0.4); if (!b.felt && hypot(...l) < b.kg) b.lean = null; touched.add(p); }
+    for (const b of this.wet || []) { const l = (b.soak ||= [0, 0, 0]); for (let a = 0; a < 3; a++) l[a] += ((b.flow?.[a] || 0) - l[a]) * 0.2; touched.add(b.part); }
     for (const p of this.parts) if (changed || p.worst === undefined) touched.add(p);
     // 3. how hard is every joint pulled? Whatever is closest to breaking goes first, because once it has gone the push stops growing
     let spend = SOLVES; const over = [], look = (p) => { if (p.blocks.length < 2 || p.gone) return; const r = this.measure(p, changed); if (r === null) return; spend--; if (r >= 1) over.push(p); };
@@ -85,7 +95,7 @@ export class World {
   /** the load through one piece: how near its worst joint is to letting go. Null if nothing much has changed */
   measure(p, force) {
     const { blocks } = p, n = blocks.length, s = p.thing.s, F = new Float64Array(n * 3), M = new Float64Array(n * 3), o = this.dial, holds = new Float64Array(n); let hard = false; const lean = [0, 0, 0], H = new Float64Array(n * 3), seat = new Float64Array(n * 3); blocks.forEach((b, i) => { b.i = i; if (b.lean) seat.set(b.lean, i * 3); }); this.spread(blocks, seat);
-    let S = [0, 0, 0], T = [0, 0, 0]; const spin = back(p.q, p.old?.w || p.w); blocks.forEach((b, i) => { this.laws.at(this.where(b), p.thing.laws, o); holds[i] = o.hold; const k = b.kg * o.heft; for (let a = 0; a < 3; a++) lean[a] = k * o.down[a] + seat[i * 3 + a];
+    let S = [0, 0, 0], T = [0, 0, 0]; const spin = back(p.q, p.old?.w || p.w); blocks.forEach((b, i) => { this.laws.at(this.where(b), p.thing.laws, o); holds[i] = o.hold; const k = b.kg * o.heft; for (let a = 0; a < 3; a++) lean[a] = k * o.down[a] + seat[i * 3 + a] + (b.soak ? b.soak[a] : 0);
       if (b.felt) { const now = [0, 0, 0]; for (const h of b.felt) { const e = (h.B === b ? 1 : -1) * h.share; for (let a = 0; a < 3; a++) now[a] += e * h.f[a]; } for (let a = 0; a < 3; a++) now[a] -= b.lean?.[a] || 0; if (hypot(...now) > 5 * b.kg) { hard = true; H.set(back(p.q, now), i * 3); } } const f = back(p.q, lean); if (!p.rooted) { const r = [0, 1, 2].map((a) => b.l[a] - p.com[a]), out = cross(spin, cross(spin, r)); for (let a = 0; a < 3; a++) f[a] -= k * out[a]; } for (let a = 0; a < 3; a++) { F[i * 3 + a] = f[a]; S[a] += f[a]; } });
     // a piece that's free to move takes up most of the push by moving. Only the unevenness is left for the joints
     if (!p.rooted) { let I = [0, 0, 0, 0, 0, 0], m = 0; blocks.forEach((b, i) => { const k = b.kg * b.heft, r = [0, 1, 2].map((a) => b.l[a] - p.com[a]), t = cross(r, [F[i * 3], F[i * 3 + 1], F[i * 3 + 2]]), e = (k * s * s) / 6; m += k; for (let a = 0; a < 3; a++) T[a] += t[a]; I[0] += k * (r[1] ** 2 + r[2] ** 2) + e; I[1] += k * (r[0] ** 2 + r[2] ** 2) + e; I[2] += k * (r[0] ** 2 + r[1] ** 2) + e; I[3] -= k * r[0] * r[1]; I[4] -= k * r[0] * r[2]; I[5] -= k * r[1] * r[2]; }); const al = solve3(I, T); blocks.forEach((b, i) => { const k = b.kg * b.heft, r = [0, 1, 2].map((a) => b.l[a] - p.com[a]), g = cross(al, r), e = (k * s * s) / 6; for (let a = 0; a < 3; a++) { F[i * 3 + a] -= k * (S[a] / m + g[a]); M[i * 3 + a] -= e * al[a]; } }); }
@@ -132,10 +142,10 @@ export class World {
   speed(v, w, q, com, was) { const d = turn(q, [com[0] - was[0], com[1] - was[1], com[2] - was[2]]), e = cross(w, d); return [v[0] + e[0], v[1] + e[1], v[2] + e[2]]; }
 
   // ---------------------------------------------------------------- saving the whole world, and putting it back
-  save() { return { t: this.t, next: this.next, count: this.count, snap: this.w.takeSnapshot(), laws: [...this.laws.places], cracked: this.cracked, things: [...this.things], blocks: this.blocks.map((b) => [b, b.c, b.heft, b.worn, [...b.joints], b.lean && [...b.lean]]), parts: this.parts.map((p) => ({ ...p, kin: null, body: p.body.handle, blocks: [...p.blocks], X: p.X && p.X.slice(), load: p.load && p.load.slice(), joints: p.joints && (p.joints.stale ? null : [...p.joints]) })) }; }
+  save() { return { t: this.t, next: this.next, count: this.count, snap: this.w.takeSnapshot(), water: this.water.save(), air: this.air.save(), wet: (this.wet || []).map((b) => [b, b.flow && [...b.flow], b.soak && [...b.soak]]), laws: [...this.laws.places], cracked: this.cracked, things: [...this.things], blocks: this.blocks.map((b) => [b, b.c, b.heft, b.worn, [...b.joints], b.lean && [...b.lean]]), parts: this.parts.map((p) => ({ ...p, kin: null, body: p.body.handle, blocks: [...p.blocks], X: p.X && p.X.slice(), load: p.load && p.load.slice(), joints: p.joints && (p.joints.stale ? null : [...p.joints]) })) }; }
   restore(k) {
-    this.w.free?.(); this.w = this.R.World.restoreSnapshot(k.snap); this.events = new this.R.EventQueue(true); this.t = k.t; this.next = k.next; this.count = k.count; this.cracked = k.cracked; this.things = [...k.things]; this.laws.places = [...k.laws]; this.laws.version++; this.seen = this.laws.version; this.of.clear(); this.said = [];
-    this.blocks = k.blocks.map(([b, c, heft, worn, joints, lean]) => { b.c = c; b.heft = heft; b.worn = worn; b.joints = [...joints]; b.felt = null; b.lean = lean && [...lean]; b.gone = false; for (const g of b.joints) g.cut = false; this.of.set(c, b); return b; }); this.parts = k.parts.map((s) => { const p = { ...s, blocks: [...s.blocks], X: s.X && s.X.slice(), load: s.load && s.load.slice(), joints: s.joints && [...s.joints], body: this.w.getRigidBody(s.body) }; for (const b of p.blocks) b.part = p; return p; });
+    this.w.free?.(); this.w = this.R.World.restoreSnapshot(k.snap); this.events = new this.R.EventQueue(true); this.t = k.t; this.next = k.next; this.count = k.count; this.water.restore(k.water); this.air.restore(k.air); this.cracked = k.cracked; this.things = [...k.things]; this.laws.places = [...k.laws]; this.laws.version++; this.seen = this.laws.version; this.of.clear(); this.said = [];
+    this.blocks = k.blocks.map(([b, c, heft, worn, joints, lean]) => { b.c = c; b.heft = heft; b.worn = worn; b.joints = [...joints]; b.felt = null; b.lean = lean && [...lean]; b.gone = false; for (const g of b.joints) g.cut = false; this.of.set(c, b); return b; }); this.parts = k.parts.map((s) => { const p = { ...s, blocks: [...s.blocks], X: s.X && s.X.slice(), load: s.load && s.load.slice(), joints: s.joints && [...s.joints], body: this.w.getRigidBody(s.body) }; for (const b of p.blocks) b.part = p; return p; }); for (const b of this.blocks) b.flow = b.soak = null; this.wet = k.wet.map(([b, f, s]) => { b.flow = f && [...f]; b.soak = s && [...s]; return b; });
   }
   // ---------------------------------------------------------------- sums, for the tests and the page
   tally() { const T = { kg: 0, push: [0, 0, 0], energy: 0, height: 0 }; for (const p of this.parts) { T.kg += p.kg; if (p.rooted) continue; for (let a = 0; a < 3; a++) T.push[a] += p.kg * p.v[a]; T.energy += 0.5 * p.kg * dot(p.v, p.v); for (const b of p.blocks) { const r = turn(p.q, [0, 1, 2].map((a) => b.l[a] - p.com[a])), u = cross(p.w, r); T.energy += 0.5 * b.kg * b.heft * dot(u, u) + (b.kg * b.heft * b.s * b.s * dot(p.w, p.w)) / 12; } } return T; }
