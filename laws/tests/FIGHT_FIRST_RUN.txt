@@ -1,0 +1,36 @@
+The first fight: tests/fight.js, first run, before any tuning.
+
+pass  Stone lowered: it drops into the crater and starts to come apart, but one ring doesn't finish it.
+      expected both, got both: cracked 0.86, held 4.0 s, ends well
+MISS  Stone raised: the mountain throws it, and it lands hard.
+      expected hurt, got both: cracked 0.62, held 3.5 s, ends well
+pass  Life raised: roots hold it while the law lasts, then it tears free, unhurt.
+      expected hold, got hold: cracked 0.00, held 6.4 s, ends well
+pass  Life lowered: stone has no life to lose.
+      expected none, got none: cracked 0.00, held 0.2 s, ends well
+pass  Gravity lowered: it goes up, and is hurt when it comes down.
+      expected both, got both: cracked 0.36, held 7.6 s, ends well
+pass  Gravity raised: too heavy to charge. It crawls, unhurt.
+      expected hold, got hold: cracked 0.00, held 6.2 s, ends well
+MISS  Pressure raised: the blast throws it, and it lands hard.
+      expected hurt, got none: cracked 0.00, held 1.1 s, ends well
+pass  Pressure lowered: stone doesn't breathe.
+      expected none, got none: cracked 0.00, held 0.2 s, ends well
+pass  Void lowered: swallowed, held, thrown back out.
+      expected both, got both: cracked 0.44, held 8.3 s, ends well
+pass  Chaos lowered: locked in rank until the law ends, unhurt.
+      expected hold, got hold: cracked 0.00, held 7.5 s, ends well
+pass  She stands still: it reaches her, and three hits end it.
+      lost, 3 hits in 17 s
+MISS  She walks sideways at the last moment: it still hits her.
+      missed
+pass  She floats sideways at the last moment: it misses, and is left off balance.
+      missed
+pass  A hit throws her at least 2 m and doesn't count twice.
+      thrown 4.9 m
+pass  Two one-ring Stone-lowered spells that land finish it. One doesn't.
+      after one 0.86, after 2: won, cracked 1.00
+pass  A mountain raised in the way of a charge stops it.
+      stopped
+
+13 of 16

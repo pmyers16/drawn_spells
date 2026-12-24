@@ -104,8 +104,11 @@ export class World {
     if (!hole) for (const [i, s] of (F.spurs || []).entries()) put(to[0] + (right[0] * s.x + fwd[0] * s.y) * R0 * 1.35, to[1] + (right[1] * s.x + fwd[1] * s.y) * R0 * 1.35, { R: R0 * 0.28, H: H * 0.5, hold: 2.5, late: 0.3 * i, again: 0 });
     if (S.hold) { this.standingLaws.push(cast); if (this.standingLaws.length > HELD) this.standingLaws.shift().patches.forEach((p) => p.release()); }
     // a part of every law she rewrites stays in her
+    cast.was = { ...this.caster.spent };
     for (const c of cores) this.caster.spent[c] = min(1, this.caster.spent[c] + [0.02, 0.07, 0.24][tier] * (S.hold ? 1.4 : 1)); this.casts.push(cast); if (this.casts.length > 12) this.casts.shift(); return cast;
   }
+  /** take back a spell she never got under: nothing has happened yet, so nothing is left of it */
+  unsay(cast) { this.patches = this.patches.filter((p) => !cast.patches.includes(p)); this.standingLaws = this.standingLaws.filter((c) => c !== cast); this.casts = this.casts.filter((c) => c !== cast); if (cast.was) this.caster.spent = cast.was; }
   let(cast) { for (const p of cast.patches) p.release(); this.standingLaws = this.standingLaws.filter((c) => c !== cast); }
   wateriness() { return this.air.up; }
 
@@ -114,7 +117,7 @@ export class World {
 
   step() {
     const dt = DT; this.t += dt; this.quake *= 1 - dt * 1.4; for (const p of this.patches) p.step(dt, this.dummies); if (this.ranks.size && !this.patches.some((p) => p.laws.chaos < 0)) this.ranks.clear(); if (this.patches.some((p) => p.done)) this.patches = this.patches.filter((p) => !p.done);
-    this.land.patchR = max(0, ...this.patches.filter((p) => p.laws.gravity > 0).map((p) => p.R)); this.land.heaveUp(this, dt); pressures(this, dt); tears(this, dt); this.land.unmake(this, dt); this.land.read(this); this.give(dt); this.tearUp(dt); shards(dt, this); for (const d of this.dummies) d.step(dt, this); this.forest(dt); this.land.live(dt); this.land.settle(dt); this.rise(dt); this.boil(dt); this.land.molten(this, dt); this.land.flow(dt); this.air.step(dt); this.walk(dt);
+    this.land.patchR = max(0, ...this.patches.filter((p) => p.laws.gravity > 0).map((p) => p.R)); this.land.heaveUp(this, dt); pressures(this, dt); tears(this, dt); this.fight?.step(dt); this.land.unmake(this, dt); this.land.read(this); this.give(dt); this.tearUp(dt); shards(dt, this); for (const d of this.dummies) d.step(dt, this); this.forest(dt); this.land.live(dt); this.land.settle(dt); this.rise(dt); this.boil(dt); this.land.molten(this, dt); this.land.flow(dt); this.air.step(dt); this.walk(dt);
   }
 }
 void PI; void abs; void smooth; void tearAt;

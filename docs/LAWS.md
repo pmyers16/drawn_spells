@@ -119,11 +119,30 @@ There's no damage number. The changed world does the harm: things are thrown and
 | Dummy | So |
 |---|---|
 | Walker | Flesh. Life roots it or turns it to dust. Lava burns it. With no air it drops, and gets up when the air is back. A mountain throws it, and the fall can break it |
-| Brute | Stone. Slow to rise, and it comes apart where Stone is lowered |
+| Brute | Stone. Slow to rise, and it comes apart where Stone is lowered. Roots hold it only while the law lasts |
 | Flyer | Holds itself up against ordinary weight, and no more. It needs air |
 | Warden | Refuses whichever law presses on it hardest. It can refuse one, not two. It glows the colour of the one it's refusing |
 
-They don't fight back yet.
+In the valley they don't fight back. In the fight, one does.
+
+### The fight
+
+**Fight** (top right) puts Ravyn on the plain with one brute, 34 m away. It stalks her, rears back for a second, then charges in a straight line at 11 m/s. It can hardly turn, so floating sideways late makes it miss, and it's off balance for 2.3 seconds. Walking isn't quick enough. Leave it, or start again with R.
+
+**Each hit drives the ink up her arm,** and closes in the edges of the screen. The third one reaches her throat, and the law takes her.
+
+**Until her arm has the weight, she can let a spell go.** A fresh press of a movement key does it. The spell is lost and costs nothing. A key already held down doesn't count. A hit does the same. This works in the valley too.
+
+| Does what to the brute | Laws |
+|---|---|
+| Holds it, unhurt | Life raised (roots, until soon after the law ends), Gravity raised (it crawls), Chaos lowered (locked in rank) |
+| Cracks it and holds it | Stone lowered, Stone raised, Gravity lowered, Void lowered |
+| Cracks it | Pressure raised, or any hard landing |
+| Nothing | Life lowered, Pressure lowered. It has no life and no breath |
+
+Cracks stay, and it gets quicker as it cracks. A hunting brute comes apart more slowly than the ones standing about, so one ring of lowered Stone does about half. Roots now hold stone in the valley too. Before, only flesh.
+
+Every number to tune is in `FIGHT`, at the top of `fight.js`. In the browser console, `laws.FIGHT.charge = 9` changes it while you play.
 
 **Time slows to about a twentieth** while there's ink in the circle, and never stops. Ravyn is a master. The slowness is for the player. A page from the tome casts at full speed.
 
@@ -179,6 +198,7 @@ She's a real model now: about 159,000 triangles, 15 MB, in `laws/ravyn/`. Her ha
 | Check | Result |
 |---|---|
 | Thirty-one single laws and pairs, tuned against | 31 of 31 |
+| The fight (`node tests/fight.js`): written before it was built. First run 13 of 16, kept in `tests/FIGHT_FIRST_RUN.txt`. Now, after tuning and correcting one expectation | 16 of 16 |
 | **Third held-out set:** fourteen combinations of the new laws, written before they were built, run once | **13 of 14** |
 | Second held-out set (the new Stone and Void), run once | 9 of 12 |
 | First held-out set, run once | 12 of 14, honestly counted |
@@ -211,6 +231,7 @@ One author wrote both the predictions and the engine, so this is weaker evidence
 | `land.js`, `flight.js`, `bodies.js` | Ground, lake, lava and life; matter in the air; torn land and dummies |
 | `pressure.js`, `tear.js` | Eruptions, geysers and implosions; tears in time, and what ages leave |
 | `world.js` | A sigil becomes patches; everything steps |
+| `fight.js` | The brute's mind, how it hurts her, and every number to tune |
 | `view/` | Light, valley, sky, water in the air, trees, holes, tears and the other ages |
 | `view/ravyn.js`, `view/figure.js`, `ravyn/` | Ravyn: how she moves; how the valley lights her and pulls on her; her model, ink and bones |
 | `marks.js`, `spell.js`, `flaws.js`, `plan.js`, `glyphs.js`, `drawings.js` | The reader, from `grammar/`. Only the ring count and the wording changed |
