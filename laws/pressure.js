@@ -33,7 +33,7 @@ function burst(world, p, vents, amt) {
   }
 }
 // a hole blown in the ground: what was there is thrown out, and none of it is lost
-function open(world, x, z, r, d, speed) {
+export function open(world, x, z, r, d, speed) {
   const { land, air } = world; let owed = 0, n = 0; for (let j = floor(z - r + HALF); j <= z + r + HALF; j++) for (let i = floor(x - r + HALF); i <= x + r + HALF; i++) { if (i < 2 || j < 2 || i > N - 3 || j > N - 3) continue; const X = i - HALF + 0.5, Z = j - HALF + 0.5, q = hypot(X - x, Z - z) / r; if (q >= 1) continue; const c = i + j * N, take = d * (1 - q * q) * (0.8 + 0.4 * hash(i, j, 81)), s = min(take, land.soil[c]); let left = take; land.soil[c] -= s; land.rock[c] -= take - s; land.fresh[c] = 1; land.life[c] = 0; owed += take;
     while (owed >= VOL && left > 0) { const h = hash(c, n++, 82), a = Math.atan2(Z - z, X - x) + (hash(c, n, 83) - 0.5) * 0.7, v = speed * (0.45 + 0.75 * h); if (air.n > MOST - 400 || !air.add(EARTH, X, land.top(X, Z) + take + 0.5, Z, cos(a) * v * (0.25 + 0.5 * q), v * (1.05 - 0.45 * q), sin(a) * v * (0.25 + 0.5 * q))) { land.rock[c] += VOL; } owed -= VOL; } }
   if (owed > 0) land.heap(x, z, r, owed); land.raw = 30; land.rough = 3;

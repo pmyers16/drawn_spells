@@ -62,7 +62,7 @@ Ideas taken from elsewhere: one place at two times, from *Titanfall 2* ("Effect 
 
 It's the law that does harm and nothing else. **Raised,** a bolt falls about 1.3 seconds after her arm has the weight, and reaches 2.2, 4.4 or 8.5 m for one, two or three rings. It doesn't seek, so anything that has walked on isn't hit. Hold it still first. **Lowered,** small bolts leap up for as long as the law lasts, every other one from whatever stands tallest. Each does about a tenth as much.
 
-It cracks stone, kills flesh and burns trees. Water carries it three times as far. A Warden refuses it, unless it's already refusing something else. It throws Ravyn if she's too close, but doesn't drive her ink. With Chaos, five smaller bolts: scattered if raised, evenly set if lowered.
+The light goes while the charge gathers. The bolt strikes three times down one path, blows a hole in the ground (or throws the water up), and leaves it branded. It cracks stone, kills flesh and burns trees. Water carries it three times as far. A Warden refuses it, unless it's already refusing something else. It throws Ravyn if she's too close, but doesn't drive her ink. With Chaos, five smaller bolts: scattered if raised, evenly set if lowered.
 
 ### Chaos
 
@@ -241,7 +241,7 @@ One author wrote both the predictions and the engine, so this is weaker evidence
 | `land.js`, `flight.js`, `bodies.js` | Ground, lake, lava and life; matter in the air; torn land and dummies |
 | `pressure.js`, `tear.js` | Eruptions, geysers and implosions; tears in time, and what ages leave |
 | `world.js` | A sigil becomes patches; everything steps |
-| `lightning.js`, `view/bolts.js` | Bolts: what they do, and how they look |
+| `lightning.js`, `view/bolts.js`, `thunder.js` | Bolts: what they do, how they look, and how they sound. Thunder is worked out sample by sample while the page loads, and has its own way to the speakers, so nothing muffles it |
 | `fight.js` | The brute's mind, how it hurts her, and every number to tune |
 | `view/` | Light, valley, sky, water in the air, trees, holes, tears and the other ages |
 | `view/ravyn.js`, `view/figure.js`, `ravyn/` | Ravyn: how she moves; how the valley lights her and pulls on her; her model, ink and bones |
