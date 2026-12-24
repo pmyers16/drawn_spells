@@ -131,11 +131,25 @@ They don't fight back yet.
 
 She's a real model now: about 159,000 triangles, 15 MB, in `laws/ravyn/`. Her hair and skirt swing live and follow the law where she stands, so a change of gravity still shows in her outline.
 
-**Only her ink changes.** The dark blades on her left arm melt and light up in the colour of the law, from the fingertips toward her throat. Part of every law she rewrites stays in her (one ring costs 2% of that law, two cost 7%, three cost 24%), and the more she has spent, the further up her arm the ink stays lit. It never goes back, short of starting over. So far it only shows: it doesn't change what she can do.
+**Only her ink changes.** The dark blades on her left arm melt and set into the pattern of the law, in its colour, from the fingertips toward her throat. With two laws, the first takes her forearm and the second her shoulder.
+
+| Law | Her ink becomes |
+|---|---|
+| Gravity | Spirals, with small things caught in orbit |
+| Stone | Hard shards, split along lines |
+| Life | A vine that climbs her and leafs |
+| Pressure | Bursts, with long thin spikes |
+| Void | Rings round places where there's nothing |
+| Space | Bands, cut across and slid out of line |
+| Chaos | Loops that cross themselves and won't keep still |
+
+ Part of every law she rewrites stays in her (one ring costs 2% of that law, two cost 7%, three cost 24%), and the more she has spent, the further up her arm the ink stays lit. It never goes back, short of starting over. So far it only shows: it doesn't change what she can do.
 
 **She draws what you draw.** Her left first finger follows your pen, and the sigil hangs in the air in front of her until it's cast.
 
 **She lifts the law herself.** Raised: she scoops down and brings it up. Lowered: she scoops up and presses it down. Nothing changes in the valley until her arm has the weight, which takes about 2.7 seconds for three rings and less for fewer. She can't walk until it's done.
+
+**She floats.** On the nape of her neck is a seal: Gravity, with the arrow that lowers it. While it's awake she glides 30 cm up at 5.2 m/s, over land or water, and falls softly. Over deep water it wakes by itself. It works on her alone.
 
 ## Controls
 
@@ -144,7 +158,7 @@ She's a real model now: about 159,000 triangles, 15 MB, in `laws/ravyn/`. Her ha
 | Draw in the circle | Writes the sigil |
 | Space, or **Aim** | Folds the page away, so a click anywhere casts. Again to go back to drawing |
 | Right-click | Casts there, even with the page open |
-| W A S D or the arrows | Walk (1.7 m/s). Shift runs (5.2 m/s) |
+| W A S D or the arrows | Walk (1.7 m/s). Hold Shift to float (5.2 m/s) |
 | Drag, scroll | Look round, move closer |
 | Tab, or **Inspect** | All but stops the valley for a close look at Ravyn. Drag round her, scroll to come closer, right-drag to move the view. The seven laws light her ink |
 | 1 to 7 | Take a page from the tome |
