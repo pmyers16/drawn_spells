@@ -30,6 +30,7 @@ export function tears(world, dt) {
 // ---------------------------------------------------------------- what ages leave of a law
 // Each gives a change in height from how far out it is; some leave more than that. Then weather, grass and trees.
 const OLD = {
+  lightning: (a, p, q, x, z) => { if (a > 0) return q < 0.22 ? -2.6 * (1 - (q / 0.22) ** 2) : 0; const c = 4.2, i = Math.round(x / c), j = Math.round(z / c), d = hypot(x - i * c, z - j * c) / 1.6; return hash(i, j, p.seed) < 0.45 && d < 1 ? -0.9 * (1 - d * d) : 0; }, // struck again and again for ages: a pit, or a field of small ones
   stone: (a, p, q, x, z) => (a > 0 ? STONE.up[p.tier] * a * 0.72 * (1 - q) ** 1.02 * (0.62 + 0.62 * ridge(x / (p.R * 0.5) + 7, z / (p.R * 0.5), 3, 91)) : -STONE.down[p.tier] * -a * 0.72 * (q < 0.86 ? (1 - (q / 0.86) ** 2) * (0.9 + 0.2 * noise(x / 6, z / 6, 92)) : -0.05 * sin(((q - 0.86) / 0.14) * PI))),
   gravity: (a, p, q, x, z) => (a > 0 ? -0.075 * p.R * (1 - smooth(0.7, 1, q)) : (noise(x / 7, z / 7, 93) - 0.62) * 0.05 * p.R * (1 - smooth(0.7, 1, q))),
   life: () => 0,

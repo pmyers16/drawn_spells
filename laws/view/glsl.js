@@ -12,7 +12,7 @@ export const U = {
   uBend: { value: v3(3) }, uSig: { value: Array.from({ length: SIGILS }, () => null) }, uSigP: { value: v3(SIGILS) }, uSigC: { value: v3(SIGILS) }, uSigK: { value: v3(SIGILS) },
   uGlow: { value: v3(4) }, uGlowC: { value: v3(4) },
 };
-export const HUE = { gravity: [0.42, 0.40, 1.0], force: [1.0, 0.60, 0.24], bloom: [0.42, 1.0, 0.42], rime: [1.0, 0.22, 0.12], lumen: [0.92, 0.34, 0.95], span: [0.30, 0.88, 1.0], silk: [1.0, 0.94, 0.36] };
+export const HUE = { gravity: [0.42, 0.40, 1.0], force: [1.0, 0.60, 0.24], bloom: [0.42, 1.0, 0.42], rime: [1.0, 0.22, 0.12], lumen: [0.92, 0.34, 0.95], span: [0.30, 0.88, 1.0], silk: [1.0, 0.94, 0.36], volt: [0.72, 0.76, 1.0] };
 for (const [core, law] of Object.entries(LAW)) HUE[law] = HUE[core]; // by law as well as by core
 export const LIB = /* glsl */ `
 precision highp float; precision highp int; precision highp sampler2D;

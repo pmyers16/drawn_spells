@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Architect's Laws</title>
-<meta name="claude:search" content="A playable 3D spell game. You draw sigils in a circle and they change the laws of physics in a valley: gravity, stone, life, pressure, void, space and chaos. Time slows while you draw. A tattooed sorceress in a purple dress walks or floats over land and water and lifts each spell with her arm. In the fight, a stone brute stalks and charges her: float aside, hold it with one law and crack it with another before her ink reaches her throat. At dusk, under an enormous broken stone ring.">
+<meta name="claude:search" content="A playable 3D spell game. You draw sigils in a circle and they change the laws of physics in a valley: gravity, stone, life, pressure, void, space, chaos and lightning. Time slows while you draw. A tattooed sorceress in a purple dress walks or floats over land and water and lifts each spell with her arm. In the fight, a stone brute stalks and charges her: float aside, hold it with one law and crack it with another before her ink reaches her throat. At dusk, under an enormous broken stone ring.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze:ital,wght@0,400;0,500;0,600;1,400&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -13,6 +13,7 @@
 <canvas id="valley" aria-label="A valley seen from a ledge, with Ravyn standing at its edge"></canvas>
 <canvas id="ink" aria-label="Draw your sigil here"></canvas>
 <div id="hurt" aria-hidden="true"></div>
+<div id="where" hidden aria-hidden="true"></div>
 <svg id="aim" aria-hidden="true"><path id="aimRing"/><path id="aimIn"/></svg>
 <div id="load"><p>The valley is waking</p><i><b id="bar"></b></i></div>
 <div id="fail" hidden><p>This needs a browser with WebGL 2 and floating-point textures. A recent Chrome, Edge, Firefox or Safari should do.</p></div>

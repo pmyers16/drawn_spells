@@ -1,7 +1,7 @@
 // ravyn.js: Ravyn herself, ready for the game. Load her, tell her what to cast and how big it is, and step her forward.
 import * as THREE from "three"; import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, M4 = THREE.Matrix4, { min, max, abs, sin, PI } = Math, clamp = (x, a = 0, b = 1) => min(max(x, a), b), smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, mix = (a, b, k) => a + (b - a) * k;
-export const LAWS = { Gravity: [0.30, 0.10, 0.92], Stone: [1, 0.30, 0.05], Life: [0.10, 0.80, 0.12], Pressure: [1, 0.06, 0.03], Void: [0.85, 0.07, 0.75], Space: [0.04, 0.58, 1], Chaos: [1, 0.80, 0.10] };
+export const LAWS = { Gravity: [0.30, 0.10, 0.92], Stone: [1, 0.30, 0.05], Life: [0.10, 0.80, 0.12], Pressure: [1, 0.06, 0.03], Void: [0.85, 0.07, 0.75], Space: [0.04, 0.58, 1], Chaos: [1, 0.80, 0.10], Lightning: [0.50, 0.62, 1] };
 const FPS = 24, START = { raise: 1, lower: 111 }, MARK = { ready: 1, out: 34, scoop: 48, full: 67, held: 76, end: 104 };
 const INK = [[1, 0], [12, 0], [30, 0.42], [46, 0.66], [60, 1], [77, 1], [97, 0], [104, 0]], along = (T, x) => { for (let i = 1; i < T.length; i++) if (x <= T[i][0]) return mix(T[i - 1][1], T[i][1], smooth(T[i - 1][0], T[i][0], x)); return T[T.length - 1][1]; };
 
@@ -36,7 +36,7 @@ class Hang {
 }
 
 // ---- the ink. Every shape is stored as a distance to its edge, so one can melt into another: her blades run to liquid, and the liquid sets into the pattern of the law.
-const WHERE = { Gravity: [0, 0], Stone: [0, 1], Life: [0, 2], Pressure: [1, 0], Void: [1, 1], Space: [1, 2], Chaos: [2, 0] };
+const WHERE = { Gravity: [0, 0], Stone: [0, 1], Life: [0, 2], Pressure: [1, 0], Void: [1, 1], Space: [1, 2], Chaos: [2, 0], Lightning: [1, 0] /* borrows the bursts and spikes of Pressure until it has a pattern of its own */ };
 function inkOn(mat, map, u) {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, u, { uInk: { value: map } }); s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>

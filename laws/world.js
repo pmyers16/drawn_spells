@@ -1,6 +1,6 @@
 // world.js — the valley, moving. A sigil comes in, patches of changed law come out, and everything in
 // the valley obeys whatever law it finds itself in. There is no code here for any particular spell.
-import { Patch, lawAt, ordinary, clamp, smooth, hash, hexAt, CHANGE, RING, LOOSE, HOLE, TEAR } from "./law.js"; import { Land, N, HALF, noise, LEDGE, LEVEL } from "./land.js"; import { Flight, WATER, EARTH, STEAM, VOL, MOST } from "./flight.js"; import { Shard, Dummy, shards } from "./bodies.js"; import { pressures } from "./pressure.js"; import { tears, tearAt, ahead } from "./tear.js"; import { LAW as LAW_OF } from "./lexicon.js";
+import { Patch, lawAt, ordinary, clamp, smooth, hash, hexAt, CHANGE, RING, LOOSE, HOLE, TEAR } from "./law.js"; import { Land, N, HALF, noise, LEDGE, LEVEL } from "./land.js"; import { Flight, WATER, EARTH, STEAM, VOL, MOST } from "./flight.js"; import { Shard, Dummy, shards } from "./bodies.js"; import { pressures } from "./pressure.js"; import { bolts, BOLT } from "./lightning.js"; import { tears, tearAt, ahead } from "./tear.js"; import { LAW as LAW_OF } from "./lexicon.js";
 const { min, max, abs, sin, cos, PI, exp, sqrt, floor } = Math, hypot = (a, b, c = 0) => sqrt(a * a + b * b + c * c); // Math.hypot is far slower
 export const DT = 1 / 30, HELD = 3; // three standing laws at once; a fourth lets the oldest go
 
@@ -8,7 +8,7 @@ export class World {
   constructor({ dummies = true } = {}) {
     Patch.reset(); this.t = 0; this.id = 1; this.o = ordinary(); this.q = ordinary(); this.patches = []; this.land = new Land(); this.air = new Flight(this); this.shards = []; this.dummies = []; this.events = []; this.owed = new Float32Array(N * N); this.casts = []; this.standingLaws = []; this.quake = 0; this.ranks = new Map();
     this.sites(); this.plant(); if (dummies) this.muster();
-    this.caster = { p: [LEDGE.x, this.land.top(LEDGE.x, LEDGE.z), LEDGE.z], o: [LEDGE.x, this.land.top(LEDGE.x, LEDGE.z), LEDGE.z], v: [0, 0, 0], h: 1.7, want: [0, 0], face: PI, law: ordinary(), spent: { gravity: 0, stone: 0, life: 0, pressure: 0, void: 0, space: 0, chaos: 0 }, up: false };
+    this.caster = { p: [LEDGE.x, this.land.top(LEDGE.x, LEDGE.z), LEDGE.z], o: [LEDGE.x, this.land.top(LEDGE.x, LEDGE.z), LEDGE.z], v: [0, 0, 0], h: 1.7, want: [0, 0], face: PI, law: ordinary(), spent: { gravity: 0, stone: 0, life: 0, pressure: 0, void: 0, space: 0, chaos: 0, lightning: 0 }, up: false };
   }
   say(e) { this.events.push(e); if (this.events.length > 400) this.events.shift(); const c = this.casts[this.casts.length - 1]; if (c && e.who) (c.fates[e.type] ||= new Set()).add(e.who.id); }
   law(x, y, z, o = this.q, cell = -1) { return lawAt(this.patches, x, y, z, o, null, cell); }
@@ -89,8 +89,8 @@ export class World {
     const F = S.flaw || {}, tier = clamp(S.tiers, 1, 3) - 1, strong = clamp(S.power / 1.5 ** (S.tiers - 1), 0.45, 1.25), seed = S.seed || 1, shake = F.shake || 0, leak = S.gap?.leak || F.gap?.leak || 0, [cx, cz] = this.caster.p.filter((_, i) => i !== 1); let laws = {}, old = null, later = null; for (const c of S.cores) { const L = LAW_OF[c.core]; if (L) laws[L] = (c.take ? -1 : 1) * CHANGE[L] * strong; } const cores = Object.keys(laws); if (!cores.length) return null;
     // With Space, the other laws belong to another age: long over, or not here yet.
     if (laws.space && cores.length > 1) { const { space, ...rest } = laws; laws = { space }; if (space < 0) old = rest; else later = rest; }
-    const hole = laws.void < 0 || !!laws.space; const right = eye.right, fwd = eye.fwd, n = S.count, wide = exp(0.35 * (F.wide || 0)), R0 = (RING.R[tier] * (0.86 + 0.14 * strong)) / sqrt(n), H = RING.H[tier] / sqrt(n) ** 0.5;
-    const quick = F.pace > 1.1 ? 0.7 : 1, long = (1 + 0.8 * S.linger) * (F.pace < 0.9 ? 1.35 : 1), hold = S.hold ? Infinity : RING.hold[tier] * long, made = [], cast = { S, t: this.t, patches: made, fates: {}, water: this.wateriness(), n: 0 };
+    const hole = laws.void < 0 || !!laws.space; const right = eye.right, fwd = eye.fwd, n = S.count, wide = exp(0.35 * (F.wide || 0)), bolt = laws.lightning > 0 && cores.length === 1 && S.form === "open", R0 = bolt ? BOLT.r[tier] : (RING.R[tier] * (0.86 + 0.14 * strong)) / sqrt(n), H = RING.H[tier] / sqrt(n) ** 0.5;
+    const quick = F.pace > 1.1 ? 0.7 : 1, long = (1 + 0.8 * S.linger) * (F.pace < 0.9 ? 1.35 : 1), hold = S.hold ? Infinity : bolt ? 0.7 : RING.hold[tier] * long, made = [], cast = { S, t: this.t, patches: made, fates: {}, water: this.wateriness(), n: 0 };
     // drawn off to one side: it lands off to that side. Drawn with a shake: it misses, always the same way for the same shake.
     const a = seed * 1.7, off = [(F.off?.x || 0) * R0 * 0.45 + cos(a) * shake * R0 * 0.35, (F.off?.y || 0) * R0 * 0.45 + sin(a) * shake * R0 * 0.35], place = (q, k = 1) => [q[0] + (right[0] * off[0] + fwd[0] * off[1]) * k, q[1] + (right[1] * off[0] + fwd[1] * off[1]) * k], to = place(spots[0]);
     const put = (x, z, o = {}) => { const c = this.land.cell(x, z), y = this.land.top(x, z) + this.land.water[c], sky = this.hanging(x, z, y), p = new Patch({ x, z, y, R: R0, H: max(H, sky && (sky + 5 - y) * 1.06), laws, old, lean: F.lean || 0, dir: right, turn: F.turn || 0, rag: shake * 0.45, seed, ax: wide * (S.wide ? 1.9 : 1), az: (S.wide ? 0.55 : 1) / wide, rot: Math.atan2(right[1], right[0]), rise: RING.rise[tier] * quick, hold, fall: RING.fall[tier], wait: 0.35 + (o.late || 0), again: S.echo, tier, ...o }); if (S.wait) { p.sill = { delay: S.wait.delay }; p.R = R0; } if (p.hole && sky) p.hole.y = max(p.hole.y, sky); this.patches.push(p); made.push(p); if (later) { const n = new Patch({ ...p, ...o, x, z, y, H: p.H, R: p.R, laws: later, old: null, wait: 0.35 + (o.late || 0) + TEAR.ahead[tier], rise: 0.12, sudden: true, hole: null, tear: null, cells: null, vents: null }); this.patches.push(n); made.push(n); } return p; };
@@ -107,6 +107,8 @@ export class World {
     cast.was = { ...this.caster.spent };
     for (const c of cores) this.caster.spent[c] = min(1, this.caster.spent[c] + [0.02, 0.07, 0.24][tier] * (S.hold ? 1.4 : 1)); this.casts.push(cast); if (this.casts.length > 12) this.casts.shift(); return cast;
   }
+  /** She aimed it at something, and it has walked on while she lifted: put the law where it is now, a step ahead of it. A bolt gets no such help. */
+  recast(cast, who, eye) { const k = cast.patches.some((p) => p.laws.lightning > 0 && p.alone) ? 0 : 0.7; this.unsay(cast); return this.cast(cast.S, [[clamp(who.p[0] + who.v[0] * k, -116, 116), clamp(who.p[2] + who.v[2] * k, -116, 116)]], eye) || cast; }
   /** take back a spell she never got under: nothing has happened yet, so nothing is left of it */
   unsay(cast) { this.patches = this.patches.filter((p) => !cast.patches.includes(p)); this.standingLaws = this.standingLaws.filter((c) => c !== cast); this.casts = this.casts.filter((c) => c !== cast); if (cast.was) this.caster.spent = cast.was; }
   let(cast) { for (const p of cast.patches) p.release(); this.standingLaws = this.standingLaws.filter((c) => c !== cast); }
@@ -117,7 +119,7 @@ export class World {
 
   step() {
     const dt = DT; this.t += dt; this.quake *= 1 - dt * 1.4; for (const p of this.patches) p.step(dt, this.dummies); if (this.ranks.size && !this.patches.some((p) => p.laws.chaos < 0)) this.ranks.clear(); if (this.patches.some((p) => p.done)) this.patches = this.patches.filter((p) => !p.done);
-    this.land.patchR = max(0, ...this.patches.filter((p) => p.laws.gravity > 0).map((p) => p.R)); this.land.heaveUp(this, dt); pressures(this, dt); tears(this, dt); this.fight?.step(dt); this.land.unmake(this, dt); this.land.read(this); this.give(dt); this.tearUp(dt); shards(dt, this); for (const d of this.dummies) d.step(dt, this); this.forest(dt); this.land.live(dt); this.land.settle(dt); this.rise(dt); this.boil(dt); this.land.molten(this, dt); this.land.flow(dt); this.air.step(dt); this.walk(dt);
+    this.land.patchR = max(0, ...this.patches.filter((p) => p.laws.gravity > 0).map((p) => p.R)); this.land.heaveUp(this, dt); pressures(this, dt); bolts(this, dt); tears(this, dt); this.fight?.step(dt); this.land.unmake(this, dt); this.land.read(this); this.give(dt); this.tearUp(dt); shards(dt, this); for (const d of this.dummies) d.step(dt, this); this.forest(dt); this.land.live(dt); this.land.settle(dt); this.rise(dt); this.boil(dt); this.land.molten(this, dt); this.land.flow(dt); this.air.step(dt); this.walk(dt);
   }
 }
 void PI; void abs; void smooth; void tearAt;

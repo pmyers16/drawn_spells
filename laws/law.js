@@ -1,6 +1,6 @@
 // law.js — the laws of a place, and what a sigil does to them.
 //
-// Every point in the valley has its own answer to seven questions:
+// Every point in the valley has its own answer to eight questions:
 //   gravity    which way is down, and how strongly      1 is ordinary, -1 is up
 //   stone      how high the land stands, how firmly     0 is ordinary
 //   life       how readily life spreads                 0 is ordinary
@@ -8,6 +8,7 @@
 //   void       how much nothing lies between things     pushed apart, or drawn into a hole
 //   space      which age the place belongs to           a tear, into Before or After
 //   chaos      how far things are from order            every piece its own law, or a perfect lattice
+//   lightning  how much charge lies between sky and ground   a bolt down, or many small ones up
 //
 // A cast makes a Patch: a part of the valley where one or more of those answers is different. A patch
 // never touches a thing. Land, water, trees and bodies ask what the law is where they are, and obey.
@@ -19,7 +20,7 @@ export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); r
 export const hash = (x, z, s = 0) => { let h = (x * 374761393 + z * 668265263 + s * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 // How much each core changes its law, at full strength.
-export const CHANGE = { gravity: 2, stone: 1.2, life: 1, pressure: 1, void: 1, space: 1, chaos: 1 };
+export const CHANGE = { gravity: 2, stone: 1.2, life: 1, pressure: 1, void: 1, space: 1, chaos: 1, lightning: 1 };
 export const LAWS = Object.keys(CHANGE);
 export const LIMIT = { up: 1.6, down: 4, firm: 1.6, life: 1.6 };
 // What one, two and three rings reach, in metres and seconds.

@@ -23,8 +23,20 @@ export const RULES = [
   "Two one-ring Stone-lowered spells that land finish it. One doesn't.",
   "A mountain raised in the way of a charge stops it.",
 ];
+// Lightning, and three things that went wrong when Pat played it. Written before any of it was built.
+export const SECOND = [
+  "A bolt cast at a brute that's walking misses it, or only grazes it (under 0.15).",
+  "A bolt cast at a brute that's rooted hits it squarely (0.3 or more).",
+  "The same with it locked in rank, and down in a crater.",
+  "Trapped once, then two one-ring bolts and a crater finish it. One bolt never does.",
+  "Lowered lightning wears down a rooted brute, less than a bolt does.",
+  "A bolt in water reaches three times as far.",
+  "Lightning kills a walker, cracks a brute, and a Warden refuses it, unless it's already refusing something else.",
+  "A shaky one-ring Stone lowered, on target, still cracks it (0.15 or more).",
+  "However badly it's cracked, at least five seconds pass between one charge and the next.",
+];
 // ---------------------------------------------------------------- the running of them
-import { World, DT } from "../world.js"; import { Fight, FIGHT } from "../fight.js"; import { compose } from "../spell.js"; import { draft, blank } from "../plan.js";
+import { World, DT } from "../world.js"; import { Fight, FIGHT } from "../fight.js"; import { strikeAt } from "../lightning.js"; import { compose } from "../spell.js"; import { draft, blank } from "../plan.js";
 const { hypot, sin, cos, atan2, max } = Math, WAIT = [1.15, 1.57, 2.28];
 export const fresh = () => { const w = new World({ dummies: false }), f = new Fight(w); return { w, f, b: f.brute, c: w.caster }; };
 export const gap = ({ b, c }) => hypot(b.p[0] - c.p[0], b.p[2] - c.p[2]);
@@ -41,6 +53,20 @@ if (process.argv[1]?.endsWith("fight.js")) {
   { const g = fresh(); let at = null, far = 0; run(g, 30, () => { if (g.f.hurt === 1) { at ||= [...g.c.p]; far = max(far, hypot(g.c.p[0] - at[0], g.c.p[2] - at[2])); } }); say(far > 2, RULES[3], `thrown ${far.toFixed(1)} m`); }
   { const g = fresh(); let n = 0, first = null, next = 0; run(g, 60, (t) => { g.f.hurt = 0; if (n < 2 && t > next && ((g.f.mood === "stalk" && gap(g) < 27) || g.f.mood === "off")) { cast(g, { core: "force", take: true }); n++; next = t + 9; } if (n === 1 && t > next - 0.1) first = g.b.apart; }); say(g.f.over === "won" && n === 2, RULES[4], `after one ${first?.toFixed(2)}, after ${n}: ${g.f.over || "still standing"}, cracked ${g.b.apart.toFixed(2)}`); }
   { const g = fresh(); while (g.f.mood !== "rear") { g.w.step(); } const m = [(g.b.p[0] + g.c.p[0]) / 2, (g.b.p[2] + g.c.p[2]) / 2]; const S = compose(draft({ ...blank("force"), rings: 1 })); g.w.cast(S, [m]); let s = null; run(g, 6, () => { if (g.f.hurt) s ||= "hit"; else if (g.f.mood === "off" || g.f.mood === "held") s ||= "stopped"; }); say(s === "stopped", RULES[5], String(s)); }
+  // ---- the second set. aimed(): cast at the brute as the page does it, following it until her arm has the weight
+  const eye = { right: [1, 0], fwd: [0, -1] }, stalked = (d = 24) => { const g = fresh(); while (gap(g) > d || g.f.mood !== "stalk") { g.w.step(); g.w.events.length = 0; if (g.f.over) break; } return g; };
+  const aimed = (g, o, T = 0, S = compose(draft({ ...blank(o.core), rings: 1, ...o }))) => { const c = g.w.cast(S, [[g.b.p[0], g.b.p[2]]], eye), n = S.tiers; for (const p of c.patches) p.age -= WAIT[n - 1]; run(g, WAIT[n - 1], () => { g.f.hurt = 0; }); const d = g.w.recast(c, g.b, eye); if (T) run(g, T, () => { g.f.hurt = 0; }); return d; };
+  const until = (g, st, T = 9) => run(g, T, () => { g.f.hurt = 0; if (g.b.state === st) throw st; }), wait = (g, st) => { try { until(g, st); } catch (e) { if (e !== st) throw e; } };
+  { const L = [34, 28, 22, 17].map((d) => { const g = stalked(d); aimed(g, { core: "volt" }, 2.4); return g.b.apart; }); say(L.every((v) => v < 0.15), SECOND[0], L.map((v) => v.toFixed(2)).join(", ")); }
+  const trap = (o, st) => { const g = stalked(); aimed(g, o); wait(g, st); const was = g.b.apart; aimed(g, { core: "volt" }, 1.8); return g.b.apart - was; };
+  { const v = trap({ core: "bloom" }, "rooted"); say(v >= 0.3, SECOND[1], v.toFixed(2)); }
+  { const a = trap({ core: "silk", take: true }, "ranked"), g = stalked(); aimed(g, { core: "force", take: true }, 1.6); const was = g.b.apart; aimed(g, { core: "volt" }, 1.8); const b = g.b.apart - was; say(a >= 0.3 && b >= 0.3, SECOND[2], `in rank ${a.toFixed(2)}, in the crater ${b.toFixed(2)} (with the crater's own)`); }
+  { const g = stalked(); aimed(g, { core: "force", take: true }, 1.4); aimed(g, { core: "volt" }, 1.7); const one = g.f.over; aimed(g, { core: "volt" }, 6); say(!one && g.f.over === "won", SECOND[3], `${g.f.over || "still standing"}, cracked ${g.b.apart.toFixed(2)}, in ${g.w.t.toFixed(0)} s`); }
+  { const g = stalked(); aimed(g, { core: "bloom" }); wait(g, "rooted"); aimed(g, { core: "volt", take: true }, 7); say(g.b.apart > 0.1 && g.b.apart < 0.42, SECOND[4], g.b.apart.toFixed(2)); }
+  { const w = new World({ dummies: false }), out = []; for (const [x, z] of [[-12, -34], [8, 40]]) { const d = w.add("brute", x + 7, z, [0, 0]), was = d.apart; strikeAt(w, x, z, 2.8, 1); out.push(d.apart - was); d.gone = true; } say(out[0] > 0.05 && out[1] === 0, SECOND[5], `7 m away: in the lake ${out[0].toFixed(2)}, on land ${out[1].toFixed(2)}`); }
+  { const w = new World({ dummies: false }), S = compose(draft({ ...blank("volt"), rings: 1 })), G = compose(draft({ ...blank("gravity"), rings: 1 })), go = (kind, x, both) => { const d = w.add(kind, x, 40, [0, 0]); if (both) { w.cast(G, [[x, 40]], eye); for (let i = 0; i < 50; i++) w.step(); } w.cast(S, [[d.p[0], d.p[2]]], eye); for (let i = 0; i < 60; i++) w.step(); return d; }; const a = go("walker", -20), b = go("brute", 0), c = go("warden", 20), d = go("warden", 45, true); say(a.gone && b.apart > 0.3 && c.apart === 0 && d.apart > 0.3, SECOND[6], `walker ${a.state}, brute ${b.apart.toFixed(2)}, Warden ${c.apart.toFixed(2)}, Warden under Gravity as well ${d.apart.toFixed(2)}`); }
+  { const wob = (L, a, seed) => { let s = seed; const R = () => (s = (s * 16807) % 2147483647) / 2147483647 - 0.5; return L.map((q) => { const f = 3 + R() * 4, h = R() * 6, ox = R() * a * 0.6, oy = R() * a * 0.6; return q.map((p, i) => ({ ...p, x: p.x + ox + sin(i / f + h) * a * 0.35 + R() * a * 0.12, y: p.y + oy + cos(i / f + h * 2) * a * 0.35 + R() * a * 0.12 })); }); }, out = []; for (const a of [0.04, 0.08]) for (const sd of [97, 194, 291, 388]) { const S = compose(wob(draft({ ...blank("force"), take: true, rings: 1 }), a, sd)); if (S.stage !== "ready" || S.cores[0].core !== "force" || !S.cores[0].take) continue; const g = stalked(); aimed(g, {core: "force"}, 7, S); out.push(g.b.apart); } say(out.length > 4 && out.every((v) => v >= 0.15), SECOND[7], out.map((v) => v.toFixed(2)).join(", ")); }
+  { const T = [0, 0.8].map((k) => { const g = fresh(); let last = null, m = 99, was = ""; g.b.apart = k; run(g, 60, () => { g.f.hurt = 0; const F = g.f; if (was === "charge" && F.mood !== "charge") last = g.w.t; if (F.mood === "charge" && was !== "charge" && last !== null) m = Math.min(m, g.w.t - last); was = F.mood; }); return m; }); say(T.every((v) => v >= 5), SECOND[8], `unhurt ${T[0].toFixed(1)} s, badly cracked ${T[1].toFixed(1)} s`); }
   console.log(`\n${ok} of ${all}`);
 }
 void FIGHT; void atan2;

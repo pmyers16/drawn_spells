@@ -12,7 +12,7 @@ Every earlier version cast spells *inside* physics. Gravity was 9.81, and a grav
 
 ## The rule
 
-Every point in the valley has its own answer to seven questions.
+Every point in the valley has its own answer to eight questions.
 
 | Core | The question | Raised | Lowered (an arrow pointing in) |
 |---|---|---|---|
@@ -22,6 +22,7 @@ Every point in the valley has its own answer to seven questions.
 | **Pressure** (a six-point star) | How hard does everything push outward? | It builds underground, then bursts: a blast, a geyser or an eruption | No air. Water boils cold, flyers drop, magma froths into floating rock. When the air comes back, everything is thrown to the middle |
 | **Void** (a circle with a dot) | How much nothing lies between things? | Everything is pushed apart. Water parts | Everything falls to one point: a hole |
 | **Space** (two joined loops) | Which age does this place belong to? | A tear into After. What it pulls in skips ahead | A tear into Before. The old sea pours out. What falls in has been here ever since |
+| **Lightning** (a zigzag) | How much charge lies between sky and ground? | Charge gathers, then one bolt falls exactly where you put it | The ground gives its charge back: small bolts leap up all through the place |
 | **Chaos** (a line that crosses itself) | How far are things from order? | Every piece of the place gets a law of its own | Perfect order, and all the disorder driven out to the rim |
 
 Stone, Life, Pressure and Chaos leave their mark when the law ends. Gravity and Void let go. The sea that comes through a tear stays.
@@ -56,6 +57,12 @@ A tear is the same valley, from the same spot, in another age. It has no side: i
 **With a second core, Space says when that law happens.** Lowered, it was cast ages ago, so what you see is what ages leave: a mountain is worn and wooded, a crater is a lake, a forest is full grown, islands have hung for so long that trees cover them. It appears without throwing anyone, because it was always there. Raised, the other law hasn't arrived yet. When it does, it comes all at once.
 
 Ideas taken from elsewhere: one place at two times, from *Titanfall 2* ("Effect and Cause") and *Dishonored 2* ("A Crack in the Slab"). A window cut between worlds that lets things leak through, from *The Subtle Knife*.
+
+### Lightning
+
+It's the law that does harm and nothing else. **Raised,** a bolt falls about 1.3 seconds after her arm has the weight, and reaches 2.2, 4.4 or 8.5 m for one, two or three rings. It doesn't seek, so anything that has walked on isn't hit. Hold it still first. **Lowered,** small bolts leap up for as long as the law lasts, every other one from whatever stands tallest. Each does about a tenth as much.
+
+It cracks stone, kills flesh and burns trees. Water carries it three times as far. A Warden refuses it, unless it's already refusing something else. It throws Ravyn if she's too close, but doesn't drive her ink. With Chaos, five smaller bolts: scattered if raised, evenly set if lowered.
 
 ### Chaos
 
@@ -137,12 +144,14 @@ In the valley they don't fight back. In the fight, one does.
 |---|---|
 | Holds it, unhurt | Life raised (roots, until soon after the law ends), Gravity raised (it crawls), Chaos lowered (locked in rank) |
 | Cracks it and holds it | Stone lowered, Stone raised, Gravity lowered, Void lowered |
-| Cracks it | Pressure raised, or any hard landing |
+| Cracks it | **Lightning raised (0.4 of the way for one ring, if it's standing still)**, Lightning lowered, Pressure raised, or any hard landing |
 | Nothing | Life lowered, Pressure lowered. It has no life and no breath |
 
-Cracks stay, and it gets quicker as it cracks. A hunting brute comes apart more slowly than the ones standing about, so one ring of lowered Stone does about half. Roots now hold stone in the valley too. Before, only flesh.
+Cracks stay. At least five seconds pass between one charge and the next, and more as it cracks: it circles her meanwhile. A good bolt stops it dead. A hunting brute comes apart more slowly than the ones standing about, so one ring of lowered Stone does about half. Roots now hold stone in the valley too. Before, only flesh.
 
-Every number to tune is in `FIGHT`, at the top of `fight.js`. In the browser console, `laws.FIGHT.charge = 9` changes it while you play.
+**A spell aimed at the brute stays with it** until her arm has the weight, then lands a step ahead of it. A bolt gets no such lead. Clicking anywhere on it, or at its feet, counts. When the land hides it, an orange ring marks the place, and that can be clicked too. If a spell never touches it, the page says so.
+
+Every number to tune is in `FIGHT`, at the top of `fight.js`, and `BOLT`, in `lightning.js`. In the browser console, `laws.FIGHT.charge = 9` changes it while you play.
 
 **Time slows to about a twentieth** while there's ink in the circle, and never stops. Ravyn is a master. The slowness is for the player. A page from the tome casts at full speed.
 
@@ -161,6 +170,7 @@ She's a real model now: about 159,000 triangles, 15 MB, in `laws/ravyn/`. Her ha
 | Void | Rings round places where there's nothing |
 | Space | Bands, cut across and slid out of line |
 | Chaos | Loops that cross themselves and won't keep still |
+| Lightning | The bursts of Pressure, in pale blue, until it has a pattern of its own |
 
  Part of every law she rewrites stays in her (one ring costs 2% of that law, two cost 7%, three cost 24%), and the more she has spent, the further up her arm the ink stays lit. It never goes back, short of starting over. So far it only shows: it doesn't change what she can do.
 
@@ -188,7 +198,7 @@ She's a real model now: about 159,000 triangles, 15 MB, in `laws/ravyn/`. Her ha
 - **WebGL 2, not WebGPU.** The whole simulation runs on the processor instead of the graphics card. It's fast enough for one valley, it gives the same answer every time, and it can be tested without a screen. WebGPU would be the way to more water or a bigger valley.
 - **No Rapier.** I'd planned to keep it for solid things. Round bodies against land that changes shape every step turned out simpler to write than to rebuild its ground each time. It also let holes take solid things directly.
 - **Stone and Void were rebuilt.** At first Stone was how tightly matter holds, and Void (then called Space) was how far apart places are. Both worked, and neither could be read: nobody would guess that Stone freezes a lake, or what a stretched mile looks like. Now the name tells you the effect. What was lost: water that sets hard in the air, and anything sealed in the ground.
-- **Three symbols changed meaning.** The star was Water, the circle with a dot was Light, and the crossing line was Silk. None of them had a law here. Fire, Air and Lightning still don't.
+- **Three symbols changed meaning.** The star was Water, the circle with a dot was Light, and the crossing line was Silk. None of them had a law here. Fire and Air still don't.
 - **Islands** are their own pieces cut out of the land, so the ground can stay a simple grid.
 
 ## Checks
@@ -198,13 +208,13 @@ She's a real model now: about 159,000 triangles, 15 MB, in `laws/ravyn/`. Her ha
 | Check | Result |
 |---|---|
 | Thirty-one single laws and pairs, tuned against | 31 of 31 |
-| The fight (`node tests/fight.js`): written before it was built. First run 13 of 16, kept in `tests/FIGHT_FIRST_RUN.txt`. Now, after tuning and correcting one expectation | 16 of 16 |
+| The fight (`node tests/fight.js`): written before it was built. First run 13 of 16, kept in `tests/FIGHT_FIRST_RUN.txt`. Second set, for lightning and the fixes: first run 23 of 25. Now, after tuning and correcting one expectation | 25 of 25 |
 | **Third held-out set:** fourteen combinations of the new laws, written before they were built, run once | **13 of 14** |
 | Second held-out set (the new Stone and Void), run once | 9 of 12 |
 | First held-out set, run once | 12 of 14, honestly counted |
 | The spent sets now | 14 of 14, 11 of 12, and 6 of the 6 that still apply |
-| Random sigils of all seven laws cast on top of each other: crashes, bad numbers, stuck laws | None in 24 runs of six casts |
-| Built sigils read back, with every pairing and direction | 5,045 of 5,051 |
+| Random sigils of all eight laws cast on top of each other: crashes, bad numbers, stuck laws | None in 24 runs of six casts, now with Lightning (it found one crash, since fixed) |
+| Built sigils read back, with every pairing and direction | 6,629 of 6,635 |
 | Whole sigils drawn by a shaky simulated pointer, at three screen sizes | 104 of 105 |
 
 The one miss in the third set was the check, not the engine. The Warden refused the blast, but the ground was blown out from under it, and the check measured its height above the ground. All of it is in `tests/HELD_OUT_RESULT.txt`.
@@ -215,7 +225,7 @@ One author wrote both the predictions and the engine, so this is weaker evidence
 
 - **Not run on a real graphics card, an iPad or a phone.** It was checked in desktop Chrome with software rendering, where it's far too slow to judge speed. One step of the world, 30 times a second, has 33 ms. A three-ring law typically takes 4 to 16 ms of it on the test machine. Chaos is the heaviest. The moment something bursts can take 70 ms, and several three-ring laws at once can run over, which would show as a stutter. The picture gets coarser by itself if frames run slow.
 - **The six misread sigils** are all Stone with Space inside a leaning square with three rings. The one misread hand-drawn one was a small Life taken for Fire at phone size.
-- **Three cores have no law yet:** Fire, Air and Lightning. The page says so.
+- **Two cores have no law yet:** Fire and Air. The page says so.
 - **You can't go through a tear,** and nothing lives on the other side but scenery. What you do to Before shows up here, but you can't aim at it through the tear.
 - **Water isn't conserved any more,** on purpose: the old sea adds to it, and Chaos turns it to stone.
 - **You can't stand on an island,** and water passes through them.
@@ -231,6 +241,7 @@ One author wrote both the predictions and the engine, so this is weaker evidence
 | `land.js`, `flight.js`, `bodies.js` | Ground, lake, lava and life; matter in the air; torn land and dummies |
 | `pressure.js`, `tear.js` | Eruptions, geysers and implosions; tears in time, and what ages leave |
 | `world.js` | A sigil becomes patches; everything steps |
+| `lightning.js`, `view/bolts.js` | Bolts: what they do, and how they look |
 | `fight.js` | The brute's mind, how it hurts her, and every number to tune |
 | `view/` | Light, valley, sky, water in the air, trees, holes, tears and the other ages |
 | `view/ravyn.js`, `view/figure.js`, `ravyn/` | Ravyn: how she moves; how the valley lights her and pulls on her; her model, ink and bones |

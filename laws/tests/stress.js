@@ -1,7 +1,7 @@
 // stress.js — node tests/stress.js [runs] [first]: random sigils cast on top of each other. It only asks that nothing crashes,
 // no number goes bad, no law gets stuck and no water goes missing. It says nothing about whether an effect is the right one.
 import { World, DT } from "../world.js"; import { compose } from "../spell.js"; import { draft, blank } from "../plan.js"; import { WATER } from "../flight.js";
-const ALL = ["gravity", "force", "bloom", "rime", "lumen", "span", "silk"], runs = +process.argv[2] || 24, first = +process.argv[3] || 1; let bad = 0; const T = [];
+const ALL = ["gravity", "force", "bloom", "rime", "lumen", "span", "silk", "volt"], runs = +process.argv[2] || 24, first = +process.argv[3] || 1; let bad = 0; const T = [];
 for (let r = first; r < first + runs; r++) {
   let s = r * 7919; const R = () => ((s = (Math.imul(s, 1103515245) + 12345) >>> 0) / 4294967296 + s / 65536) % 1, pick = (a) => a[Math.floor(R() * a.length)], w = new World(), log = [], wet = () => w.air.volume(WATER) + w.air.volume(3) + w.land.water.reduce((a, b) => a + b, 0) + w.patches.reduce((v, p) => v + (p.hole ? (p.hole.store[WATER] + p.hole.store[3]) * 0.8 : 0) + (p.tear ? p.tear.wet * 0.8 + (p.tear.sip || 0) : 0), 0), before = wet(), say = (m) => { bad++; console.log(`BAD  run ${r}: ${m}\n     ${log.join("\n     ")}`); };
   try {

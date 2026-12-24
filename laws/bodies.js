@@ -28,7 +28,7 @@ export class Dummy {
     this.o = [...this.p]; if (this.gone || this.inside) return; if (this.relic) { this.p[1] = world.standing(this.p[0], this.p[2]) - this.sunk; return; } const { land, patches } = world, p = this.p, o = lawAt(patches, p[0], p[1] + this.h * 0.4, p[2], this.o2); this.refusing = null; if (this.refuses && o.any) { this.refusing = strongest(o); if (this.refusing) lawAt(patches, p[0], p[1] + this.h * 0.4, p[2], o, this.refusing); }
     this.t += dt; const was = this.state, tell = (s) => { if (this.state !== s) { this.state = s; world.say({ type: s, at: [...p], who: this }); } };
     // ---- what it's made of answers first: stone things come apart where Stone is lowered, flesh is rooted or wasted by Life
-    if (!this.flesh && 1 + o.firm < 0.2) { this.apart += dt * (this.hunt ? FIGHT.crack : 0.45); if (this.apart > 1) { tell("apart"); this.end(world, 14); return; } }
+    if (!this.flesh && (this.hunt ? o.firm < -0.25 : 1 + o.firm < 0.2)) { this.apart += dt * (this.hunt ? FIGHT.crack * clamp(0.35 - o.firm * 0.65, 0.5, 1) : 0.45); if (this.apart > 1) { tell("apart"); this.end(world, 14); return; } }
     if (this.flesh) { if (o.life > 0.2) this.bound = min(1, this.bound + dt * 0.45 * o.life); else if (o.life < -0.2) { this.dust += dt * 0.4 * -o.life; this.bound = 0; if (this.dust > 1) { tell("dust"); this.end(world, 0); return; } } if (this.bound >= 0.95) tell("rooted"); }
     // roots hold stone too, but they never take: it tears free soon after the law ends
     else if (!this.refuses) { this.bound = clamp(this.bound + dt * (o.life > 0.2 ? 0.45 * o.life : -0.08), 0, 1); if (this.bound >= 0.95) tell("rooted"); else if (this.bound < 0.9 && this.state === "rooted") { this.bound = 0.3; tell("well"); } }

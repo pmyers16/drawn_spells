@@ -34,3 +34,27 @@ pass  A mountain raised in the way of a charge stops it.
       stopped
 
 13 of 16
+
+
+Lightning and the fixes: the second set, first run, before any tuning.
+
+MISS  A bolt cast at a brute that's walking misses it, or only grazes it (under 0.15).
+      0.00, 0.29, 0.29, 0.42
+pass  A bolt cast at a brute that's rooted hits it squarely (0.3 or more).
+      0.42
+pass  The same with it locked in rank, and down in a crater.
+      in rank 0.42, in the crater 0.61 (with the crater's own)
+pass  Trapped once, then two one-ring bolts and a crater finish it. One bolt never does.
+      won, cracked 1.23, in 11 s
+MISS  Lowered lightning wears down a rooted brute, less than a bolt does.
+      0.84
+pass  A bolt in water reaches three times as far.
+      7 m away: in the lake 0.23, on land 0.00
+pass  Lightning kills a walker, cracks a brute, and a Warden refuses it, unless it's already refusing something else.
+      walker struck, brute 0.42, Warden 0.00, Warden under Gravity as well 0.42
+pass  A shaky one-ring Stone lowered, on target, still cracks it (0.15 or more).
+      0.41, 0.46, 0.47, 0.47, 0.34, 0.35, 0.40
+pass  However badly it's cracked, at least five seconds pass between one charge and the next.
+      unhurt 6.5 s, badly cracked 8.5 s
+
+23 of 25
