@@ -62,7 +62,7 @@ Ideas taken from elsewhere: one place at two times, from *Titanfall 2* ("Effect 
 
 It's the law that does harm and nothing else. **Raised,** a bolt falls about 1.3 seconds after her arm has the weight, and reaches 2.2, 4.4 or 8.5 m for one, two or three rings. It doesn't seek, so anything that has walked on isn't hit. Hold it still first. **Lowered,** small bolts leap up for as long as the law lasts, every other one from whatever stands tallest. Each does about a tenth as much.
 
-The light goes while the charge gathers. The bolt strikes three times down one path, blows a hole in the ground (or throws the water up), and leaves it branded. It cracks stone, kills flesh and burns trees. Water carries it three times as far. A Warden refuses it, unless it's already refusing something else. It throws Ravyn if she's too close, but doesn't drive her ink. With Chaos, five smaller bolts: scattered if raised, evenly set if lowered.
+The light goes while the charge gathers. The bolt strikes three times down one path, blows a hole in the ground (or throws the water up), and leaves it branded. It cracks stone, kills flesh and burns trees. Water carries it three times as far. A bolt that lands on the thing itself does 35% more than one that lands beside it, and a bolt into a hole hits everything the hole has swallowed. A Warden refuses it, unless it's already refusing something else. It throws Ravyn if she's too close, but doesn't drive her ink. With Chaos, five smaller bolts: scattered if raised, evenly set if lowered.
 
 ### Chaos
 
@@ -88,6 +88,7 @@ They work on any law, and are handled once.
 |---|---|
 | Rings | Reach. One is a few metres, two the field, three the valley. The printed ring counts as the first |
 | Arrow in | That law goes down instead of up. With two cores, it lowers the one it points at. Two arrows, or one from above or below, lower both |
+| A short line between two cores | **Then.** The law on the left happens first (or the top one). The right one waits until the first has taken hold: 2.8, 4.6 or 7.8 s for one, two or three rings. Each more line adds two seconds |
 | Square | It stays until you let it go. Three at most. A mountain or crater keeps growing, slowly, to twice its size |
 | Arrow out | The changed place travels to where you tap. With Stone it leaves a range of hills |
 | Arrow out and a square | It stays with whatever is nearest |
@@ -97,7 +98,7 @@ They work on any law, and are handled once.
 
 **Tap something in the sky** and the law reaches up to it.
 
-**Two cores** break both laws in the same place, and each can go its own way. Gravity lowered with Void raised flings things about twice as far as Void alone. Gravity and Stone, both lowered, tear up a hillside and leave it in the sky, because Stone comes back a moment before Gravity does.
+**Two cores** break both laws in the same place, and each can go its own way. A line between them puts one after the other. If the spell was aimed at the brute and the first law still has hold of it, the second lands on it there. *Void lowered, then Lightning raised* pulls everything into a hole and then strikes the hole. Gravity lowered with Void raised flings things about twice as far as Void alone. Gravity and Stone, both lowered, tear up a hillside and leave it in the sky, because Stone comes back a moment before Gravity does.
 
 ## What nobody wrote
 
@@ -144,10 +145,10 @@ In the valley they don't fight back. In the fight, one does.
 |---|---|
 | Holds it, unhurt | Life raised (roots, until soon after the law ends), Gravity raised (it crawls), Chaos lowered (locked in rank) |
 | Cracks it and holds it | Stone lowered, Stone raised, Gravity lowered, Void lowered |
-| Cracks it | **Lightning raised (0.4 of the way for one ring, if it's standing still)**, Lightning lowered, Pressure raised, or any hard landing |
+| Cracks it | **Lightning raised (0.57 of the way for one ring and a direct hit, 0.42 beside it)**, Lightning lowered, Pressure raised, or any hard landing |
 | Nothing | Life lowered, Pressure lowered. It has no life and no breath |
 
-Cracks stay. At least five seconds pass between one charge and the next, and more as it cracks: it circles her meanwhile. A good bolt stops it dead. A hunting brute comes apart more slowly than the ones standing about, so one ring of lowered Stone does about half. Roots now hold stone in the valley too. Before, only flesh.
+Cracks stay. At least five seconds pass between one charge and the next, and more as it cracks: it circles her meanwhile. A good bolt stops it dead. A hunting brute comes apart more slowly than the ones standing about, so one ring of lowered Stone does about 0.4: it's mostly a trap. No one-ring sigil finishes a fresh brute alone. Two rings and two laws, well placed, can. Roots now hold stone in the valley too. Before, only flesh.
 
 **A spell aimed at the brute stays with it** until her arm has the weight, then lands a step ahead of it. A bolt gets no such lead. Clicking anywhere on it, or at its feet, counts. When the land hides it, an orange ring marks the place, and that can be clicked too. If a spell never touches it, the page says so.
 
@@ -208,7 +209,7 @@ She's a real model now: about 159,000 triangles, 15 MB, in `laws/ravyn/`. Her ha
 | Check | Result |
 |---|---|
 | Thirty-one single laws and pairs, tuned against | 31 of 31 |
-| The fight (`node tests/fight.js`): written before it was built. First run 13 of 16, kept in `tests/FIGHT_FIRST_RUN.txt`. Second set, for lightning and the fixes: first run 23 of 25. Now, after tuning and correcting one expectation | 25 of 25 |
+| The fight (`node tests/fight.js`): written before it was built. First run 13 of 16, kept in `tests/FIGHT_FIRST_RUN.txt`. Second set, for lightning and the fixes: first run 23 of 25. Third set, for "then" and direct hits: first run 31 of 33. Now, after tuning and correcting two expectations | 34 of 34 |
 | **Third held-out set:** fourteen combinations of the new laws, written before they were built, run once | **13 of 14** |
 | Second held-out set (the new Stone and Void), run once | 9 of 12 |
 | First held-out set, run once | 12 of 14, honestly counted |
@@ -225,7 +226,7 @@ One author wrote both the predictions and the engine, so this is weaker evidence
 
 - **Not run on a real graphics card, an iPad or a phone.** It was checked in desktop Chrome with software rendering, where it's far too slow to judge speed. One step of the world, 30 times a second, has 33 ms. A three-ring law typically takes 4 to 16 ms of it on the test machine. Chaos is the heaviest. The moment something bursts can take 70 ms, and several three-ring laws at once can run over, which would show as a stutter. The picture gets coarser by itself if frames run slow.
 - **The six misread sigils** are all Stone with Space inside a leaning square with three rings. The one misread hand-drawn one was a small Life taken for Fire at phone size.
-- **Two cores have no law yet:** Fire and Air. The page says so.
+- **Two cores have no law yet:** Fire and Air. Until Fire has one, a zigzag read as Fire counts as Lightning: `spell.js`, `sort`. The page says so.
 - **You can't go through a tear,** and nothing lives on the other side but scenery. What you do to Before shows up here, but you can't aim at it through the tear.
 - **Water isn't conserved any more,** on purpose: the old sea adds to it, and Chaos turns it to stone.
 - **You can't stand on an island,** and water passes through them.

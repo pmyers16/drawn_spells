@@ -13,8 +13,8 @@ export const FIGHT = {
   gloat: 1.6, // the pause after a hit
   reach: 0.55, hits: 3, stun: 0.65, safe: 1.6, throwOut: 9, throwUp: 4.5, // how a hit lands on her
   rest: 5, sore: 0.5, prowl: 2.2, // the least time between the end of one charge and the start of the next, how much longer when it's badly cracked, and how fast it circles her meanwhile
-  crack: 0.075, // how fast lowered Stone takes it apart: a brute that's only standing about goes at 0.45
-  soft: 6, hard: 17, // a landing slower than `soft` does nothing; `soft + hard` breaks it outright
+  crack: 0.058, // how fast lowered Stone takes it apart: a brute that's only standing about goes at 0.45
+  soft: 6, hard: 20, // a landing slower than `soft` does nothing; `soft + hard` breaks it outright
 };
 const turn = (a, b) => atan2(sin(b - a), cos(b - a)), HELD = new Set(["rooted", "ranked", "swallowed", "breathless", "lifted", "thrown", "away"]);
 export class Fight {

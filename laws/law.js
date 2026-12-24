@@ -28,6 +28,8 @@ export const RING = { R: [9, 28, 80], H: [12, 27, 52], rise: [0.9, 1.8, 3.4], ho
 // Stone: how high a mountain stands and how deep a crater goes, in metres, and how long either takes.
 export const STONE = { up: [11, 27, 58], down: [6, 15, 31], rim: 0.17, T: [0.9, 2.2, 6] };
 // Void: how big a hole is, how high it hangs, and how hard it pulls. Raised, it pushes instead.
+// One law and then another: how long the first has to take hold before the second begins, and what each more line adds.
+export const THEN = { after: [2.8, 4.6, 7.8], more: 2 };
 export const HOLE = { r: [1.1, 2.9, 7], y: [4.2, 10.5, 24], pull: 3.4, swirl: 0.3, push: 3.4 };
 // Pressure: how long it builds, how deep it reaches for magma, how fast it throws things (m/s), and what keeps coming (parcels a second).
 export const PRESSURE = { build: [1.1, 2.1, 3.6], reach: [9, 24, 60], v: [15, 30, 44], pour: [40, 160, 420] };

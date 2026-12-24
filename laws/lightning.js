@@ -5,10 +5,10 @@
 // Water carries it. A bolt that lands in water reaches three times as far.
 import { clamp, hash } from "./law.js"; import { N, HALF } from "./land.js"; import { open } from "./pressure.js"; import { WATER, VOL } from "./flight.js";
 const { min, max, abs, sin, cos, PI, floor } = Math, hypot = (a, b) => Math.sqrt(a * a + b * b);
-export const BOLT = { r: [2.2, 4.4, 8.5], build: [0.9, 1.1, 1.4], crack: [0.42, 0.62, 0.9], every: 3, // raised: how far a bolt reaches, how long it gathers, how much it cracks stone, and how often a standing one falls
+export const BOLT = { r: [2.2, 4.4, 8.5], build: [0.9, 1.1, 1.4], crack: [0.42, 0.6, 0.85], direct: 1.35, every: 3, // raised: how far a bolt reaches, how long it gathers, how much it cracks stone, how much more if it lands on the thing itself, and how often a standing one falls
   leap: 0.45, many: [1, 2, 5], small: 0.09, reach: [2, 2.6, 3.4] }; // lowered: how often, how many at once, how strong next to a bolt from the sky, how far each reaches
 export function bolts(world, dt) {
-  for (const p of world.patches) { const L = p.laws.lightning; if (!L || p.age <= 0 || p.ending) continue; const amt = 0.5 + 0.5 * min(1.2, abs(L)); if (L > 0) falls(world, p, amt); else leaps(world, p, dt, amt); }
+  for (const p of world.patches) { const L = p.laws.lightning; if (!L || p.age <= 0 || p.ending) continue; const amt = 0.5 + 0.5 * min(1.2, abs(L)); if (L > 0 && !p.hummed) { p.hummed = true; world.say({ type: "gather", at: [p.x, p.y, p.z], tier: p.tier }); } if (L > 0) falls(world, p, amt); else leaps(world, p, dt, amt); }
 }
 // when and where each bolt falls. Chaos raised scatters five; lowered, sets five out evenly. A road is struck along its length.
 function plan(p) {
@@ -25,14 +25,15 @@ function leaps(world, p, dt, amt) {
 }
 /** One bolt, at one place. Everything standing within r of it takes some; nearest takes all of it. */
 export function strikeAt(world, x, z, r, k, tier = 0, up = false) {
-  x = clamp(x, -118, 118); z = clamp(z, -118, 118); const { land } = world, wet = land.depth(x, z) > 0.2, y = land.top(x, z) + land.depth(x, z), R = wet ? r * 3 : r, share = (d) => (d > R ? 0 : 1 - 0.8 * clamp((d / R - 0.3) / 0.7, 0, 1)); world.say({ type: "bolt", at: [x, y, z], r, k, tier, up, wet }); if (!up) world.quake = min(1, world.quake + 0.35 + 0.2 * tier);
-  for (const b of world.dummies) {
-    if (b.gone || b.inside || b.relic) continue; const f = share(max(0, hypot(b.p[0] - x, b.p[2] - z) - b.r)) * k; if (f <= 0) continue; if (wet && land.depth(b.p[0], b.p[2]) < 0.1 && hypot(b.p[0] - x, b.p[2] - z) - b.r > r) continue; if (b.refuses && !b.refusing) { b.sparked = world.t; continue; }
-    if (b.flesh) { if (f > 0.35) { b.state = "struck"; world.say({ type: "struck", at: [...b.p], who: b, k: f }); b.end(world, 6); } continue; }
-    const c = BOLT.crack[tier] * f; b.apart += c; b.jolt = c; world.say({ type: "struck", at: [...b.p], who: b, k: c }); if (b.apart >= 1) { b.state = "apart"; world.say({ type: "apart", at: [...b.p], who: b }); b.end(world, 14); }
+  x = clamp(x, -118, 118); z = clamp(z, -118, 118); const { land } = world, into = up ? null : world.patches.find((p) => p.hole && !p.ending && p.hole.R > 0.3 && hypot(p.hole.x - x, p.hole.z - z) < max(r, p.hole.R)), wet = !into && land.depth(x, z) > 0.2, y = into ? into.hole.y : land.top(x, z) + land.depth(x, z), R = wet ? r * 3 : r, share = (d) => (d > R ? 0 : 1 - 0.8 * clamp((d / R - 0.3) / 0.7, 0, 1)); world.say({ type: "bolt", at: [x, y, z], r, k, tier, up, wet, into: !!into }); if (!up) world.quake = min(1, world.quake + 0.35 + 0.2 * tier);
+  for (const b of world.dummies) { // a hole hides nothing: a bolt into it finds everything it has swallowed
+    const held = into && b.inside === into; if (b.gone || (b.inside && !held) || b.relic) continue; const d = held ? 0 : hypot(b.p[0] - x, b.p[2] - z), square = !up && d < b.r + 0.3, f = share(max(0, d - b.r)) * k; if (f <= 0) continue; if (!held && wet && land.depth(b.p[0], b.p[2]) < 0.1 && hypot(b.p[0] - x, b.p[2] - z) - b.r > r) continue; if (b.refuses && !b.refusing) { b.sparked = world.t; continue; }
+    if (b.flesh) { if (f > 0.35) { b.state = "struck"; world.say({ type: "struck", at: [...b.p], who: b, k: f }); b.end(world, 6); if (held) into.hole.bodies = into.hole.bodies.filter((q) => q !== b); } continue; }
+    const c = BOLT.crack[tier] * f * (square ? BOLT.direct : 1); b.apart += c; b.jolt = c; world.say({ type: "struck", at: [...b.p], who: b, k: c, direct: square }); if (b.apart >= 1) { b.state = "apart"; world.say({ type: "apart", at: [...b.p], who: b }); b.end(world, 14); }
+    if (b.gone && held) into.hole.bodies = into.hole.bodies.filter((q) => q !== b);
   }
   { const c = world.caster, d = hypot(c.p[0] - x, c.p[2] - z), f = share(d) * k; if (f > 0.1 && c.p[1] < y + 6) { const q = d || 1; c.p[1] += 0.3; c.v = [((c.p[0] - x) / q) * 9 * f, 4 * f + 1, ((c.p[2] - z) / q) * 9 * f]; } } // she isn't spared, but it only throws her
-  if (up) return; burstOpen(world, x, z, r, k, tier, wet); for (const T of world.trees) if (!T.on && T.g > 0.05 && hypot(T.x - x, T.z - z) < r) { T.g = 0; world.say({ type: "wither", at: [T.x, land.top(T.x, T.z), T.z] }); }
+  if (up) return; if (into) return; burstOpen(world, x, z, r, k, tier, wet); for (const T of world.trees) if (!T.on && T.g > 0.05 && hypot(T.x - x, T.z - z) < r) { T.g = 0; world.say({ type: "wither", at: [T.x, land.top(T.x, T.z), T.z] }); }
   for (let j = floor(z - r + HALF); j <= z + r + HALF; j++) for (let i = floor(x - r + HALF); i <= x + r + HALF; i++) if (i >= 0 && j >= 0 && i < N && j < N && hypot(i - HALF + 0.5 - x, j - HALF + 0.5 - z) < r * 0.8) land.life[i + j * N] = 0;
 }
 // the ground is blown open where it lands; water is thrown up instead
