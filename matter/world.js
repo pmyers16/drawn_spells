@@ -67,6 +67,22 @@ export class World {
   speedOf(b) { const p = b.part, o = p.old || p; return p.rooted ? [0, 0, 0] : this.speed(o.v, o.w, o.q, b.l, p.com); }
   middle(p) { const r = turn(p.q, p.com); return [r[0] + p.t[0], r[1] + p.t[1], r[2] + p.t[2]]; }
   /** the first block a line meets, and how far along: from a point o, in a direction d one metre long */
+  /** every surface a line meets, nearest first: where it goes into something solid, each time, and then the ground */
+  layers(o, d) {
+    const l = [], ground = d[1] < 0 ? -o[1] / d[1] : Infinity; for (const p of this.parts) { const O = back(p.q, [o[0] - p.t[0], o[1] - p.t[1], o[2] - p.t[2]]), D = back(p.q, d); for (const b of p.blocks) { let a = 0, z = ground; for (let i = 0; i < 3 && a <= z; i++) { const h = b.s / 2, k = 1 / (D[i] || 1e-12), u = (b.l[i] - h - O[i]) * k, v = (b.l[i] + h - O[i]) * k; a = max(a, min(u, v)); z = min(z, max(u, v)); } if (a < z) l.push([a, z, b]); } } l.sort((a, b) => a[0] - b[0]);
+    const out = []; let end = -1; for (const [a, z, b] of l) { if (a > end + 0.04) out.push({ far: a, block: b }); end = max(end, z); } if (ground < Infinity && ground > end + 0.04) out.push({ far: ground, block: null }); return out;
+  }
+  /** set pieces, and drops, down somewhere else. turned: how far round the upright, about a point. Only the room's visitor does this. No law can */
+  shift(parts, drops, by, turned = 0, mid = [0, 0, 0]) {
+    const s = Math.sin(turned / 2), c = Math.cos(turned / 2), Q = [0, s, 0, c], go = (v) => (turned ? turn(Q, v.map((x, a) => x - mid[a])).map((x, a) => x + mid[a] + by[a]) : v.map((x, a) => x + by[a])), all = new Set(parts);
+    for (const p of parts) { p.t = go(p.t); if (turned) { const [x, y, z, w] = p.q; p.q = [c * x + s * z, c * y + s * w, c * z - s * x, c * w - s * y]; } p.old = null; p.body.setTranslation({ x: p.t[0], y: p.t[1], z: p.t[2] }, true); p.body.setRotation({ x: p.q[0], y: p.q[1], z: p.q[2], w: p.q[3] }, true); p.load = null; this.uneasy.add(p); for (const b of p.blocks) b.stand = null; }
+    const { x, v } = this.water; for (const i of drops) { const q = go([x[i * 3], x[i * 3 + 1], x[i * 3 + 2]]), u = turned ? turn(Q, [v[i * 3], v[i * 3 + 1], v[i * 3 + 2]]) : null; for (let a = 0; a < 3; a++) { x[i * 3 + a] = q[a]; if (u) v[i * 3 + a] = u[a]; } } this.water.quiet = 0; this.water.was = null; this.spread.key = null; this.laws.version++; this.bonds = this.bonds.filter((j) => all.has(j.a.part) === all.has(j.b.part));
+  }
+  /** does this piece run into anything, apart from those? */
+  meets(p, but) {
+    let lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9]; const at = p.blocks.map((b) => { const q = this.where(b); for (let a = 0; a < 3; a++) { lo[a] = min(lo[a], q[a] - 1); hi[a] = max(hi[a], q[a] + 1); } return [q, b.s]; });
+    for (const o of this.parts) { if (but.has(o)) continue; for (const b of o.blocks) { const c = this.where(b); if (c.some((v, a) => v < lo[a] || v > hi[a])) continue; for (const [q, s] of at) { const l = back(o.q, [q[0] - c[0], q[1] - c[1], q[2] - c[2]]); if (max(abs(l[0]), abs(l[1]), abs(l[2])) < (s + b.s) * 0.47) return true; } } } return false;
+  }
   along(o, d, but) { // but: a piece to look through
     let far = Infinity, block = null; for (const p of this.parts) { if (p === but) continue; const O = back(p.q, [o[0] - p.t[0], o[1] - p.t[1], o[2] - p.t[2]]), D = back(p.q, d); for (const b of p.blocks) { let a = 0, z = far; for (let i = 0; i < 3 && a <= z; i++) { const h = b.s / 2, k = 1 / (D[i] || 1e-12), u = (b.l[i] - h - O[i]) * k, v = (b.l[i] + h - O[i]) * k; a = max(a, min(u, v)); z = min(z, max(u, v)); } if (a <= z && a < far) { far = a; block = b; } } }
     const ground = d[1] < 0 ? -o[1] / d[1] : Infinity; return ground < far ? { far: ground, block: null } : { far, block };

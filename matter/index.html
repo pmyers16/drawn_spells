@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>The breaking room</title>
-<meta name="claude:search" content="A playable 3D physics test room. You throw boulders at brick walls, pillars, a tower, an ice bridge and a stone golem, and they crack, split and fall where they are weakest. Sliders change how heavy everything is and how strongly it holds together. Includes slow motion, undo and a view that colours each block by strain. Water floods, floats things and leans on dams, and wind goes round what it meets and carries rubble. Timber burns, wet timber won't, and lightning runs through pools, water freezes and lava sets. Any thing can borrow a trait from another: brick as strong as glass, water that burns like wood. You can also draw a sigil on any surface to push things or change their weight. A stone hall.">
+<meta name="claude:search" content="A playable 3D physics test room. You throw boulders at brick walls, pillars, a tower, an ice bridge and a stone golem, and they crack, split and fall where they are weakest. Sliders change how heavy everything is and how strongly it holds together. Includes slow motion, undo and a view that colours each block by strain. Water floods, floats things and leans on dams, and wind goes round what it meets and carries rubble. Timber burns, wet timber won't, and lightning runs through pools, water freezes and lava sets. Any thing can borrow a trait from another: brick as strong as glass, water that burns like wood. You can also draw a sigil on any surface to push things or change their weight. You can turn the view, look through walls and pick things up to move them. A stone hall.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -12,12 +12,17 @@
 <body>
 <canvas id="room" aria-label="A bare stone hall. Click to throw a boulder where you point"></canvas>
 <div id="load"><p>Opening the room</p></div>
-<header><h1>The breaking room</h1><nav id="scenes" aria-label="What to break"></nav><div id="row"><p id="hint">Click or tap anything to throw a boulder at it, set it alight or call lightning. Drag to look around, scroll or pinch to come closer.</p><p id="now" aria-live="off"></p></div></header>
+<header><h1>The breaking room</h1><nav id="scenes" aria-label="What to break"></nav><div id="row"><p id="hint">Click or tap anything to throw a boulder at it, set it alight or call lightning. Swipe with two fingers or use the arrow keys to turn, pinch to come closer.</p><p id="now" aria-live="off"></p></div></header>
+<section id="grip" aria-label="What you're carrying"><button id="spinl">Turn <kbd>Q</kbd></button><button id="spinr">Turn <kbd>E</kbd></button><button id="higher">Raise</button><button id="lower">Lower</button><button id="down1" class="go">Put it down <kbd>Enter</kbd></button><button id="nope">Leave it <kbd>Esc</kbd></button></section>
 <section id="tray" aria-label="Controls">
+<div role="group" id="eyes" aria-label="Your view">
+<div class="pad"><button data-go="up" aria-label="Look from higher">&#9650;</button><button data-go="left" aria-label="Turn left">&#9664;</button><button data-go="right" aria-label="Turn right">&#9654;</button><button data-go="down" aria-label="Look from lower">&#9660;</button><button data-go="in" aria-label="Come closer">+</button><button data-go="out" aria-label="Go further back">&minus;</button></div>
+<button id="top">From above <kbd>T</kbd></button><button id="near">Come here <kbd>C</kbd></button><button id="deep">Look through <kbd>F</kbd></button>
+</div>
 <button id="fold" aria-expanded="true" aria-controls="sets">Controls</button>
 <div id="sets">
 <fieldset><legend>Your hand</legend>
-<label>Click to <select id="tool"><option value="sigil">Draw a sigil</option><option value="throw">Throw</option><option value="fire">Set alight</option><option value="cold">Freeze</option><option value="bolt">Call lightning</option><option value="charm">Give it the laws</option></select></label>
+<label>Click to <select id="tool"><option value="sigil">Draw a sigil</option><option value="move">Move things</option><option value="throw">Throw</option><option value="fire">Set alight</option><option value="cold">Freeze</option><option value="bolt">Call lightning</option><option value="charm">Give it the laws</option></select></label>
 <label>Size <output id="sizeOut"></output><input id="size" type="range" min="0.5" max="2.6" step="0.1" value="1.4"></label>
 <label>Speed <output id="speedOut"></output><input id="speed" type="range" min="4" max="45" step="1" value="22"></label>
 <label>Made of <select id="of"></select></label></fieldset>
@@ -35,7 +40,7 @@
 <div id="acts">
 <button id="lend" aria-expanded="false" aria-controls="traits">Borrowed traits</button>
 <button id="back">Put it back <kbd>R</kbd></button>
-<button id="undo" disabled>Undo throw <kbd>Z</kbd></button>
+<button id="undo" disabled>Undo <kbd>Z</kbd></button>
 <button id="slow" aria-pressed="false">Slow <kbd>S</kbd></button>
 <button id="pause" aria-pressed="false">Pause <kbd>Space</kbd></button>
 <button id="strain" aria-pressed="false">Show strain <kbd>X</kbd></button>
