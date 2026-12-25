@@ -166,6 +166,10 @@ She's a real model: about 151,000 triangles in her armour and 174,000 in her cel
 
 **She has two outfits.** Her armour, in purple or all black, and a sheer celestial gown with a choice of three tops: bandeau, rope-sided or criss-cross.
 
+**She walks heel to toe.** Each foot's path in the air follows how far her knee is bent, so the leg can't run out of length and lock. The planted foot goes back exactly as fast as she goes forward, whatever her size.
+
+**Her chest has its own weight.** One bone a side follows a target on a spring (a damped track). How far it moves depends on what she wears: about 3 mm at a walk in her armour, 8 mm in the celestial tops, and next to nothing on her crystal side once she's ascended. The numbers are in `HELD` in `ravyn.js`.
+
 **Her ink takes the shape of the law.** The dark blades on her left arm melt and set into the pattern of the law, in its colour, from the fingertips toward her throat. With two laws, the first takes her forearm and the second her shoulder.
 
 | Law | Her ink becomes |
