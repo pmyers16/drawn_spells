@@ -21,15 +21,16 @@ export function settle({ n, s, joints, F, M, W, X, most = 400, close = 2e-3 }) {
   for (let j = 0; j < J; j++) { const [a, b, k] = joints[j]; for (const i of b < 0 ? [a] : [a, b]) for (let c = 0; c < 3; c++) { P[i * 6 + c] += c === k ? kn : kt; P[i * 6 + 3 + c] += c === k ? twist : bend + kt * h * h; } }
   if (W) for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { P[i * 6 + c] += W[i]; P[i * 6 + 3 + c] += (W[i] * s * s) / 6; }
   for (let i = 0; i < N; i++) P[i] = P[i] > 0 ? 1 / P[i] : 0;
+  const ja = new Int32Array(J), jb = new Int32Array(J), jk = new Int32Array(J), je = new Float64Array(J); for (let j = 0; j < J; j++) { const g = joints[j]; ja[j] = g[0] * 6; jb[j] = g[1] * 6; jk[j] = g[2]; je[j] = g[1] < 0 && g[3] < 0 ? -h : h; }
   const press = (V, O) => {
     if (W) for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { O[i * 6 + c] = W[i] * V[i * 6 + c]; O[i * 6 + 3 + c] = ((W[i] * s * s) / 6) * V[i * 6 + 3 + c]; } else O.fill(0); for (let j = 0; j < J; j++) {
-      const g = joints[j], a = g[0] * 6, b = g[1] * 6, k = g[2], u = (k + 1) % 3, v = (k + 2) % 3, e = g[1] < 0 && g[3] < 0 ? -h : h;
+      const a = ja[j], b = jb[j], k = jk[j], u = k === 2 ? 0 : k + 1, v = k === 0 ? 2 : k - 1, e = je[j];
       // n x theta, for a lever along axis k: the face moves sideways when a block tilts
       let dk = -V[a + k], du = -(V[a + u] + e * V[a + 3 + v]), dv = -(V[a + v] - e * V[a + 3 + u]), tk = -V[a + 3 + k], tu = -V[a + 3 + u], tv = -V[a + 3 + v];
-      if (g[1] >= 0) { dk += V[b + k]; du += V[b + u] - e * V[b + 3 + v]; dv += V[b + v] + e * V[b + 3 + u]; tk += V[b + 3 + k]; tu += V[b + 3 + u]; tv += V[b + 3 + v]; }
+      if (b >= 0) { dk += V[b + k]; du += V[b + u] - e * V[b + 3 + v]; dv += V[b + v] + e * V[b + 3 + u]; tk += V[b + 3 + k]; tu += V[b + 3 + u]; tv += V[b + 3 + v]; }
       const fk = kn * dk, fu = kt * du, fv = kt * dv, mk = twist * tk, mu = bend * tu, mv = bend * tv;
       O[a + k] -= fk; O[a + u] -= fu; O[a + v] -= fv; O[a + 3 + k] -= mk; O[a + 3 + u] -= mu - e * fv; O[a + 3 + v] -= mv + e * fu;
-      if (g[1] >= 0) { O[b + k] += fk; O[b + u] += fu; O[b + v] += fv; O[b + 3 + k] += mk; O[b + 3 + u] += mu + e * fv; O[b + 3 + v] += mv - e * fu; }
+      if (b >= 0) { O[b + k] += fk; O[b + u] += fu; O[b + v] += fv; O[b + 3 + k] += mk; O[b + 3 + u] += mu + e * fv; O[b + 3 + v] += mv - e * fu; }
     }
   };
   let size = 0; for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { const f = F[i * 3 + c], m = M ? M[i * 3 + c] : 0; R[i * 6 + c] = f; R[i * 6 + 3 + c] = m; size += f * f + (m * m) / (h * h); }

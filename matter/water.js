@@ -5,7 +5,8 @@
 // here says that wood floats or that a dam gives way. That's only what those pushes add up to.
 //
 // The method is "position based fluids" (Macklin and Mueller, 2013), with solids filled in as fixed drops.
-const { max, min, sqrt, floor, ceil, PI } = Math;
+import { lent } from "./materials.js"; import { fresh } from "./dials.js";
+const { max, min, sqrt, floor, ceil, PI, log2, log10 } = Math, here = fresh();
 export const GAP = 0.3, REACH = GAP * 2.05, ROOM = GAP ** 3, SPARE = 0.07; // metres between drops, how far one feels another, cubic metres each holds
 const H = REACH, H2 = H * H, POLY = 315 / (64 * PI * H ** 9), SPIKY = 45 / (PI * H ** 6);
 const near = (r2) => { const k = H2 - r2; return POLY * k * k * k; };
@@ -46,6 +47,9 @@ export class Water {
     for (let j = 0; j < c[1]; j++) for (let k = 0; k < c[2]; k++) for (let i = 0; i < c[0]; i++) { const at = [i, j, k]; if (full?.(at.map((g, a) => lo[a] + ((g + 0.5) * (hi[a] - lo[a])) / c[a]))) continue; if (this.n >= this.most) this.grow(this.most * 2); const q = this.n++; for (let a = 0; a < 3; a++) { this.x[q * 3 + a] = lo[a] + ((at[a] + 0.5) * (hi[a] - lo[a])) / c[a]; this.v[q * 3 + a] = v[a]; } this.m[q] = m.heavy * ROOM; this.kind[q] = kind; this.T[q] = warm ?? m.born ?? 15; this.f[q] = 0; this.kg += this.m[q]; made++; } this.quiet = 0; return made;
   }
   size(m) { return m.heavy * ROOM; }
+  /** is any law lending here? If so a drop's numbers depend on where it is */
+  lends(world) { return world.laws.places.some((l) => l.set.lend); }
+  row(i, world) { const m = this.of[this.kind[i]].m; return this.lends(world) ? lent(m, world.laws.at([this.x[i * 3], this.x[i * 3 + 1], this.x[i * 3 + 2]], null, here).lend) : m; }
   whole(i) { return this.of[this.kind[i]].m.heavy * ROOM; }
   /** one more drop, of a given weight and warmth */
   add(m, name, at, v, kg, T) { let kind = this.of.findIndex((o) => o.name === name); if (kind < 0) kind = this.of.push({ name, m }) - 1; if (this.n >= this.most) this.grow(this.most * 2); const q = this.n++; for (let a = 0; a < 3; a++) { this.x[q * 3 + a] = at[a]; this.v[q * 3 + a] = v[a]; } this.m[q] = kg; this.kind[q] = kind; this.T[q] = T; this.f[q] = 0; this.kg += kg; this.quiet = 0; this.was = null; }
@@ -59,8 +63,10 @@ export class Water {
     this.flow(dt, world); if (this.quiet > 20) { if (this.quiet === 21) this.held = new Map(); for (const p of world.parts) for (const b of p.blocks) if (b.flow) { const h = this.held.get(b) || [0, 0, 0]; for (let a = 0; a < 3; a++) h[a] += b.flow[a] / 20; this.held.set(b, h); } }
   }
   flow(dt, world) {
-    const n = this.n; const { x, v, m } = this, N3 = n * 3, old = x.slice(0, N3), { dial, laws, floor: wide } = world;
-    if (laws.places.length) for (let i = 0; i < N3; i += 3) { laws.at([x[i], x[i + 1], x[i + 2]], null, dial); for (let a = 0; a < 3; a++) v[i + a] += dial.down[a] * dt; } else { const g = world.ordinary; for (let i = 0; i < N3; i += 3) for (let a = 0; a < 3; a++) v[i + a] += g[a] * dt; }
+    const n = this.n; const { x, v } = this; let m = this.m, gum = null, rows = null; const N3 = n * 3, old = x.slice(0, N3), { dial, laws, floor: wide } = world;
+    if (laws.places.length) { m = this.m.slice(0, n); gum = new Float64Array(n); rows = []; for (let i = 0, d = 0; i < N3; i += 3, d++) { laws.at([x[i], x[i + 1], x[i + 2]], null, dial); for (let a = 0; a < 3; a++) v[i + a] += dial.down[a] * dt;
+      // a liquid under laws: heft is how hard it is to shift, and what holds a solid together makes a liquid clot
+      const o = this.of[this.kind[d]].m, M = (rows[d] = lent(o, dial.lend)); m[d] *= (dial.heft * M.heavy) / o.heavy; gum[d] = 0.25 * log2(max(0.02, dial.hold)) + 0.5 * max(0, dial.grow) + (M.pull ? max(0, (log10(M.pull) - 4) / 4) : 0); } } else { const g = world.ordinary; for (let i = 0; i < N3; i += 3) for (let a = 0; a < 3; a++) v[i + a] += g[a] * dt; }
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < N3; i += 3) { const s2 = v[i] ** 2 + v[i + 1] ** 2 + v[i + 2] ** 2; if (s2 > 1600) { const k = 40 / sqrt(s2); v[i] *= k; v[i + 1] *= k; v[i + 2] *= k; } for (let a = 0; a < 3; a++) { const q = (x[i + a] += v[i + a] * dt); if (q < lo[a]) lo[a] = q; if (q > hi[a]) hi[a] = q; } }
     // the blocks nearby, as fixed drops filling the same room
     let sx = this.sx || (this.sx = new Float64Array(24000)), ns = 0; const owner = [], room = [], boxes = [], which = []; this.boxes = boxes; this.which = which; this.busy = false; for (const p of world.parts) { const q = p.q, idle = p.rooted || p.still; for (const b of p.blocks) {
@@ -73,16 +79,16 @@ export class Water {
     if (far * 3.47 >= SPARE) this.meet(n, ns, sx, lo, hi); const { A, from, np } = this.was;
     // push apart what's too close, a few times over
     const D = new Float64Array(N3), full = new Float64Array(n), J = new Float64Array(ns * 3), side = wide - 0.02, by = new Uint8Array(n); for (let i = 0; i < n; i++) by[i] = (x[i * 3 + 1] < H * 1.3 ? 1 : 0) | (max(Math.abs(x[i * 3]), Math.abs(x[i * 3 + 2])) > side - H * 1.3 ? 2 : 0);
-    if (!this.pad || this.pad.length < np * 4) this.pad = new Float64Array(floor(np * 5.2)); const same = this.of.length < 2 && !this.mixed; for (let pass = 0; pass < 4; pass++) squeeze(n, x, m, A, from, sx, room, side, by, full, D, J, 1 / dt, this.pad, same, this.f);
+    if (!this.pad || this.pad.length < np * 4) this.pad = new Float64Array(floor(np * 5.2)); this.eff = gum && m; const same = this.of.length < 2 && !this.mixed && !gum; for (let pass = 0; pass < 4; pass++) squeeze(n, x, m, A, from, sx, room, side, by, full, D, J, 1 / dt, this.pad, same, this.f);
     for (let i = 0; i < ns; i++) if (J[i * 3] || J[i * 3 + 1] || J[i * 3 + 2]) world.push(owner[i], [sx[i * 3], sx[i * 3 + 1], sx[i * 3 + 2]], [J[i * 3], J[i * 3 + 1], J[i * 3 + 2]], dt);
     // nothing may end up inside a block or under the floor. If a drop did, it's put back, and the block feels that too
     if (boxes.length) { for (let i = 0; i < n; i++) { const i3 = i * 3; for (let q = from[i], last = -1; q < from[i + 1]; q++) { if (A[q] < n) continue; const k = which[A[q] - n]; if (k === last) continue; last = k; const b = boxes[k], at = boxes[k + 1], h = b.s / 2, d = [x[i3] - at[0], x[i3 + 1] - at[1], x[i3 + 2] - at[2]]; if (d[0] * d[0] + d[1] * d[1] + d[2] * d[2] > 3 * h * h) continue; const l = world.back(boxes[k + 2], d); let a = 0, deep = Infinity; for (let e = 0; e < 3; e++) { const g = h - Math.abs(l[e]); if (g < deep) { deep = g; a = e; } } if (deep <= 0) continue; const young = b.born !== undefined && world.t - b.born < 1.5; if (young) deep = min(deep, 0.02); const o = [0, 0, 0]; o[a] = (l[a] < 0 ? -1 : 1) * deep; const w = world.turn(boxes[k + 2], o), f = (m[i] * (1 - this.f[i])) / dt; for (let e = 0; e < 3; e++) x[i3 + e] += w[e]; if (young) { for (let e = 0; e < 3; e++) old[i3 + e] += w[e]; continue; } const ease = min(1, 0.07 / deep); for (let e = 0; e < 3; e++) old[i3 + e] += w[e] * (1 - ease); const g = f * ease; world.push(b, [x[i3], x[i3 + 1], x[i3 + 2]], [-w[0] * g, -w[1] * g, -w[2] * g], dt); } } }
     let fast = 0; for (let i = 0; i < n; i++) { const i3 = i * 3; if (x[i3 + 1] < 0.02) x[i3 + 1] = 0.02; for (const a of [0, 2]) x[i3 + a] = max(-side, min(side, x[i3 + a])); for (let a = 0; a < 3; a++) v[i3 + a] = (x[i3 + a] - old[i3 + a]) / dt; fast = max(fast, v[i3] ** 2 + v[i3 + 1] ** 2 + v[i3 + 2] ** 2); }
     // neighbours drag each other along a little. A thick liquid does it more
-    const U = D, mates = new Uint8Array(n); U.fill(0); const thick = new Float64Array(n); let gluey = false; for (let i = 0; i < n; i++) { const M = this.of[this.kind[i]].m, cool = M.sets && M.syrup > 0.2 ? min(1, max(0, 1 - (this.T[i] - M.sets.at) / 400)) : 0; thick[i] = min(0.9, M.syrup + 0.3 * cool + 0.7 * this.f[i]); if (thick[i] > 0.2) gluey = true; }
+    const U = D, mates = new Uint8Array(n); U.fill(0); const thick = new Float64Array(n); let gluey = false; for (let i = 0; i < n; i++) { const M = rows ? rows[i] : this.of[this.kind[i]].m, cool = M.sets && M.syrup > 0.2 ? min(1, max(0, 1 - (this.T[i] - M.sets.at) / 400)) : 0; thick[i] = max(0, min(0.9, M.syrup + 0.3 * cool + 0.7 * this.f[i] + (gum ? gum[i] : 0))); if (M.grip) gluey = true; if (thick[i] > 0.2) gluey = true; }
     for (let i = 0; i < n; i++) { const c0 = thick[i]; for (let q = from[i]; q < from[i + 1]; q++) { const o = A[q]; if (o >= n) continue; const dx = x[i * 3] - x[o * 3], dy = x[i * 3 + 1] - x[o * 3 + 1], dz = x[i * 3 + 2] - x[o * 3 + 2], r2 = dx * dx + dy * dy + dz * dz; if (r2 >= H2) continue; mates[i]++; mates[o]++; const c = c0 > thick[o] ? c0 : thick[o], k = (c * near(r2)) / FULL, wi = (2 * m[o]) / (m[i] + m[o]); for (let a = 0; a < 3; a++) { const d = (v[o * 3 + a] - v[i * 3 + a]) * k; U[i * 3 + a] += d * wi; U[o * 3 + a] -= d * (2 - wi); } } } for (let i = 0; i < N3; i++) v[i] += U[i];
     // thick stuff also clings to whatever it lies against
-    if (gluey) for (let i = 0; i < n; i++) { if (thick[i] < 0.2) continue; let near0 = x[i * 3 + 1] < 0.4; for (let q = from[i]; !near0 && q < from[i + 1]; q++) if (A[q] >= n) near0 = true; if (!near0 && this.f[i] < 0.5) continue; const k = 1 - min(0.6, 0.035 * thick[i] + 0.4 * this.f[i]); for (let a = 0; a < 3; a++) v[i * 3 + a] *= k; }
+    if (gluey) for (let i = 0; i < n; i++) { const grip = rows?.[i].grip || 0; if (thick[i] < 0.2 && !grip) continue; let near0 = x[i * 3 + 1] < 0.4; for (let q = from[i]; !near0 && q < from[i + 1]; q++) if (A[q] >= n) near0 = true; if (!near0 && this.f[i] < 0.5) continue; const k = 1 - min(0.6, 0.035 * thick[i] + 0.4 * this.f[i] + 0.25 * grip); for (let a = 0; a < 3; a++) v[i * 3 + a] *= k; }
     let sum = 0; for (let i = 0; i < N3; i++) sum += v[i] * v[i]; this.mean = sqrt(sum / n); this.fast = sqrt(fast); this.full = full; this.mates = mates; // how much water each has round it
   }
   meet(n, ns, sx, lo, hi) {
