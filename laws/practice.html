@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Core practice</title>
+<meta name="claude:search" content="A drawing practice page for a spell game. It names one or two symbols, you sketch them inside a printed ring with a mouse, trackpad, pen or finger, and it shows what the game thinks you drew. It keeps every sketch and counts how many were read right. A round sheet of cream paper on dusty plum.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze:wght@400;500;600&display=swap">
+<style>
+:root { color-scheme: light; --ground: #5e5668; --deep: #463f50; --ink: #241d2b; --paper: #efe9e4; --violet: #5b2fc9; --pale: #d9ccff; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; min-height: 100dvh; background: var(--ground); color: #fbf7f3; font: 500 18px/1.4 Grenze, Georgia, serif; overflow-x: clip; }
+[hidden] { display: none !important; }
+main { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 20px 40px; align-items: center; max-width: 1240px; margin: auto; padding: 20px; min-height: 100dvh; }
+#pad { display: block; justify-self: center; width: min(100%, calc(100dvh - 40px), 820px); aspect-ratio: 1; touch-action: none; cursor: crosshair; }
+h1 { font-size: 20px; font-weight: 500; margin: 0; }
+h2 { font-size: clamp(34px, 4.6vw, 50px); line-height: 1.05; font-weight: 600; margin: 4px 0 8px; text-wrap: balance; }
+p { margin: 0 0 12px; max-width: 46ch; }
+#eg { width: 132px; height: 132px; display: block; margin-bottom: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+button { font: inherit; min-height: 44px; padding: 8px 16px; border: 0; border-radius: 4px; background: var(--deep); color: inherit; cursor: pointer; }
+button:hover:not(:disabled) { background: #362f40; }
+button:disabled { opacity: .45; cursor: default; }
+button.go { background: var(--paper); color: var(--ink); }
+button.go:hover:not(:disabled) { background: #fff; }
+button[aria-pressed=true] { background: var(--pale); color: var(--ink); }
+:focus-visible { outline: 3px solid var(--pale); outline-offset: 2px; }
+kbd { font: inherit; opacity: .6; margin-left: 5px; }
+#last { min-height: 76px; display: flex; gap: 14px; align-items: center; margin-bottom: 14px; }
+#last canvas { width: 76px; height: 76px; flex: none; }
+#last p { margin: 0; }
+#bar { height: 8px; background: var(--deep); border-radius: 4px; overflow: hidden; margin: 6px 0 14px; }
+#bar i { display: block; height: 100%; width: 0; background: var(--pale); }
+#saved { font-size: 16px; opacity: .85; }
+@media (max-width: 760px) { main { grid-template-columns: minmax(0, 1fr); align-items: start; padding: 14px 16px; gap: 8px; } #pad { width: min(100%, 58dvh); grid-row: 2; } #top { grid-row: 1; } #side { display: contents; } #under { grid-row: 3; } #eg { width: 84px; height: 84px; float: right; margin: 0; } p { margin-bottom: 6px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<main>
+<canvas id="pad" aria-label="A sheet of paper with a ring. Draw inside it"></canvas>
+<div id="side">
+<div id="top">
+<h1 id="count">Core practice</h1>
+<div id="bar"><i></i></div>
+<canvas id="eg" aria-hidden="true"></canvas>
+<h2 id="ask">Loading</h2>
+<p id="how"></p>
+</div>
+<div id="under">
+<div class="row"><button class="go" id="done" disabled>Done <kbd>Enter</kbd></button><button id="undo" disabled>Undo line <kbd>Z</kbd></button><button id="clear" disabled>Clear</button><button id="more" class="go" hidden>Another round</button></div>
+<div id="last" aria-live="polite"><canvas id="was" hidden></canvas><p id="read">Draw quickly, as you would in a fight. Messy ones help most, so keep them.</p></div>
+<div class="row" role="group" aria-label="How to draw"><button id="click" aria-pressed="true">Click to start and stop</button><button id="hold" aria-pressed="false">Hold to draw</button></div>
+<p id="tip"></p>
+<div class="row"><button id="redo" disabled>Redo last drawing</button><button id="copy">Copy results</button></div>
+<p id="saved" role="status"></p>
+</div>
+</div>
+</main>
+<script type="module">
+import { compose } from "./spell.js"; import { GLYPH, MARK, ring } from "./glyphs.js"; import { transform, arc } from "./drawings.js"; import { LABEL, BROKEN } from "./lexicon.js";
+const $ = (id) => document.getElementById(id), pad = $("pad"), hypot = Math.hypot, Z = 0.85; // Z: how much of the page shows. Smaller makes the ring look bigger
+// Four rounds. Each asks for every core alone, seven of the pairs, and an arrow with the new loop. Every pair comes up once in all.
+const pairs = []; for (let r = 0; r < 7; r++) for (let i = 0; i < 4; i++) { const n = (k) => (k === 7 ? 7 : (k + r) % 7), a = n(i), b = n(7 - i); pairs.push(r % 2 ? [BROKEN[b], BROKEN[a]] : [BROKEN[a], BROKEN[b]]); }
+const plan = []; for (let r = 0; r < 4; r++) { const one = BROKEN.map((_, i) => [BROKEN[(i * 3 + r * 5) % 8]]), two = pairs.slice(r * 7, r * 7 + 7), l = []; for (let i = 0; i < 8; i++) { l.push(one[i]); if (two[i]) l.push(two[i]); } l.push(["loop"]); plan.push(...l); }
+const EACH = plan.length / 4, isMark = (a) => a[0] === "loop";
+const words = (l) => (l.length ? l.map((k) => LABEL[k] || k).join(" and ") : "nothing"), title = (a) => (isMark(a) ? "Arrow and loop" : words(a));
+const example = (a) => (isMark(a) ? [...transform(GLYPH.force(), { s: 0.5, dx: 0, dy: 0, rot: 0 }), ...MARK.arrow(90), arc(-0.42, 0.42, 0.085)] : a.length < 2 ? GLYPH[a[0]]().map((s) => transform([s], { s: 0.6, dx: 0, dy: 0, rot: 0 })[0]) : a.flatMap((k, i) => transform(GLYPH[k](), { s: 0.36, dx: i ? 0.22 : -0.22, dy: 0, rot: 0 })));
+
+let done = [], strokes = [], wet = null, store = null, busy = false, seenRound = 0, mode = "click"; try { mode = localStorage.getItem("mode") || "click"; } catch {}
+const at = () => done.length;
+function lines(c, S, color, wide) { c.strokeStyle = c.fillStyle = color; c.lineWidth = wide; c.lineCap = c.lineJoin = "round"; for (const s of S) { if (!s.length) continue; c.beginPath(); c.moveTo(s[0].x, -s[0].y); for (const q of s) c.lineTo(q.x, -q.y); if (s.length < 3 || s.every((q) => hypot(q.x - s[0].x, q.y - s[0].y) < 0.012)) { c.beginPath(); c.arc(s[0].x, -s[0].y, wide * 1.1, 0, 7); c.fill(); } else c.stroke(); } }
+function sheet(el, S, wide, live) { const w = el.clientWidth, d = Math.min(3, devicePixelRatio || 1); if (!w) return; if (el.width !== Math.round(w * d)) el.width = el.height = Math.round(w * d); const c = el.getContext("2d"), h = el.width / 2, u = h / Z; c.setTransform(u, 0, 0, u, h, h); c.clearRect(-1, -1, 2, 2); c.fillStyle = "#efe9e4"; c.beginPath(); c.arc(0, 0, Z * 0.995, 0, 7); c.fill(); lines(c, [ring()], "#b9aec4", wide * 0.7); lines(c, S, "#241d2b", wide); if (live) { lines(c, [live], "#5b2fc9", wide); } }
+let due = false; const draw = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; sheet(pad, strokes, 0.014, wet); }); };
+
+function show() {
+  const n = at(), over = n >= plan.length, rest = !over && n > 0 && n % EACH === 0 && seenRound < n / EACH, right = done.filter((d) => d.ok).length, a = plan[n];
+  $("count").textContent = over ? "All four rounds" : `Round ${Math.floor(n / EACH) + (rest ? 0 : 1)} of 4, drawing ${rest ? EACH : (n % EACH) + 1} of ${EACH}`; $("bar").firstElementChild.style.width = `${(100 * (rest || over ? EACH : n % EACH)) / EACH}%`;
+  busy = rest || over; $("more").hidden = !rest; for (const k of ["done", "undo", "clear"]) $(k).hidden = busy; $("eg").hidden = busy;
+  if (busy) { $("ask").textContent = `${right} of ${n} read right`; $("how").textContent = over ? "That's everything. Tell Claude you're done." : "That's enough to start with, so you can stop here and tell Claude. Another round helps more."; }
+  else { $("ask").textContent = title(a); $("how").textContent = isMark(a) ? "Draw any core, then the arrow and a small loop on the ring." : a.length > 1 ? "Draw both cores inside the ring, close together or apart, however you naturally would." : "Draw this core inside the ring."; sheet($("eg"), example(a), 0.03); }
+  $("redo").disabled = !n; tools(); draw();
+}
+function tools() { const no = !strokes.length && !wet; $("done").disabled = no; $("undo").disabled = no; $("clear").disabled = no; $("click").setAttribute("aria-pressed", mode === "click"); $("hold").setAttribute("aria-pressed", mode === "hold"); $("tip").textContent = mode === "click" ? "Click, move without holding, then click again to end the line. For a dot, click twice on the spot." : "Press and drag for a line. For a dot, just tap."; }
+
+// ---------------------------------------------------------------- the pen
+const spot = (e) => { const b = pad.getBoundingClientRect(); return { x: (((e.clientX - b.left) / b.width) * 2 - 1) * Z, y: (1 - ((e.clientY - b.top) / b.height) * 2) * Z, p: e.pressure || 0.5, t: e.timeStamp }; };
+function lift() { if (!wet) return; const s = wet; wet = null; if (s.length < 2) s.push({ ...s[0], x: s[0].x + 0.001, t: s[0].t + 1 }); strokes.push(s); tools(); draw(); }
+const holds = (e) => mode === "hold" || e.pointerType !== "mouse";
+pad.addEventListener("pointerdown", (e) => { if (busy || e.button) return; e.preventDefault(); if (wet) { if (!holds(e)) { add(e); lift(); } return; } try { pad.setPointerCapture(e.pointerId); } catch {} wet = [spot(e)]; wet.id = e.pointerId; tools(); draw(); });
+function add(e) { for (const q of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) { const p = spot(q), l = wet[wet.length - 1]; if (hypot(p.x - l.x, p.y - l.y) > 0.002) wet.push(p); } }
+addEventListener("pointermove", (e) => { if (!wet || e.pointerId !== wet.id) return; add(e); draw(); });
+for (const k of ["pointerup", "pointercancel"]) addEventListener(k, (e) => { if (wet && e.pointerId === wet.id && holds(e)) lift(); });
+
+// ---------------------------------------------------------------- reading it, and keeping it
+const pack = (S) => S.map((s) => s.map((q) => `${Math.round(q.x * 1000)},${Math.round(q.y * 1000)},${Math.round(q.t - S[0][0].t)}`).join(";")).join("|"), unpack = (t) => t.split("|").map((s) => s.split(";").map((q) => { const [x, y, z] = q.split(",").map(Number); return { x: x / 1000, y: y / 1000, p: 0.5, t: z }; }));
+const loops = (S) => S.some((s) => { const xs = s.map((q) => q.x), ys = s.map((q) => q.y), w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), x = (Math.max(...xs) + Math.min(...xs)) / 2, y = (Math.max(...ys) + Math.min(...ys)) / 2, a = s[0], b = s[s.length - 1]; return hypot(x, y) > 0.4 && w > 0.04 && h > 0.04 && w < 0.45 && h < 0.45 && hypot(a.x - b.x, a.y - b.y) < 0.5 * Math.max(w, h); });
+function finish() {
+  if (busy) return; lift(); if (!strokes.length) return; const ask = plan[at()]; let read = [], marks = []; try { const S = compose(strokes.map((s) => s.map((q) => ({ ...q })))); read = (S.cores || []).map((c) => c.core); marks = (S.marks || []).map((m) => m.kind); } catch (e) { marks = [`error ${e.message}`]; }
+  const ok = isMark(ask) ? marks.includes("arrow") && loops(strokes) : [...read].sort().join() === [...ask].sort().join(), d = { n: at(), ask: ask.join("+"), read: read.join("+"), marks: marks.join("+"), ok, mode, ink: pack(strokes) }; done.push(d); keep(d);
+  $("was").hidden = false; sheet($("was"), strokes, 0.035); $("read").textContent = isMark(ask) ? (ok ? "Arrow and loop both read." : "It missed the arrow or the loop.") : ok ? `Read as ${words(read)}. Right.` : `Read as ${words(read)}. It should be ${words(ask)}.`; strokes = []; show();
+}
+const id = (n) => `d${String(n).padStart(3, "0")}`; let chain = Promise.resolve(), failed = 0;
+function local() { try { localStorage.setItem("core-practice", JSON.stringify(done)); return true; } catch { return false; } }
+function note() { $("saved").textContent = !done.length ? "" : store && !failed ? `${done.length} saved. Claude can read them here.` : "Saved in this browser only. When you're finished, press Copy results and paste them to Claude."; }
+function keep(d) { local(); note(); if (store) chain = chain.then(() => store.doc(`drawings/${id(d.n)}`).set(d)).catch(() => { failed++; note(); }); }
+async function open() {
+  try { done = JSON.parse(localStorage.getItem("core-practice") || "[]"); } catch {} seenRound = Math.floor(done.length / EACH); show(); note();
+  try { store = await window.claude?.use?.("db"); if (!store) return; const got = await store.collection("drawings").get(), kept = got.docs.map((s) => s.data()).sort((a, b) => a.n - b.n); if (kept.length > done.length && !strokes.length && !wet) { done = kept.map((d) => ({ ...d })); seenRound = Math.floor(done.length / EACH); local(); show(); } else for (const d of done) if (!kept.some((k) => k.n === d.n && k.ink === d.ink)) keep(d); note(); } catch { failed++; note(); }
+}
+$("done").onclick = finish; $("undo").onclick = () => { wet ? (wet = null) : strokes.pop(); tools(); draw(); }; $("clear").onclick = () => { wet = null; strokes = []; tools(); draw(); };
+$("more").onclick = () => { seenRound = at() / EACH; show(); }; $("redo").onclick = () => { done.pop(); wet = null; strokes = []; seenRound = Math.floor(at() / EACH); local(); $("was").hidden = true; $("read").textContent = "Draw that one again."; show(); note(); };
+for (const k of ["click", "hold"]) $(k).onclick = () => { mode = k; if (wet) lift(); try { localStorage.setItem("mode", k); } catch {} tools(); };
+$("copy").onclick = async () => { const t = JSON.stringify(done); try { await navigator.clipboard.writeText(t); $("saved").textContent = `${done.length} drawings copied.`; } catch { $("saved").textContent = "This browser wouldn't copy. Your drawings are still saved."; } };
+addEventListener("keydown", (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === "Enter" && e.target.tagName !== "BUTTON") { e.preventDefault(); busy && !$("more").hidden ? $("more").click() : finish(); } if (e.key.toLowerCase() === "z" && !busy) $("undo").click(); });
+new ResizeObserver(() => { draw(); if (!busy) sheet($("eg"), example(plan[at()]), 0.03); }).observe(pad); document.fonts?.ready.then(draw); open(); window.practice = { plan, unpack, get done() { return done; } };
+</script>
+</body>
+</html>
