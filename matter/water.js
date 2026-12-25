@@ -64,7 +64,7 @@ export class Water {
   }
   flow(dt, world) {
     const n = this.n; const { x, v } = this; let m = this.m, gum = null, rows = null; const N3 = n * 3, old = x.slice(0, N3), { dial, laws, floor: wide } = world;
-    if (laws.places.length) { m = this.m.slice(0, n); gum = new Float64Array(n); rows = []; for (let i = 0, d = 0; i < N3; i += 3, d++) { laws.at([x[i], x[i + 1], x[i + 2]], null, dial); for (let a = 0; a < 3; a++) v[i + a] += dial.down[a] * dt;
+    if (laws.places.length) { m = this.m.slice(0, n); gum = new Float64Array(n); rows = []; for (let i = 0, d = 0; i < N3; i += 3, d++) { laws.at([x[i], x[i + 1], x[i + 2]], null, dial); for (let a = 0; a < 3; a++) v[i + a] += dial.down[a] * dt; if (dial.still) { const s = Math.exp(-dial.still * dt); v[i] *= s; v[i + 1] *= s; v[i + 2] *= s; }
       // a liquid under laws: heft is how hard it is to shift, and what holds a solid together makes a liquid clot
       const o = this.of[this.kind[d]].m, M = (rows[d] = lent(o, dial.lend)); m[d] *= (dial.heft * M.heavy) / o.heavy; gum[d] = 0.25 * log2(max(0.02, dial.hold)) + 0.5 * max(0, dial.grow) + (M.pull ? max(0, (log10(M.pull) - 4) / 4) : 0); } } else { const g = world.ordinary; for (let i = 0; i < N3; i += 3) for (let a = 0; a < 3; a++) v[i + a] += g[a] * dt; }
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < N3; i += 3) { const s2 = v[i] ** 2 + v[i + 1] ** 2 + v[i + 2] ** 2; if (s2 > 1600) { const k = 40 / sqrt(s2); v[i] *= k; v[i + 1] *= k; v[i + 2] *= k; } for (let a = 0; a < 3; a++) { const q = (x[i + a] += v[i + a] * dt); if (q < lo[a]) lo[a] = q; if (q > hi[a]) hi[a] = q; } }

@@ -42,8 +42,8 @@ output { font-variant-numeric: tabular-nums; opacity: 0.75; }
 @media (prefers-reduced-motion: reduce) { #hint { transition: none; } }
 #scribe { display: none; }
 .scribing #scribe { display: block; } .scribing #tray, .scribing header { display: none; }
-#key { position: fixed; top: 14px; left: 14px; display: grid; grid-template-columns: repeat(2, 84px); gap: 6px; background: var(--soft); padding: 8px; border-radius: 6px; pointer-events: none; }
-#key div { font-size: 14px; line-height: 1.1; text-align: center; } #key canvas { display: block; width: 48px; height: 48px; margin: auto; }
+#key { position: fixed; top: 14px; left: 14px; display: grid; grid-template-columns: repeat(2, 82px); gap: 4px; background: var(--soft); padding: 8px; border-radius: 6px; pointer-events: none; }
+#key div:nth-child(9) { margin-bottom: 0; } #key div { font-size: 14px; line-height: 1.1; text-align: center; } #key canvas { display: block; width: 48px; height: 48px; margin: auto; }
 #slip { position: fixed; right: 14px; bottom: 14px; width: min(360px, calc(100vw - 28px)); background: var(--soft); border-radius: 6px; padding: 12px 14px; pointer-events: none; }
 #slip p { margin: 0 0 8px; } #reads { font-size: 20px; line-height: 1.2; min-height: 2.4em; } #frets { font-size: 16px; opacity: .8; }
 .acts { display: flex; flex-wrap: wrap; gap: 6px; pointer-events: auto; } .acts button { padding: 6px 11px; } .go { background: var(--mark); color: #fff; border-color: var(--mark); } .go:hover:not(:disabled) { background: #7146e0; }

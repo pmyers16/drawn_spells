@@ -49,7 +49,7 @@ export function lent(base, lend) {
   by.set(lend, r); return r;
 }
 /** Numbers that only make sense together, so a spell can lend them by one name */
-export const TRAITS = { weight: ["heavy"], strength: ["pull", "slide", "squeeze", "tough", "split", "stiff"], grip: ["grip", "bounce"], burning: ["burns"], melting: ["melts", "sets"], heat: ["carries", "warms", "swells", "softens"], charge: ["wires"], thirst: ["drinks"] };
+export const TRAITS = { weight: ["heavy"], strength: ["pull", "slide", "squeeze", "tough", "split", "stiff"], grip: ["grip", "bounce"], burning: ["burns"], melting: ["melts", "sets"], heat: ["carries", "warms", "swells", "softens"], charge: ["wires"], thirst: ["drinks"], looks: ["look", "clear"] };
 /** the lending that gives a trait the way `of` has it. A solid and the liquid it melts into count as one stuff */
 export function trait(name, of) {
   const M = MATERIALS[of], other = MATERIALS[(M.melts || M.sets)?.into], out = {}; for (const k of TRAITS[name]) out[k] = M[k] ?? other?.[k] ?? null; return out;

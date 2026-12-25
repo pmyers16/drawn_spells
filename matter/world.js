@@ -44,7 +44,7 @@ export class World {
   }
   /** the law a block is under, with whatever it has been lent */
   sense(b, at = this.where(b)) { const o = this.laws.at(at, own(b.part), this.dial, b.part); if (o.lend !== b.lend) this.lend(b, o.lend); if (b.lend) o.heft *= b.m.heavy / b.base.heavy; return o; }
-  lend(b, lend) { b.lend = lend; b.m = lent(b.base, lend); const c = this.w.getCollider(b.c); c.setFriction(b.m.grip); c.setRestitution(b.m.bounce); for (const g of b.joints) this.tie(g); this.uneasy.add(b.part); this.spread.awake = true; }
+  lend(b, lend) { const was = b.m.look; b.lend = lend; b.m = lent(b.base, lend); if (b.m.look !== was) this.shaped++; const c = this.w.getCollider(b.c); c.setFriction(b.m.grip); c.setRestitution(b.m.bounce); for (const g of b.joints) this.tie(g); this.uneasy.add(b.part); this.spread.awake = true; }
   tie(g) { const l = g.A.lend || g.B?.lend || null; g.lent = !!l; g.m = g.of ? lent(g.of, l) : weaker(g.A.m, g.B?.m); }
   /** give a thing laws of its own, that go where it goes. Null takes them away */
   charm(thing, laws) { thing.laws = laws; this.laws.version++; }
@@ -67,8 +67,8 @@ export class World {
   speedOf(b) { const p = b.part, o = p.old || p; return p.rooted ? [0, 0, 0] : this.speed(o.v, o.w, o.q, b.l, p.com); }
   middle(p) { const r = turn(p.q, p.com); return [r[0] + p.t[0], r[1] + p.t[1], r[2] + p.t[2]]; }
   /** the first block a line meets, and how far along: from a point o, in a direction d one metre long */
-  along(o, d) {
-    let far = Infinity, block = null; for (const p of this.parts) { const O = back(p.q, [o[0] - p.t[0], o[1] - p.t[1], o[2] - p.t[2]]), D = back(p.q, d); for (const b of p.blocks) { let a = 0, z = far; for (let i = 0; i < 3 && a <= z; i++) { const h = b.s / 2, k = 1 / (D[i] || 1e-12), u = (b.l[i] - h - O[i]) * k, v = (b.l[i] + h - O[i]) * k; a = max(a, min(u, v)); z = min(z, max(u, v)); } if (a <= z && a < far) { far = a; block = b; } } }
+  along(o, d, but) { // but: a piece to look through
+    let far = Infinity, block = null; for (const p of this.parts) { if (p === but) continue; const O = back(p.q, [o[0] - p.t[0], o[1] - p.t[1], o[2] - p.t[2]]), D = back(p.q, d); for (const b of p.blocks) { let a = 0, z = far; for (let i = 0; i < 3 && a <= z; i++) { const h = b.s / 2, k = 1 / (D[i] || 1e-12), u = (b.l[i] - h - O[i]) * k, v = (b.l[i] + h - O[i]) * k; a = max(a, min(u, v)); z = min(z, max(u, v)); } if (a <= z && a < far) { far = a; block = b; } } }
     const ground = d[1] < 0 ? -o[1] / d[1] : Infinity; return ground < far ? { far: ground, block: null } : { far, block };
   }
   remove(thing) { for (const p of this.parts.filter((p) => p.thing === thing)) { for (const b of p.blocks) { this.of.delete(b.c); b.part = null; b.gone = true; } p.gone = true; this.uneasy.delete(p); this.w.removeRigidBody(p.body); } this.parts = this.parts.filter((p) => p.thing !== thing); this.things = this.things.filter((t) => t !== thing); this.blocks = this.blocks.filter((b) => b.thing !== thing); }
@@ -104,7 +104,7 @@ export class World {
   }
   // a place or a thing with laws of its own: the difference it makes to weight and heft
   obey(p, wake) {
-    const { dial } = this; let F = [0, 0, 0], T = [0, 0, 0], heavier = false; const m = this.middle(p); for (const b of p.blocks) { const at = this.where(b); this.sense(b, at); if (abs(dial.heft - b.heft) > 0.01 * b.heft) { b.heft = dial.heft; heavier = true; const I = (b.kg * b.heft * b.s * b.s) / 6; this.w.getCollider(b.c).setMassProperties(b.kg * b.heft, { x: 0, y: 0, z: 0 }, { x: I, y: I, z: I }, { x: 0, y: 0, z: 0, w: 1 }); } const k = b.kg * b.heft, f = [0, 1, 2].map((a) => k * (dial.down[a] - ORDINARY.down[a])), t = cross([at[0] - m[0], at[1] - m[1], at[2] - m[2]], f); for (let a = 0; a < 3; a++) { F[a] += f[a]; T[a] += t[a]; } }
+    const { dial } = this; let F = [0, 0, 0], T = [0, 0, 0], heavier = false; const m = this.middle(p); for (const b of p.blocks) { const at = this.where(b); this.sense(b, at); if (abs(dial.heft - b.heft) > 0.01 * b.heft) { b.heft = dial.heft; heavier = true; const I = (b.kg * b.heft * b.s * b.s) / 6; this.w.getCollider(b.c).setMassProperties(b.kg * b.heft, { x: 0, y: 0, z: 0 }, { x: I, y: I, z: I }, { x: 0, y: 0, z: 0, w: 1 }); } const k = b.kg * b.heft, f = [0, 1, 2].map((a) => k * (dial.down[a] - ORDINARY.down[a])); if (dial.still) { const v = this.speed(p.v, p.w, p.q, b.l, p.com), s = k * min(dial.still, 25); for (let a = 0; a < 3; a++) f[a] -= s * v[a]; } const t = cross([at[0] - m[0], at[1] - m[1], at[2] - m[2]], f); for (let a = 0; a < 3; a++) { F[a] += f[a]; T[a] += t[a]; } }
     if (heavier) this.weigh(p); p.body.resetForces(false); p.body.resetTorques(false); p.body.addForce(vec(F), wake); p.body.addTorque(vec(T), wake);
   }
   /** the load through one piece: how near its worst joint is to letting go. Null if nothing much has changed */
