@@ -21,6 +21,8 @@ function vessels(D) {
   return out.sort((a, b) => b.R - a.R);
 }
 // ---------------------------------------------------------------- marks round the rim
+// an arrow drawn without lifting: a long straight stem, then a tight head. A curl never runs straight
+const stemmed = (d) => { const p = d.p, n = p.length, want = 0.62 * 2 * d.e.r; for (const q of [p, [...p].reverse()]) { let l = 0, far = 0; for (let i = 1; i < n; i++) { l += hypot(q[i].x - q[i - 1].x, q[i].y - q[i - 1].y); const c = hypot(q[i].x - q[0].x, q[i].y - q[0].y); if (c > 0.95 * l) far = c; } if (far > want) return true; } return false; };
 function rimMarks(rest, V, S) {
   const far = (q) => hypot(q.x - V.cx, q.y - V.cy) / V.R, clock = (q) => atan2(q.x - V.cx, q.y - V.cy), used = new Set(), near = (a, b, m) => a.p.some((q) => b.p.some((r) => hypot(q.x - r.x, q.y - r.y) < m));
   // the sill: a long flat line below everything, and what stands on it
@@ -28,7 +30,7 @@ function rimMarks(rest, V, S) {
   const left = rest.filter((d) => !used.has(d)), groups = []; for (const d of left.filter((d) => !d.dot).sort((a, b) => b.L - a.L)) { const g = groups.find((g) => g.some((o) => near(o, d, 0.075))); g ? g.push(d) : groups.push([d]); } for (const d of left) if (d.dot) { S.echo = min(4, S.echo + 1); S.marks.push({ kind: "bead", d: [d] }); }
   for (const g of groups) {
     const P = g.flatMap((d) => d.p), r = P.map(far), lo = min(...r), hi = max(...r), radial = (hi - lo) * V.R, L = g.reduce((t, d) => t + d.L, 0), main = g[0], mid = [P.reduce((t, q) => t + q.x, 0) / P.length, P.reduce((t, q) => t + q.y, 0) / P.length], at = clock({ x: mid[0], y: mid[1] }); let a0 = 9, a1 = -9; for (const q of P) { let a = clock(q) - at; while (a > PI) a -= 2 * PI; while (a < -PI) a += 2 * PI; a0 = min(a0, a); a1 = max(a1, a); } const wide = (a1 - a0) * V.R * (lo + hi) / 2, put = (kind, more = {}) => { S.marks.push({ kind, d: g, at, ...more }); return kind; };
-    if (g.length === 1 && main.type === "well") { S.linger++; put("coil"); continue; }
+    if (g.length === 1 && main.type === "well" && !stemmed(main)) { S.linger++; put("coil"); continue; }
     if (g.length === 1 && main.closed && main.e.r < 0.3 * V.R) { S.self = true; put("loop"); continue; } // a tag tied to the ring: this thing, not the space round it
     // an arrow: a stem with a head, in one stroke or several, or a bare chevron. Which way does it point?
     const a = main.p[0], b = main.p[main.p.length - 1], chord = hypot(a.x - b.x, a.y - b.y), bare = g.length === 1; let dir = 0;

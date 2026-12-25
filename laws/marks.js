@@ -56,10 +56,13 @@ function eight(p) {
 }
 // Everything one stroke is by itself.
 let KEY = 0; export const WEIGH = 0.05;
+const bendAt = (l, i) => { if (i < 2 || i > l.length - 3) return 0; const a = atan2(l[i].y - l[i - 2].y, l[i].x - l[i - 2].x); let d = atan2(l[i + 2].y - l[i].y, l[i + 2].x - l[i].x) - a; while (d > PI) d -= 2 * PI; while (d < -PI) d += 2 * PI; return d; };
 // A line that crosses itself once and goes on: a loop with two free tails.
 function knot(p) {
   const n = p.length, X = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x), e = box(p); let best = null; for (let i = 1; i < n * 0.62; i++) for (let j = i + 5; j < n; j++) { const a = p[i - 1], b = p[i], c = p[j - 1], d = p[j]; if (X(a, b, c) * X(a, b, d) >= 0 || X(c, d, a) * X(c, d, b) >= 0) continue; const A = abs(areaOf(p.slice(i, j))); if (A > 0.05 * (e.x1 - e.x0) * (e.y1 - e.y0) && (!best || A > best.A)) best = { i, j, A }; }
-  if (!best) return false; const t0 = best.i / n, t1 = 1 - best.j / n; return min(t0, t1) > 0.012 && t0 + t1 > 0.19 && hypot(p[0].x - p[n - 1].x, p[0].y - p[n - 1].y) > 0.16 * e.r;
+  if (!best) return false; const t0 = best.i / n, t1 = 1 - best.j / n; // a knot's loop is round. One with corners is a shape somebody closed too far
+  const l = even(p.slice(best.i, best.j), 0.2 * box(p.slice(best.i, best.j)).r); let sharp = 0; for (let i = 2; i < l.length - 2; i++) { const t = abs(bendAt(l, i)); if (t > 1.15 && t >= abs(bendAt(l, i - 1)) && t > abs(bendAt(l, i + 1))) sharp++; } if (sharp > 1) return false;
+  return min(t0, t1) > 0.012 && t0 + t1 > 0.19 && hypot(p[0].x - p[n - 1].x, p[0].y - p[n - 1].y) > 0.16 * e.r;
 }
 export function describe(raw, src, page = 0) { // page: lengths are page units, not vessel radii
   const s = steady(raw, page ? 0.012 : min(WEIGH, 0.12 * box(raw).r)), i = KEY++, own = page ? null : even(raw, 0.02), L = length(s), e = box(s); if (page ? e.r < 0.024 || L < 0.05 : e.r < 0.045 || L < 0.09) return [{ i, src, dot: true, e, L, x: e.cx, y: e.cy }]; const p = even(s, page ? 0.018 : 0.035), a = p[0], b = p[p.length - 1], ends = hypot(a.x - b.x, a.y - b.y), o = { i, src, p, L, e, ends, raw: own }, { turn, bent } = turning(s, max(0.05, L / 90));
