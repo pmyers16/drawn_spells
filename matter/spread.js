@@ -55,7 +55,7 @@ export class Spread {
       const l = m.melts; if (l && b.T > l.at) { const c = this.holds(b), off = min(b.dry * (1 - b.lost), ((b.T - l.at) * c) / l.takes); b.lost += off / b.dry; b.T = l.at; if (off > 0) { busy = true; this.drip(world, b, l.into, off, l.at); } if (b.lost > 0.985) { this.drip(world, b, l.into, b.dry * (1 - b.lost), l.at); b.lost = 1; gone.push(b); } }
       // life: heat, cold and wounds take it. It runs along whatever is alive and joined
       if (b.lives) { if (b.T > 70 || b.T < -30) b.life = max(0, b.life - dt * 0.25 * min(3, abs(b.T - 20) / 100)); if (b.worn > (b.scar || 0)) { b.life = max(0, b.life - (b.worn - (b.scar || 0)) * 0.35); b.scar = b.worn; } if (b.grow) { b.life = max(0, min(1, b.life + b.grow * dt * 0.2)); if (b.grow > 0 && b.life < 1) busy = true; } }
-      const soft = m.softens ? max(0.12, 1 - max(0, b.T - m.softens) / m.softens) : 1, sound = max(0.02, (1 - b.lost) * soft * (b.lives ? 0.22 + 0.78 * b.life : 1)); if (abs(sound - b.sound) > 0.02 * b.sound) { b.sound = sound; changed.add(b.part); }
+      const soft = m.softens ? max(0.12, 1 - max(0, b.T - m.softens) / m.softens) : 1, sound = max(0.01, (1 - b.lost) * soft * (b.lives ? 0.03 + 0.97 * b.life ** 0.6 : 1)); if (abs(sound - b.sound) > 0.02 * b.sound) { b.sound = sound; changed.add(b.part); }
       const kg = b.dry * (1 - b.lost) + b.wet; if (abs(kg - b.kg) > 0.04 * b.kg && kg > 0.5) world.reweigh(b, kg);
       if (abs(b.T - b.near) > 2) busy = true;
     }
