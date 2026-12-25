@@ -4,7 +4,7 @@ const seg = (a, b) => D.line([a, b]), put = (s, k, x = 0, y = 0, rot = 0) => D.t
 // a thread that loops over itself: down one side, round, and out the other
 const KNOT = (c = 0.75, e = 1.27) => D.curve((u) => { const t = (2 * u - 1) * e; return [t * (t * t - 1) * c * 0.62, (1 - t * t) * 0.62 - 0.12]; }, 90);
 export const GLYPH = { // about one unit tall
-  force: () => [D.line([0, 120, 240, 360].map((a) => clock(a, 0.5)))], ember: () => [D.line([[-0.5, -0.32], [-0.33, 0.27], [-0.16, -0.1], [0, 0.5], [0.16, -0.1], [0.33, 0.27], [0.5, -0.32]])],
+  force: () => [D.line([0, 120, 240, 360].map((a) => clock(a, 0.5)))], ember: () => [[-0.3, 0.5, -0.5], [0, 0.95, -0.5], [0.3, 0.5, -0.5]].map(([x, h, y]) => D.curve((u) => [x + 0.055 * Math.sin(u * 2 * Math.PI) * (h > 0.6 ? 1.3 : 1), y + h * u], 40)),
   rime: () => [0, 60, 120].map((a) => seg(clock(a, 0.5), clock(a + 180, 0.5))), gale: () => [0.17, -0.17].map((y) => D.curve((u) => [-0.5 + u, y + 0.11 * Math.sin(u * 4 * Math.PI)], 90)), volt: () => [D.line([[0.14, 0.5], [-0.26, -0.04], [0.26, 0.07], [-0.14, -0.5]])], lumen: () => [D.arc(0, 0, 0.42), D.dot(0, 0)],
   bloom: () => [seg([0, -0.5], [0, 0.5]), D.curve((u) => { const x = -0.34 + 0.68 * u; return [x, -0.05 + 4.2 * x * x]; }, 40)], span: () => [D.arc(-0.33, 0, 0.17), seg([-0.16, 0], [0.16, 0]), D.arc(0.33, 0, 0.17)],
 silk: () => [KNOT()], gravity: () => [D.spiral(0, 0, 0.5, 0.05, -2.6, 90)],

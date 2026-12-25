@@ -1,7 +1,7 @@
 // scribe.js: drawing a sigil straight onto whatever you point at. Time stops, the camera turns to face the surface, and the ink goes where the pen goes.
 import * as THREE from "three"; import { turn, back } from "./world.js"; import { compose } from "./ink/spell.js"; import { ring, GLYPH, MARK } from "./ink/glyphs.js"; import { spell, speedOf, usual, SAY } from "./spells.js";
 const $ = (id) => document.getElementById(id), R0 = 0.52, SEE = 0.92, { hypot, max, min, tan, PI } = Math, add = (a, b, k) => a.map((v, i) => v + b[i] * k), LOOK = new THREE.Vector3(), M = new THREE.Matrix4(), Q = new THREE.Quaternion();
-const HELP = [...["force", "gravity", "rime", "bloom", "volt", "lumen", "silk", "gale", "span"].map((k) => [SAY[k], () => GLYPH[k]()]), ["Goes this way", () => MARK.arrow(0), 1], ["Reversed", () => MARK.inward(0), 1], ["This object", () => MARK.loop(345), 1], ["Lasts longer", () => MARK.coil(20), 1], ["Again", () => MARK.bead(0), 1], ["Waits", () => MARK.sill(), 1], ["Stronger", () => [ring(0.6)], 1]];
+const HELP = [...["force", "gravity", "rime", "bloom", "volt", "lumen", "silk", "gale", "ember", "span"].map((k) => [SAY[k], () => GLYPH[k]()]), ["Goes this way", () => MARK.arrow(0), 1], ["Reversed", () => MARK.inward(0), 1], ["This object", () => MARK.loop(345), 1], ["Lasts longer", () => MARK.coil(20), 1], ["Again", () => MARK.bead(0), 1], ["Waits", () => MARK.sill(), 1], ["Stronger", () => [ring(0.6)], 1]];
 export class Scribe {
   /** done(make): called with what to add to the world */
   constructor(view, canvas, done, leave) {
@@ -42,7 +42,7 @@ export class Scribe {
     this.inked(); const S = this.strokes.length ? compose(this.strokes.map((s) => s.map((q) => ({ ...q }))), { usual: usual(this.past, speedOf(this.strokes)) }) : null; this.S = S; const r = (this.said = spell(S, { ring: this.reach, thing: !!this.part, lender: (t) => this.lender(t) }));
     $("reads").textContent = r.words; $("frets").textContent = [r.warn, ...(r.hand || []).slice(0, 2)].filter(Boolean).join(" "); this.lit = r.ok && r.make.self ? this.block : null; this.preview(); this.told();
   }
-  preview() { const m = this.said?.ok && this.said.make; this.view.inks.draft = m && (!m.self || m.point) ? { mid: m.self ? this.world.middle(this.part) : add(this.at, this.n, m.reach * (m.point ? 0.15 : 0.55)), reach: m.reach, k: 0.4, dir: this.way(m.dir), flow: 3, tint: m.tint } : null; }
+  preview() { const m = this.said?.ok && this.said.make; this.view.inks.draft = m && !m.gate && (!m.self || m.point) ? { mid: m.self ? this.world.middle(this.part) : add(this.at, this.n, m.reach * (m.point ? 0.15 : 0.55)), reach: m.reach, k: 0.4, dir: this.way(m.dir), flow: 3, tint: m.tint } : null; }
   /** what an arrow points at, from here along the surface. With no arrow, whatever is nearest */
   lender(t) {
     const { world, part } = this; if (t === null) { let best = null, m = 9; for (const p of world.parts) if (p !== part) for (const b of p.blocks) { const d = hypot(...world.where(b).map((v, i) => v - this.at[i])); if (d < m) { m = d; best = b; } } return best; }
@@ -54,7 +54,7 @@ export class Scribe {
   heart() { const l = this.S.cores.flatMap((c) => c.lines.flat()), xs = l.map((q) => q.x), ys = l.map((q) => q.y), q = this.stick({ x: (max(...xs) + min(...xs)) / 2, y: (max(...ys) + min(...ys)) / 2 }); return q.b || this.block; }
   cast() {
     if (this.wet) this.lift(); if (!this.said?.ok) return; const s = speedOf(this.strokes); this.past = [...this.past, s].slice(-24); try { localStorage.setItem("hand", JSON.stringify(this.past)); } catch {}
-    const m = this.said.make; this.done({ ...m, block: this.part ? this.heart() : null, at: this.at, u: this.u, v: this.v, n: this.n, dir: this.way(m.dir), ink: { lines: [this.edge, ...this.lines], wide: 0.013 * (this.reach / R0) } }); this.stop();
+    const m = this.said.make; this.done({ ...m, block: this.part ? this.heart() : null, marks: this.part ? [this.edge, ...this.lines].flatMap((l) => l.pts.filter((_, i) => i % 4 === 0).map((q) => q.b)) : null, at: this.at, u: this.u, v: this.v, n: this.n, dir: this.way(m.dir), ink: { lines: [this.edge, ...this.lines], wide: 0.013 * (this.reach / R0) } }); this.stop();
   }
   stop() { if (!this.on) return; this.on = false; this.lit = null; this.wet = null; this.view.inks.draft = null; this.view.inks.drop("draft"); document.body.classList.remove("scribing"); this.out = true; this.t = 1 - this.t; const c = this.view.cam; c.near = this.was.near; c.updateProjectionMatrix(); this.leave?.(); }
 }
