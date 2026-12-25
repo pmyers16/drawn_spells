@@ -158,9 +158,15 @@ Every number to tune is in `FIGHT`, at the top of `fight.js`, and `BOLT`, in `li
 
 ## Ravyn
 
-She's a real model now: about 159,000 triangles, 15 MB, in `laws/ravyn/`. Her hair and skirt swing live and follow the law where she stands, so a change of gravity still shows in her outline.
+She's a real model: about 151,000 triangles in her armour and 174,000 in her celestial outfit, 15 MB with all her skins, in `laws/ravyn/`. Her hair, skirt, gown, veil and cape swing live and follow the law where she stands, so a change of gravity still shows in her outline.
 
-**Only her ink changes.** The dark blades on her left arm melt and set into the pattern of the law, in its colour, from the fingertips toward her throat. With two laws, the first takes her forearm and the second her shoulder.
+**She can ascend.** Her right side turns to crystal and her left to obsidian, spreading spot by spot from her hands and feet. She grows by 8%, her nails become claws and her pupils narrow to slits. In the full game this should come slowly, with what she casts. In the demo it's a slider, under **Ascend**, and nothing else changes it: `ravyn.ascend(0..1)` is the only way in, so the game can drive it later. It doesn't change what she can do.
+
+**Light runs through her as she casts.** Ascended, it starts at her heart and runs out along the cracks and veins: cold blue in the crystal, the law's own colour in the obsidian. Her hair and cloth lift away from her while she holds the spell.
+
+**She has two outfits.** Her armour, and a sheer celestial gown with a choice of three tops: bandeau, rope-sided or criss-cross.
+
+**Her ink takes the shape of the law.** The dark blades on her left arm melt and set into the pattern of the law, in its colour, from the fingertips toward her throat. With two laws, the first takes her forearm and the second her shoulder.
 
 | Law | Her ink becomes |
 |---|---|
@@ -191,6 +197,7 @@ She's a real model now: about 159,000 triangles, 15 MB, in `laws/ravyn/`. Her ha
 | W A S D or the arrows | Walk (1.7 m/s). Hold Shift to float (5.2 m/s) |
 | Drag, scroll | Look round, move closer |
 | Tab, or **Inspect** | All but stops the valley for a close look at Ravyn. Drag round her, scroll to come closer, right-drag to move the view. The seven laws light her ink |
+| V, or **Ascend** | Opens the slider from human to ascended, and what she wears. It works in Inspect too |
 | 1 to 7 | Take a page from the tome |
 | Escape | Go back, or clear |
 

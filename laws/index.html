@@ -25,6 +25,7 @@
 <button id="fightBtn" aria-pressed="false">Fight</button>
 <button id="guideBtn" aria-expanded="false" aria-controls="sheet">Guide</button>
 <button id="buildBtn" aria-expanded="false" aria-controls="sheet">Build</button>
+<button id="ascendBtn" aria-expanded="false" aria-controls="ascension" title="How far Ravyn has ascended, and what she wears (V)">Ascend</button>
 <button id="inspectBtn" aria-pressed="false" title="Look closely at Ravyn (Tab)">Inspect</button>
 <button id="undo" disabled>Undo</button>
 <button id="blot" disabled>Clear</button>
@@ -32,6 +33,9 @@
 <button id="sound" aria-pressed="true">Sound</button>
 </div>
 <button id="aimBtn" hidden><span>Aim</span><kbd>Space</kbd></button>
+<section id="ascension" hidden aria-label="Ascension">
+<div class="rise"><label for="rise">Ascension</label><output id="riseSay" for="rise">Human</output></div><input id="rise" type="range" min="0" max="100" step="1" value="0"><div class="ends" aria-hidden="true"><span>Human</span><span>Ascended</span></div>
+<div id="outfits" class="seg" role="group" aria-label="Outfit"></div><div id="tops" class="seg" role="group" aria-label="Top" hidden></div></section>
 <div id="lookbar" hidden><div id="views" role="group" aria-label="Look at"></div><div id="inks" role="group" aria-label="Wake her ink"></div><p id="howlook">Drag to go round her. Scroll or pinch to come closer. Right-drag, or two fingers, to move up and down.</p></div>
 <div id="cores" role="group" aria-label="The seven laws"></div>
 <aside id="sheet" hidden aria-labelledby="sheetTitle"><header><h2 id="sheetTitle"></h2><button id="sheetClose">Close</button></header><div id="sheetBody"></div><footer id="sheetFoot"></footer></aside>
