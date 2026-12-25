@@ -21,7 +21,7 @@ export class Spread {
 
   step(dt, world) {
     if (this.sparks.length) this.sparks = this.sparks.filter((s) => world.t - s.t < 0.7);
-    const driven = world.laws.places.some((l) => l.set.warm !== undefined || l.set.grow !== undefined || l.set.lend) || world.things.some((t) => t.laws), living = world.blocks.some((b) => b.lives && (b.life < 1 || b.worn)); if (!this.awake && !driven && !living && !world.water.n) { this.fires = []; return; }
+    const driven = world.laws.places.some((l) => l.set.warm !== undefined || l.set.grow !== undefined || l.set.lend) || world.charmed(), living = world.blocks.some((b) => b.lives && (b.life < 1 || b.worn)); if (!this.awake && !driven && !living && !world.water.n) { this.fires = []; return; }
     if (this.tick++ % EVERY) return; this.work(dt * EVERY, world);
   }
   /** a burst of heat at a spot: every block and drop within reach gets its share */
@@ -37,7 +37,7 @@ export class Spread {
   touching(world) { const { water } = world, m = new Map(), w = water.was; if (!water.n || !w || w.n !== water.n || !water.which) return m; const { A, from, n } = w, near = 0.09; for (let i = 0; i < n; i++) for (let q = from[i], last = -1; q < from[i + 1]; q++) { const o = A[q] - n; if (o < 0) continue; const k = water.which[o]; if (k === last || k === undefined) continue; const b = water.boxes[k]; if (!b.part) continue; const dx = water.x[i * 3] - water.sx[o * 3], dy = water.x[i * 3 + 1] - water.sx[o * 3 + 1], dz = water.x[i * 3 + 2] - water.sx[o * 3 + 2]; if (dx * dx + dy * dy + dz * dz > near) continue; last = k; const l = m.get(b); if (!l) m.set(b, [i]); else if (l.at(-1) !== i) l.push(i); } return m; }
 
   work(dt, world) {
-    this.beside(world); const { water, air, laws, dial } = world, what = (i) => water.row(i, world), B = this.list, odd = laws.places.length > 0 || world.things.some((t) => t.laws), touch = this.touching(world), gone = [], boiled = new Set(), changed = new Set(); let busy = false; this.fires = [];
+    this.beside(world); const { water, air, laws, dial } = world, what = (i) => water.row(i, world), B = this.list, odd = laws.places.length > 0 || world.charmed(), touch = this.touching(world), gone = [], boiled = new Set(), changed = new Set(); let busy = false; this.fires = [];
     for (const b of B) { b.near = ROOMY; b.grow = 0; if (odd) { world.sense(b, b.at); b.near = dial.warm; b.grow = dial.grow; } b.cap = this.holds(b); b.dT = 0; }
     // heat between neighbours: straight through where they touch, and as a glow across small gaps
     for (const p of this.pairs) { const { a, b, g } = p, d = a.T - b.T; if (g) { const s = abs(d - (g.calm || 0) * (g.A === a ? 1 : -1)) / min(a.m.swells || 1e9, b.m.swells || 1e9); if (abs(s - (g.swell || 0)) > 0.02 || (s >= 1 && !g.swell)) { g.swell = s < 0.05 ? 0 : s; changed.add(a.part); } } if (abs(d) < 0.5) continue; const A = min(a.s, b.s) ** 2; let q = 0; if (g || p.touch) q += ((HASTE * 2 * A) / (p.r * (1 / a.m.carries + 1 / b.m.carries))) * d * (g ? 1 : 0.6); if (max(a.T, b.T) > 120) q += HASTE * RAYS * (four(a.T) - four(b.T)) * A * (g || p.touch ? 0.8 : 0.4 * min(1, ((a.s + b.s) / 2 / p.r) ** 2)); const most = (0.12 * abs(d) * a.cap * b.cap) / (a.cap + b.cap); q = max(-most, min(most, q * dt)); a.dT -= q; b.dT += q; }

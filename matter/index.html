@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>The breaking room</title>
-<meta name="claude:search" content="A playable 3D physics test room. You throw boulders at brick walls, pillars, a tower, an ice bridge and a stone golem, and they crack, split and fall where they are weakest. Sliders change how heavy everything is and how strongly it holds together. Includes slow motion, undo and a view that colours each block by strain. Water floods, floats things and leans on dams, and wind goes round what it meets and carries rubble. Timber burns, wet timber won't, and lightning runs through pools, water freezes and lava sets. Any thing can borrow a trait from another: brick as strong as glass, water that burns like wood. A stone hall.">
+<meta name="claude:search" content="A playable 3D physics test room. You throw boulders at brick walls, pillars, a tower, an ice bridge and a stone golem, and they crack, split and fall where they are weakest. Sliders change how heavy everything is and how strongly it holds together. Includes slow motion, undo and a view that colours each block by strain. Water floods, floats things and leans on dams, and wind goes round what it meets and carries rubble. Timber burns, wet timber won't, and lightning runs through pools, water freezes and lava sets. Any thing can borrow a trait from another: brick as strong as glass, water that burns like wood. You can also draw a sigil on any surface to push things or change their weight. A stone hall.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -17,7 +17,7 @@
 <button id="fold" aria-expanded="true" aria-controls="sets">Controls</button>
 <div id="sets">
 <fieldset><legend>Your hand</legend>
-<label>Click to <select id="tool"><option value="throw">Throw</option><option value="fire">Set alight</option><option value="cold">Freeze</option><option value="bolt">Call lightning</option><option value="charm">Give it the laws</option></select></label>
+<label>Click to <select id="tool"><option value="sigil">Draw a sigil</option><option value="throw">Throw</option><option value="fire">Set alight</option><option value="cold">Freeze</option><option value="bolt">Call lightning</option><option value="charm">Give it the laws</option></select></label>
 <label>Size <output id="sizeOut"></output><input id="size" type="range" min="0.5" max="2.6" step="0.1" value="1.4"></label>
 <label>Speed <output id="speedOut"></output><input id="speed" type="range" min="4" max="45" step="1" value="22"></label>
 <label>Made of <select id="of"></select></label></fieldset>
@@ -41,6 +41,11 @@
 <button id="strain" aria-pressed="false">Show strain <kbd>X</kbd></button>
 <button id="sound" aria-pressed="true">Sound</button>
 </div></div></section>
+<section id="scribe" aria-label="Drawing a sigil">
+<div id="key" aria-hidden="true"></div>
+<div id="slip"><p id="reads" aria-live="polite"></p><p id="frets"></p>
+<div class="acts"><button id="cast" class="go" disabled>Cast <kbd>Enter</kbd></button><button id="unline">Undo line <kbd>Z</kbd></button><button id="wipe">Clear</button><button id="less" aria-label="Smaller ring">Smaller <kbd>-</kbd></button><button id="more" aria-label="Bigger ring">Bigger <kbd>+</kbd></button><button id="pen"></button><button id="quit">Leave <kbd>Esc</kbd></button></div></div>
+</section>
 <script type="module" src="app.js"></script>
 </body>
 </html>

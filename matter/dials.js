@@ -4,6 +4,7 @@
 // Each is read in one spot in the engine, so adding one means one change, and everything obeys it.
 export const ORDINARY = {
   down: [0, -9.81, 0], // which way things fall, and how hard (metres a second, every second)
+  push: null,          // a shove in some direction, on top of falling, in the same measure. Shoves add up
   hold: 1,             // how strongly things hold together, times what their material says
   heft: 1,             // how hard things are to move and how much they weigh, times what their material says
   wind: null,          // which way the air is driven, and how fast in metres a second. null: nobody drives it
@@ -20,16 +21,17 @@ export class Laws {
   add(law) { this.places.push(law); this.version++; return law; }
   drop(law) { this.places = this.places.filter((l) => l !== law); this.version++; }
   clear() { this.places = []; this.version++; }
-  /** the law at a point, for a thing that may carry laws of its own */
-  at(p, own, out) {
+  /** the law at a point, for a thing that may carry laws of its own (one, or a list). who: the piece that is asking */
+  at(p, own, out, who) {
     out.down[0] = ORDINARY.down[0]; out.down[1] = ORDINARY.down[1]; out.down[2] = ORDINARY.down[2]; out.hold = ORDINARY.hold; out.heft = ORDINARY.heft; out.thick = 1; out.warm = ORDINARY.warm; out.grow = 0; out.lend = null; out.blown = false; out.wind[0] = out.wind[1] = out.wind[2] = 0;
-    for (const l of this.places) { const k = l.in ? l.in(p) : 1; if (k > 0) blend(out, l.set, k); }
-    if (own) blend(out, own, 1);
+    for (const l of this.places) { if (who && l.spares && l.spares(who)) continue; const k = l.in ? l.in(p) : 1; if (k > 0) blend(out, l.set, k); }
+    if (Array.isArray(own)) for (const o of own) blend(out, o, 1); else if (own) blend(out, own, 1);
     return out;
   }
 }
 function blend(out, set, k) {
   if (set.down) for (let i = 0; i < 3; i++) out.down[i] += (set.down[i] - out.down[i]) * k;
+  if (set.push) for (let i = 0; i < 3; i++) out.down[i] += set.push[i] * k;
   if (set.hold !== undefined) out.hold *= set.hold ** k; // dials that multiply also stack
   if (set.heft !== undefined) out.heft *= set.heft ** k; if (set.thick !== undefined) out.thick *= set.thick ** k;
   if (set.warm !== undefined) out.warm += (set.warm - out.warm) * k; if (set.grow !== undefined) out.grow += set.grow * k;

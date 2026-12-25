@@ -7,17 +7,19 @@
 //   there's no chance in it. The same start always gives the same end
 //
 // Rapier (https://rapier.rs) finds what touches what and moves whole pieces. Everything else is here and in glue.js.
-import { MATERIALS, lent } from "./materials.js"; import { Laws, ORDINARY, fresh } from "./dials.js"; import { build, dice } from "./recipe.js"; import { settle, carried, near } from "./glue.js"; import { Water } from "./water.js"; import { Air } from "./air.js"; import { Spread, KEPT } from "./spread.js";
+import { MATERIALS, lent } from "./materials.js"; import { Laws, ORDINARY, fresh } from "./dials.js"; import { build, dice } from "./recipe.js"; import { settle, carried, near } from "./glue.js"; import { Water } from "./water.js"; import { Air } from "./air.js"; import { Spread, KEPT } from "./spread.js"; import { Writs } from "./writs.js";
 const { max, min, abs, sqrt, hypot } = Math;
 export const DT = 1 / 60, SOLVES = 14; // how many load sums one moment may spend
 const turn = (q, v) => { const [x, y, z, w] = q, tx = 2 * (y * v[2] - z * v[1]), ty = 2 * (z * v[0] - x * v[2]), tz = 2 * (x * v[1] - y * v[0]); return [v[0] + w * tx + y * tz - z * ty, v[1] + w * ty + z * tx - x * tz, v[2] + w * tz + x * ty - y * tx]; };
 const back = (q, v) => turn([-q[0], -q[1], -q[2], q[3]], v), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], vec = (o) => ({ x: o[0], y: o[1], z: o[2] });
-export { turn };
+export { turn, back, cross, dot };
+/** the laws a piece carries: its thing's, and any written on the piece itself */
+const own = (p) => p.own || p.thing.laws;
 
 export class World {
   constructor(R, { floor = 40, sides = 0 } = {}) {
     this.R = R; this.floor = floor; this.w = new R.World(vec(ORDINARY.down)); this.w.timestep = DT; this.events = new R.EventQueue(true); this.laws = new Laws(); this.seen = 0; this.t = 0;
-    this.things = []; this.blocks = []; this.parts = []; this.of = new Map(); this.said = []; this.next = 1; this.water = new Water(); this.air = new Air(); this.spread = new Spread(); this.uneasy = new Set(); this.shaped = 0; this.bonds = []; this.owed = new Map(); this.turn = turn; this.back = back; this.ordinary = ORDINARY.down; this.count = 0; this.dial = fresh(); this.scars = [];
+    this.things = []; this.blocks = []; this.parts = []; this.of = new Map(); this.said = []; this.next = 1; this.water = new Water(); this.air = new Air(); this.spread = new Spread(); this.uneasy = new Set(); this.shaped = 0; this.bonds = []; this.owed = new Map(); this.turn = turn; this.back = back; this.ordinary = ORDINARY.down; this.count = 0; this.dial = fresh(); this.scars = []; this.writs = new Writs(this);
     this.w.createCollider(R.ColliderDesc.cuboid(floor, 1, floor).setFriction(0.8), this.w.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(0, -1, 0)));
     if (sides) for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) this.w.createCollider(R.ColliderDesc.cuboid(x ? 1 : floor, sides, z ? 1 : floor).setFriction(0.6), this.w.createRigidBody(R.RigidBodyDesc.fixed().setTranslation(x * (floor + 1), sides, z * (floor + 1))));
   }
@@ -41,20 +43,22 @@ export class World {
     b.part = p; b.c = this.w.createCollider(d, p.body).handle; this.of.set(b.c, b);
   }
   /** the law a block is under, with whatever it has been lent */
-  sense(b, at = this.where(b)) { const o = this.laws.at(at, b.thing.laws, this.dial); if (o.lend !== b.lend) this.lend(b, o.lend); if (b.lend) o.heft *= b.m.heavy / b.base.heavy; return o; }
+  sense(b, at = this.where(b)) { const o = this.laws.at(at, own(b.part), this.dial, b.part); if (o.lend !== b.lend) this.lend(b, o.lend); if (b.lend) o.heft *= b.m.heavy / b.base.heavy; return o; }
   lend(b, lend) { b.lend = lend; b.m = lent(b.base, lend); const c = this.w.getCollider(b.c); c.setFriction(b.m.grip); c.setRestitution(b.m.bounce); for (const g of b.joints) this.tie(g); this.uneasy.add(b.part); this.spread.awake = true; }
   tie(g) { const l = g.A.lend || g.B?.lend || null; g.lent = !!l; g.m = g.of ? lent(g.of, l) : weaker(g.A.m, g.B?.m); }
   /** give a thing laws of its own, that go where it goes. Null takes them away */
   charm(thing, laws) { thing.laws = laws; this.laws.version++; }
+  /** does anything carry laws about with it? */
+  charmed() { return this.things.some((t) => t.laws) || this.parts.some((p) => p.own); }
   weigh(p) { let m = 0, c = [0, 0, 0]; for (const b of p.blocks) { const k = b.kg * b.heft; m += k; for (let a = 0; a < 3; a++) c[a] += k * b.l[a]; } p.kg = m; p.com = c.map((v) => v / m); }
   /** something flowing pushes on a block at a point. Its body moves by it, and its joints have to carry it */
   push(b, at, J, dt) { const p = b.part, f = (b.flow ||= [0, 0, 0]); for (let a = 0; a < 3; a++) f[a] += J[a] / dt; if (p.rooted) return; let o = this.owed.get(p); if (!o) this.owed.set(p, (o = [0, 0, 0, 0, 0, 0, this.middle(p)])); const r = [at[0] - o[6][0], at[1] - o[6][1], at[2] - o[6][2]]; for (let a = 0; a < 3; a++) o[a] += J[a]; const t = cross(r, J); for (let a = 0; a < 3; a++) o[3 + a] += t[a]; }
   flows() {
-    this.owed.clear(); for (const b of this.wet || []) b.flow = null; if (this.bonds.length) this.cling(); for (const p of this.parts) if (p.thing.laws?.wind || p.thing.laws?.thick) this.gale(p); this.water.step(DT, this); this.air.step(DT, this); const wet = []; for (const p of this.parts) for (const b of p.blocks) if (b.flow || (b.soak && hypot(...b.soak) > b.kg * 0.05)) wet.push(b); else b.soak = null; this.wet = wet;
+    this.owed.clear(); for (const b of this.wet || []) b.flow = null; if (this.bonds.length) this.cling(); for (const p of this.parts) if (own(p)) { const l = [own(p)].flat(); if (l.some((o) => o.wind || o.thick)) this.gale(p, l.some((o) => o.wind)); } this.water.step(DT, this); this.air.step(DT, this); const wet = []; for (const p of this.parts) for (const b of p.blocks) if (b.flow || (b.soak && hypot(...b.soak) > b.kg * 0.05)) wet.push(b); else b.soak = null; this.wet = wet;
     for (const [p, o] of this.owed) { const wake = !p.still || hypot(o[0], o[1], o[2]) > p.kg * 0.02; p.body.applyImpulse(vec(o), wake); p.body.applyTorqueImpulse(vec(o.slice(3, 6)), wake); }
   }
   /** wind or thick air that belongs to one thing: every open block feels it, and it's felt nowhere else */
-  gale(p) { const at = this.middle(p), o = this.laws.at(at, p.thing.laws, this.dial), W = [...o.wind], d = [...o.down], t = o.thick, own = p.thing.laws; for (const b of p.blocks) { if (b.joints.length > 5) continue; const v = p.rooted ? [0, 0, 0] : this.speed(p.v, p.w, p.q, b.l, p.com), r = v.map((q, a) => (own.wind ? W[a] : 0) - q), k = min(0.6 * 1.2 * t * b.s * b.s * hypot(...r), (0.2 * b.kg) / DT); this.push(b, this.where(b), r.map((q, a) => (q * k - (t > 1 ? 1.2 * t * b.s ** 3 * d[a] : 0)) * DT), DT); } }
+  gale(p, blown) { const at = this.middle(p), o = this.laws.at(at, own(p), this.dial, p), W = [...o.wind], d = [...o.down], t = o.thick; for (const b of p.blocks) { if (b.joints.length > 5) continue; const v = p.rooted ? [0, 0, 0] : this.speed(p.v, p.w, p.q, b.l, p.com), r = v.map((q, a) => (blown ? W[a] : 0) - q), k = min(0.6 * 1.2 * t * b.s * b.s * hypot(...r), (0.2 * b.kg) / DT); this.push(b, this.where(b), r.map((q, a) => (q * k - (t > 1 ? 1.2 * t * b.s ** 3 * d[a] : 0)) * DT), DT); } }
   /** where a block is now */
   where(b) { const r = turn(b.part.q, b.l); return [r[0] + b.part.t[0], r[1] + b.part.t[1], r[2] + b.part.t[2]]; }
   /** is something asleep still sitting on this? Rapier stops reporting pushes between things that have gone to sleep */
@@ -71,11 +75,11 @@ export class World {
 
   // ---------------------------------------------------------------- one moment
   step() {
-    this.t += DT; const { w } = this, changed = this.laws.version !== this.seen, odd = this.laws.places.length > 0; this.seen = this.laws.version;
+    this.t += DT; this.writs.step(); const { w } = this, changed = this.laws.version !== this.seen, odd = this.laws.places.length > 0; this.seen = this.laws.version;
     if (changed) for (const p of this.parts) for (const b of p.blocks) this.sense(b);
-    this.spread.step(DT, this); const charmed = this.things.some((t) => t.laws);
+    this.spread.step(DT, this); const charmed = this.charmed();
     // 1. the laws where everything is. Ordinary weight is already in; this adds only what a place or a thing makes different
-    for (const p of this.parts) if (!p.rooted && (changed || odd || p.thing.laws)) { if (!changed && p.still) continue; this.obey(p, changed); }
+    for (const p of this.parts) if (!p.rooted && (changed || odd || own(p))) { if (!changed && p.still) continue; this.obey(p, changed); }
     if (this.water.n || this.bonds.length || this.air.awake || this.air.hot || this.air.lit || this.wet?.length || changed || charmed || this.laws.places.length) this.flows();
     // 2. move everything, and find what hit what
     w.step(this.events); const hits = (this.hits = []);
@@ -181,22 +185,22 @@ export class World {
     for (const O of all) { O.fall = null; if (!O.rooted) { O.body.setLinvel(vec(O.v), true); O.body.setAngvel(vec(O.w), true); } }
   }
   /** how much speed a piece's own weight gives it in one moment */
-  falling(p) { const at = this.laws.at(this.middle(p), p.thing.laws, this.dial).down; return at.map((g) => g * DT); }
+  falling(p) { const at = this.laws.at(this.middle(p), own(p), this.dial, p).down; return at.map((g) => g * DT); }
   split(p, out) {
     const root = (c) => c.some((b) => b.joints.some((g) => !g.B)); out.sort((a, b) => root(b) - root(a) || b.length - a.length || a[0].id - b[0].id); const made = [], com = p.com, { t, q, v, w } = p, was = p.rooted, old = p.old, before = (c) => old && { t: old.t, q: old.q, v: this.speed(old.v, old.w, old.q, c, com), w: old.w }; const [keep, ...rest] = out;
     for (const c of rest) { for (const b of c) { this.of.delete(b.c); this.w.removeCollider(this.w.getCollider(b.c), false); } }
     if (p.X && p.X.length === (rest.reduce((n, c) => n + c.length, 0) + keep.length) * 6) { const X = new Float64Array(keep.length * 6); keep.forEach((b, i) => { for (let a = 0; a < 6; a++) X[i * 6 + a] = p.X[b.i * 6 + a]; }); p.X = X; } else p.X = null;
     p.blocks = keep; p.joints = null; p.jolt = null; p.load = null; p.rooted = root(keep); this.weigh(p); if (was && !p.rooted) p.body.setBodyType(this.R.RigidBodyType.Dynamic, true); if (!p.rooted) { p.v = this.speed(v, w, q, p.com, com); p.body.setLinvel(vec(p.v), true); p.body.setAngvel(vec(w), true); p.old = was ? { t, q, v: p.v, w } : before(p.com); } made.push(p);
-    for (const c of rest) { let m = 0, k = [0, 0, 0]; for (const b of c) { const g = b.kg * b.heft; m += g; for (let a = 0; a < 3; a++) k[a] += g * b.l[a]; } k = k.map((x) => x / m); const n = this.part(p.thing, c, [...t], [...q], this.speed(v, w, q, k, com), [...w]); n.old = was || !old ? { t: n.t, q: n.q, v: n.v, w: n.w } : before(k); made.push(n); if (this.laws.places.length || p.thing.laws) { if (!n.rooted) this.obey(n, true); } }
+    for (const c of rest) { let m = 0, k = [0, 0, 0]; for (const b of c) { const g = b.kg * b.heft; m += g; for (let a = 0; a < 3; a++) k[a] += g * b.l[a]; } k = k.map((x) => x / m); const n = this.part(p.thing, c, [...t], [...q], this.speed(v, w, q, k, com), [...w]); n.old = was || !old ? { t: n.t, q: n.q, v: n.v, w: n.w } : before(k); made.push(n); if (this.laws.places.length || own(p)) { if (!n.rooted) this.obey(n, true); } }
     const kin = p.kin?.t === this.t ? p.kin : { t: this.t, all: [] }; for (const q of made) { q.kin = kin; if (!kin.all.includes(q)) kin.all.push(q); }
     if (rest.length) this.said.push({ type: "break", at: this.middle(p), n: rest.length, kg: rest.reduce((s, c) => s + c.reduce((t, b) => t + b.kg, 0), 0), of: keep[0].of }); return made;
   }
   speed(v, w, q, com, was) { const d = turn(q, [com[0] - was[0], com[1] - was[1], com[2] - was[2]]), e = cross(w, d); return [v[0] + e[0], v[1] + e[1], v[2] + e[2]]; }
 
   // ---------------------------------------------------------------- saving the whole world, and putting it back
-  save() { return { t: this.t, next: this.next, count: this.count, snap: this.w.takeSnapshot(), water: this.water.save(), bonds: [...this.bonds], spread: this.spread.save(), air: this.air.save(), wet: (this.wet || []).map((b) => [b, b.flow && [...b.flow], b.soak && [...b.soak]]), laws: [...this.laws.places], own: this.things.map((t) => t.laws), scars: this.scars.map((g) => [g, g.heal, g.spot]), cracked: this.cracked, things: [...this.things], blocks: this.blocks.map((b) => [b, b.c, b.heft, b.worn, [...b.joints], b.lean && [...b.lean], KEPT.map((n) => b[n])]), parts: this.parts.map((p) => ({ ...p, kin: null, jolt: null, body: p.body.handle, blocks: [...p.blocks], X: p.X && p.X.slice(), load: this.uneasy.has(p) ? null : p.load && p.load.slice(), joints: p.joints && (p.joints.stale ? null : [...p.joints]) })) }; }
+  save() { return { t: this.t, next: this.next, count: this.count, snap: this.w.takeSnapshot(), water: this.water.save(), bonds: [...this.bonds], spread: this.spread.save(), air: this.air.save(), wet: (this.wet || []).map((b) => [b, b.flow && [...b.flow], b.soak && [...b.soak]]), laws: [...this.laws.places], writs: this.writs.save(), own: this.things.map((t) => t.laws), scars: this.scars.map((g) => [g, g.heal, g.spot]), cracked: this.cracked, things: [...this.things], blocks: this.blocks.map((b) => [b, b.c, b.heft, b.worn, [...b.joints], b.lean && [...b.lean], KEPT.map((n) => b[n])]), parts: this.parts.map((p) => ({ ...p, kin: null, jolt: null, body: p.body.handle, blocks: [...p.blocks], X: p.X && p.X.slice(), load: this.uneasy.has(p) ? null : p.load && p.load.slice(), joints: p.joints && (p.joints.stale ? null : [...p.joints]) })) }; }
   restore(k) {
-    this.w.free?.(); this.w = this.R.World.restoreSnapshot(k.snap); this.events = new this.R.EventQueue(true); this.t = k.t; this.next = k.next; this.count = k.count; this.water.restore(k.water); this.air.restore(k.air); this.spread.restore(k.spread); this.bonds = [...k.bonds]; this.uneasy.clear(); this.cracked = k.cracked; this.things = [...k.things]; this.laws.places = [...k.laws]; this.laws.version++; this.seen = this.laws.version; this.of.clear(); this.said = [];
+    this.w.free?.(); this.w = this.R.World.restoreSnapshot(k.snap); this.events = new this.R.EventQueue(true); this.t = k.t; this.next = k.next; this.count = k.count; this.water.restore(k.water); this.air.restore(k.air); this.spread.restore(k.spread); this.bonds = [...k.bonds]; this.uneasy.clear(); this.cracked = k.cracked; this.things = [...k.things]; this.laws.places = [...k.laws]; this.writs.restore(k.writs); this.laws.version++; this.seen = this.laws.version; this.of.clear(); this.said = [];
     this.blocks = k.blocks.map(([b, c, heft, worn, joints, lean, kept]) => { KEPT.forEach((n, i) => (b[n] = kept[i])); b.stand = null; b.c = c; b.heft = heft; b.worn = worn; b.joints = [...joints]; b.felt = null; b.lean = lean && [...lean]; b.gone = false; for (const g of b.joints) g.cut = false; this.of.set(c, b); return b; }); this.things.forEach((t, i) => (t.laws = k.own[i])); for (const b of this.blocks) for (const g of b.joints) if (g.lent || b.lend) this.tie(g); this.scars = k.scars.map(([g, heal, spot]) => { g.cut = true; g.heal = heal; g.spot = spot; return g; }); this.parts = k.parts.map((s) => { const p = { ...s, blocks: [...s.blocks], X: s.X && s.X.slice(), load: s.load && s.load.slice(), joints: s.joints && [...s.joints], body: this.w.getRigidBody(s.body) }; p.cells = null; for (const b of p.blocks) { b.part = p; b.thing = p.thing; } return p; }); this.shaped++; for (const b of this.blocks) b.flow = b.soak = null; this.wet = k.wet.map(([b, f, s]) => { b.flow = f && [...f]; b.soak = s && [...s]; return b; });
   }
   // ---------------------------------------------------------------- sums, for the tests and the page

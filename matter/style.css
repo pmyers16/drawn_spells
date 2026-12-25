@@ -40,3 +40,11 @@ output { font-variant-numeric: tabular-nums; opacity: 0.75; }
 @media (max-width: 900px) { #sets { gap: 6px 18px; } fieldset { gap: 4px 10px; } label { font-size: 15px; } select { padding: 6px 4px; } }
 @media (max-width: 640px) { #tray { max-height: 78dvh; overflow-y: auto; } header { padding: 10px 12px; } h1 { font-size: 26px; } nav { width: 100%; flex-wrap: nowrap; } nav button { flex: none; }   #sets { grid-template-columns: minmax(0, 1fr); } #fold { display: block; } #tray { padding-top: 0; } #tray.shut #sets { display: none; } kbd { display: none; } select { padding: 6px 4px; } legend { display: none; } }
 @media (prefers-reduced-motion: reduce) { #hint { transition: none; } }
+#scribe { display: none; }
+.scribing #scribe { display: block; } .scribing #tray, .scribing header { display: none; }
+#key { position: fixed; top: 14px; left: 14px; display: grid; grid-template-columns: repeat(2, 84px); gap: 6px; background: var(--soft); padding: 8px; border-radius: 6px; pointer-events: none; }
+#key div { font-size: 14px; line-height: 1.1; text-align: center; } #key canvas { display: block; width: 48px; height: 48px; margin: auto; }
+#slip { position: fixed; right: 14px; bottom: 14px; width: min(360px, calc(100vw - 28px)); background: var(--soft); border-radius: 6px; padding: 12px 14px; pointer-events: none; }
+#slip p { margin: 0 0 8px; } #reads { font-size: 20px; line-height: 1.2; min-height: 2.4em; } #frets { font-size: 16px; opacity: .8; }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; pointer-events: auto; } .acts button { padding: 6px 11px; } .go { background: var(--mark); color: #fff; border-color: var(--mark); } .go:hover:not(:disabled) { background: #7146e0; }
+@media (max-width: 760px) { #key { grid-template-columns: repeat(9, minmax(0, 1fr)); left: 6px; right: 6px; top: 6px; padding: 5px; gap: 2px; } #key div { font-size: 0; } #key canvas { width: 34px; height: 34px; } #slip { left: 6px; right: 6px; bottom: 6px; width: auto; padding: 8px 10px; } #reads { font-size: 17px; } .acts button { min-height: 40px; padding: 4px 9px; font-size: 15px; } }

@@ -17,6 +17,7 @@ for (const of of solid) for (const where of ["place", "thing"]) {
   const M = MATERIALS[of], c = (law, ...a) => check(law, of, where, ...a);
   c("weightless", block(of, [0, 8, 0]), { down: [0, 0, 0] }, 60, (w) => mid(w)[1], (a, b) => a < 5 && b > 8.4);
   c("falling sideways", block(of, [0, 8, 0]), { down: [G, 0, 0] }, 60, (w) => mid(w)[0], (a, b) => abs(a) < 0.1 && b > 4);
+  c("a shove", block(of, [0, 8, 0]), { push: [15, 0, 0] }, 60, (w) => mid(w)[0], (a, b) => abs(a) < 0.1 && b > 6);
   c("weaker hold", post(of), { hold: 0.5 }, 3, worst, (a, b) => abs(b / a - 2) < 0.1);
   c("heavier", post(of), { heft: 3 }, 3, worst, (a, b) => b > a * 2.5);
   c("heavier to shove", [block(of, [0, 5, 0], { moving: [0, 0, 0] })], { heft: 4, down: [0, 0, 0] }, 60, (w) => hypot(...w.parts[0].v), (a, b) => b < a, (w, i) => { if (!w.laws.places.length && !w.things[0].laws) w.laws.add({ set: { down: [0, 0, 0] } }); if (i === 5) w.parts[0].body.applyImpulse({ x: 2000, y: 0, z: 0 }, true); });
@@ -41,6 +42,7 @@ for (const of of runny) {
   const M = MATERIALS[of], where = "place", c = (law, ...a) => check(law, of, where, ...a), L = (name, from) => ({ lend: trait(name, from) }), up = blob(of, [0, 6, 0]);
   c("weightless", up, { down: [0, 0, 0] }, 45, (w) => drops(w, 1), (a, b) => a < 4.5 && b > 6.3);
   c("falling sideways", up, { down: [G, 0, 0] }, 45, (w) => drops(w, 0), (a, b) => abs(a) < 0.1 && b > 2);
+  c("a shove", up, { push: [15, 0, 0] }, 45, (w) => drops(w, 0), (a, b) => abs(a) < 0.1 && b > 3);
   c("stronger hold", blob(of), { hold: 8 }, 60, wide, (a, b) => b < a * 0.93);
   c("weaker hold", blob(of), { hold: 0.05 }, 90, wide, (a, b) => b > a);
   c("heavier", [{ name: "x", at: [0, 1.2, 0], laws: { heft: 1 / 3 }, made: [{ of: "wood", box: [1, 1, 1] }] }, T.basin([0, 0, 0], [4, 2.5, 4], 1.6, of)], { heft: 3 }, 100, (w) => w.water.eff ? w.water.eff[0] / w.water.m[0] : 1, (a, b) => abs(b - 3) < 0.05);
