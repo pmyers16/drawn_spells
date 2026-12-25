@@ -18,7 +18,7 @@ const liquid = (box, from, of = "water") => ({ of, box, from });
 /** a tank, open at the top, with a liquid in it */
 export const tank = (at = [0, 0, 0], of = "glass", [w, h, d] = [7, 3, 4], deep = 2.2, of2 = "water") => ({ name: "tank", at, rooted: true, block: 0.5, made: [S(of, [w + 1, h, d + 1], [0, 0, 0]), no([w, h, d], [0, 0, 0]), liquid([w, deep, d], [0, 0, 0], of2)] });
 /** three iron sides. Stand a dam in front of it, and it holds back a lot of water */
-export const basin = (at = [0, 0, 0], [w, h, d] = [7, 3, 5], deep = 2.5) => ({ name: "basin", at, rooted: true, block: 0.5, made: [S("iron", [w + 1, h, d + 0.5], [0, 0, -0.25]), no([w, h, d], [0, 0, 0]), liquid([w, deep, d], [0, 0, 0])] });
+export const basin = (at = [0, 0, 0], [w, h, d] = [7, 3, 5], deep = 2.5, of = "water", warm) => ({ name: "basin", at, rooted: true, block: 0.5, made: [{ ...S("iron", [w + 1, h, d + 0.5], [0, 0, -0.25]), warm }, no([w, h, d], [0, 0, 0]), liquid([w, deep, d], [0, 0, 0], of)] });
 export const dam = (at = [0, 0, 0], of = "wood", size = [8, 3, 0.5]) => ({ name: "dam", at, rooted: true, block: 0.5, made: [S(of, size, [0, 0, 0])] });
 export const crate = (at, of = "wood", size = [1, 1, 1], turn = 0) => ({ name: "crate", at, turn, block: 0.5, made: [S(of, size, [0, 0, 0])] });
 /** a small timber house: posts, walls, a flat roof. wet: 1 soaks it */
