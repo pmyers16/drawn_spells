@@ -48,4 +48,4 @@ output { font-variant-numeric: tabular-nums; opacity: 0.75; }
 #slip p { margin: 0 0 8px; } #reads { font-size: 20px; line-height: 1.2; min-height: 2.4em; } #frets { font-size: 16px; opacity: .8; }
 .acts { display: flex; flex-wrap: wrap; gap: 6px; pointer-events: auto; } .acts button { padding: 6px 11px; } .go { background: var(--mark); color: #fff; border-color: var(--mark); } .go:hover:not(:disabled) { background: #7146e0; }
 @media (max-width: 760px) { #key { grid-template-columns: repeat(9, minmax(0, 1fr)); left: 6px; right: 6px; top: 6px; padding: 5px; gap: 2px; } #key div { font-size: 0; } #key canvas { width: 34px; height: 34px; } #slip { left: 6px; right: 6px; bottom: 6px; width: auto; padding: 8px 10px; } #reads { font-size: 17px; } .acts button { min-height: 40px; padding: 4px 9px; font-size: 15px; } }
-@media (max-height: 640px) and (min-width: 761px) { #key { grid-template-columns: repeat(3, 76px); } #key canvas { width: 40px; height: 40px; } }
+@media (max-height: 640px) and (min-width: 761px) { #key { grid-template-columns: repeat(3, 60px); gap: 2px; padding: 5px; } #key div { font-size: 12px; } #key canvas { width: 36px; height: 36px; } }

@@ -7,6 +7,7 @@
 //   swirl   every spot is shoved its own way, and soon another     blow  a wind, in metres a second     more  other dials, set as they are
 //   burn    heat poured in (or drawn out, below nothing), times ordinary
 //   gate    a way through, this many metres across. Two of them make a pair: what goes in at one comes out at the other
+//   gift    what a way through does to whatever has just passed: another writ, laid on the thing itself
 //   marks   the blocks its ink is on. The more of them come away, the weaker and wilder it gets
 //   bolt    lightning, each time it happens: how strong, times ordinary
 //   push    a shove, in metres a second every second        weigh         how heavy things are there, times ordinary
@@ -25,9 +26,11 @@ export class Writs {
   constructor(world) { this.world = world; this.list = []; }
   /** o: the point, right, up and out in the world, and what to do. The block's own piece keeps it if the thing breaks */
   add(o) {
-    const p = o.block?.part, inward = (v) => (p ? back(p.q, v) : [...v]), w = { times: 1, life: 6, reach: 2, wild: 0, seed: 0, push: 0, weigh: 1, point: 0, swirl: 0, blow: 0, bolt: 0, burn: 0, gate: 0, marks: null, more: null, go: 0, wait: null, ...o, at: inward(p ? o.at.map((v, a) => v - p.t[a]) : o.at), u: inward(o.u), v: inward(o.v), n: inward(o.n), dir: inward(o.dir), phase: o.wait ? "waits" : "live", from: this.world.t, k: 0, mid: null, gone: 0, told: "", way: null, near: null, mate: null, hurt: 0, count: -1, fed: 0 };
+    const p = o.block?.part, inward = (v) => (p ? back(p.q, v) : [...v]), w = { times: 1, life: 6, reach: 2, wild: 0, seed: 0, push: 0, weigh: 1, point: 0, swirl: 0, blow: 0, bolt: 0, burn: 0, gate: 0, gift: null, marks: null, more: null, go: 0, wait: null, ...o, at: inward(p ? o.at.map((v, a) => v - p.t[a]) : o.at), u: inward(o.u), v: inward(o.v), n: inward(o.n), dir: inward(o.dir), phase: o.wait ? "waits" : "live", from: this.world.t, k: 0, mid: null, gone: 0, told: "", way: null, near: null, mate: null, hurt: 0, count: -1, fed: 0 };
     w.law = { set: {}, in: (q) => { const d = hypot(q[0] - w.mid[0], q[1] - w.mid[1], q[2] - w.mid[2]); return w.k * soft((w.reach - d) / (0.28 * w.reach)); }, spares: (who) => who === w.block?.part }; this.list.push(w); return w;
   }
+  /** gifts that are over leave nothing behind, so they needn't be kept */
+  tidy() { if (this.list.some((w) => w.from2 && w.phase === "done")) this.list = this.list.filter((w) => !(w.from2 && w.phase === "done")); }
   drop(w) { this.end(w); this.list = this.list.filter((o) => o !== w); }
   /** where it is now, in the world */
   pose(w) { const p = w.block?.part; return p ? { at: turn(p.q, w.at).map((v, a) => v + p.t[a]), dir: turn(p.q, w.dir), n: turn(p.q, w.n) } : { at: w.at, dir: w.dir, n: w.n }; }
@@ -51,7 +54,7 @@ export class Writs {
       const near = [Math.round(w.k * 5), ...w.mid.map((v) => Math.round(v * 2.5)), w.swirl ? Math.floor(s * 4) : 0].join(); if (near !== w.near) { w.near = near; news = true; } // what stands still has to be told that the law has moved
     }
     for (const p of world.parts) { const l = own.get(p); if (!l === !p.own) { if (l) p.own = p.thing.laws ? [p.thing.laws, ...l] : l; continue; } p.own = l ? (p.thing.laws ? [p.thing.laws, ...l] : l) : null; news = true; if (!l && !p.rooted) { p.body.resetForces(true); p.body.resetTorques(true); } }
-    if (news) laws.version++;
+    if (news) laws.version++; this.tidy();
   }
   /** has something come near that wasn't there when it was written? Its own piece doesn't count, nor does what stands still */
   stirred(w, o) { const { world } = this, R = max(0.9, w.reach * 0.6), mid = o.at.map((v, a) => v + o.n[a] * 0.3); for (const p of world.parts) { if (p.rooted || p === w.block?.part || p.still || dot(p.v, p.v) < 0.16) continue; for (const b of p.blocks) { const q = world.where(b); if (hypot(q[0] - mid[0], q[1] - mid[1], q[2] - mid[2]) < R) return true; } } return false; }
@@ -71,10 +74,12 @@ export class Writs {
       let deep = Infinity, wide = 0, size = 0; for (const b of p.blocks) { const e = world.where(b).map((v, a) => v - mid[a]), h = b.s * 0.5; deep = min(deep, dot(e, A.n) - h); wide = max(wide, hypot(dot(e, A.u), dot(e, A.v)) + h); size = max(size, hypot(...e) + h * 1.3); } // does it fit, has it reached the way in, and is it heading in?
       if (z + deep > 0.22 || hypot(x, y) > r * 0.8 || wide > r * 1.25 || dot(p.v.map((v, a) => v - A.go[a]), A.n) > 0.4) continue;
       const q = quat(A, B), out = carry(p.v.map((v, a) => v - A.go[a])).map((v, a) => v + B.go[a]), s = dot(out, B.n), to = B.at.map((v, a) => v + B.n[a] * (size + 0.06)); if (to[1] < size * 0.9 || max(Math.abs(to[0]), Math.abs(to[2])) > world.floor - size) continue; /* no room to come out: it would end up in the ground */ const ahead = world.along(to, B.n, B.p); if (ahead.far < size && ahead.block?.part.rooted) continue; if (s < 1.6) for (let a = 0; a < 3; a++) out[a] += B.n[a] * (1.6 - s);
-      const Q = mul(q, p.q), c = turn(Q, p.com); p.q = Q; p.t = to.map((v, a) => v - c[a]); p.v = out; p.w = carry(p.w); p.old = { t: p.t, q: p.q, v: p.v, w: p.w }; p.still = false; p.sent = world.t; p.load = null; const V = ([x, y, z]) => ({ x, y, z }); p.body.setTranslation(V(p.t), true); p.body.setRotation({ x: Q[0], y: Q[1], z: Q[2], w: Q[3] }, true); p.body.setLinvel(V(p.v), true); p.body.setAngvel(V(p.w), true); for (const b of p.blocks) { b.lean = null; b.felt = null; } world.spread.key = null; world.uneasy.add(p); world.said.push({ type: "cast", at: mid }, { type: "cast", at: to });
+      const Q = mul(q, p.q), c = turn(Q, p.com); p.q = Q; p.t = to.map((v, a) => v - c[a]); p.v = out; p.w = carry(p.w); p.old = { t: p.t, q: p.q, v: p.v, w: p.w }; p.still = false; p.sent = world.t; p.load = null; const V = ([x, y, z]) => ({ x, y, z }); p.body.setTranslation(V(p.t), true); p.body.setRotation({ x: Q[0], y: Q[1], z: Q[2], w: Q[3] }, true); p.body.setLinvel(V(p.v), true); p.body.setAngvel(V(p.w), true); for (const b of p.blocks) { b.lean = null; b.felt = null; } world.spread.key = null; world.uneasy.add(p); world.said.push({ type: "cast", at: mid }, { type: "cast", at: to }); for (const g of [w, w.mate]) if (g.gift) this.give(g, p, B);
     }
-    if (B.at[1] + B.n[1] * 0.7 < 0.1) return; const { water } = world; for (let i = 0; i < water.n; i++) { const k = i * 3, d = [water.x[k] - A.at[0], water.x[k + 1] - A.at[1], water.x[k + 2] - A.at[2]], z = dot(d, A.n); if (z > 0.3 || z < -0.4) continue; const x = dot(d, A.u), y = dot(d, A.v); if (hypot(x, y) > r * 0.85) continue; const v = [water.v[k], water.v[k + 1], water.v[k + 2]]; if (dot(v, A.n) > 0.6) continue; const out = carry(v), s = dot(out, B.n); for (let a = 0; a < 3; a++) { water.x[k + a] = B.at[a] - B.u[a] * x * 0.9 + B.v[a] * y * 0.9 + B.n[a] * (0.42 + 0.3 * ((i * 0.618) % 1)); water.v[k + a] = out[a] + (s < 1.4 ? B.n[a] * (1.4 - s) : 0); } }
+    if (B.at[1] + B.n[1] * 0.7 < 0.1) return; const { water } = world, warm = [w, w.mate].reduce((s, g) => s + (g.gift?.burn || 0), 0), shove = [w, w.mate].reduce((s, g) => s + (g.gift?.push || 0) * (g.gift?.dir[2] || 0), 0); let wet = false; for (let i = 0; i < water.n; i++) { const k = i * 3, d = [water.x[k] - A.at[0], water.x[k + 1] - A.at[1], water.x[k + 2] - A.at[2]], z = dot(d, A.n); if (z > 0.3 || z < -0.4) continue; const x = dot(d, A.u), y = dot(d, A.v); if (hypot(x, y) > r * 0.85) continue; const v = [water.v[k], water.v[k + 1], water.v[k + 2]]; if (dot(v, A.n) > 0.6) continue; const out = carry(v), s = dot(out, B.n); for (let a = 0; a < 3; a++) { water.x[k + a] = B.at[a] - B.u[a] * x * 0.9 + B.v[a] * y * 0.9 + B.n[a] * (0.42 + 0.3 * ((i * 0.618) % 1)); water.v[k + a] = out[a] + (s < 1.4 ? B.n[a] * (1.4 - s) : 0) + B.n[a] * max(0, shove) * 0.3; } if (warm) { water.T[i] = max(-20, water.T[i] + warm * 45); wet = true; } } if (wet) world.spread.awake = true;
   }
+  /** lay a portal's gift on what came through, in place of the last one it gave the same thing. It has no ink */
+  give(g, p, B) { for (const o of this.list) if (o.from2 === g && o.block?.part === p) this.end(o); this.add({ ...g.gift, self: true, block: p.blocks[0], at: this.world.middle(p), u: B.u, v: B.v, n: B.n, dir: B.n.map((v) => v * g.gift.dir[2]), life: min(g.gift.life, 6), from2: g, ink: null }); }
   /** lightning takes the tallest thing it can reach, or the spot itself. On a thing, it takes that thing */
   bolt(w, o) { const { world } = this; let at = o.at; if (w.self) at = world.where(w.block); else { let top = o.at[1] + 0.3; for (const p of world.parts) for (const b of p.blocks) { const q = world.where(b); if (q[1] > top && hypot(q[0] - o.at[0], q[2] - o.at[2]) < w.reach) { top = q[1]; at = q; } } } world.spread.strike(world, at, 6e8 * w.bolt); }
   save() { return this.list.map((w) => [w, STATE.map((k) => (Array.isArray(w[k]) ? [...w[k]] : w[k])), w.law.set]); }
