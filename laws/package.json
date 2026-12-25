@@ -1,1 +1,1 @@
-{ "name": "laws", "private": true, "type": "module", "scripts": { "test": "node tests/run.js A && node tests/read.js", "held-out": "node tests/run.js B" } }
+{ "name": "laws", "private": true, "type": "module", "scripts": { "test": "node tests/run.js A && node tests/read.js && node tests/hand.js", "held-out": "node tests/run.js B" } }

@@ -63,7 +63,9 @@ const $ = (id) => document.getElementById(id), pad = $("pad"), hypot = Math.hypo
 // Four rounds. Each asks for every core alone, seven of the pairs, and an arrow with the new loop. Every pair comes up once in all.
 const pairs = []; for (let r = 0; r < 7; r++) for (let i = 0; i < 4; i++) { const n = (k) => (k === 7 ? 7 : (k + r) % 7), a = n(i), b = n(7 - i); pairs.push(r % 2 ? [BROKEN[b], BROKEN[a]] : [BROKEN[a], BROKEN[b]]); }
 const plan = []; for (let r = 0; r < 4; r++) { const one = BROKEN.map((_, i) => [BROKEN[(i * 3 + r * 5) % 8]]), two = pairs.slice(r * 7, r * 7 + 7), l = []; for (let i = 0; i < 8; i++) { l.push(one[i]); if (two[i]) l.push(two[i]); } l.push(["loop"]); plan.push(...l); }
-const EACH = plan.length / 4, isMark = (a) => a[0] === "loop";
+// Two later rounds, to test the reader on drawings it was never tuned on. These are the pairs most often mixed up
+for (const P of ["bloom rime,silk gravity,force rime,silk lumen,volt rime,bloom silk,span rime", "rime bloom,volt silk,span gravity,rime lumen,silk force,volt span,force bloom"]) { const l = [...BROKEN].sort((a, b) => (a[1] + a[0] < b[1] + b[0] ? -1 : 1)).map((k) => [k]); if (P[0] === "r") l.reverse(); P.split(",").forEach((q, i) => l.splice(i * 2 + 1, 0, q.split(" "))); l.push(["loop"]); plan.push(...l); }
+const EACH = 16, ROUNDS = plan.length / EACH, isMark = (a) => a[0] === "loop";
 const words = (l) => (l.length ? l.map((k) => LABEL[k] || k).join(" and ") : "nothing"), title = (a) => (isMark(a) ? "Arrow and loop" : words(a));
 const example = (a) => (isMark(a) ? [...transform(GLYPH.force(), { s: 0.5, dx: 0, dy: 0, rot: 0 }), ...MARK.arrow(90), arc(-0.42, 0.42, 0.085)] : a.length < 2 ? GLYPH[a[0]]().map((s) => transform([s], { s: 0.6, dx: 0, dy: 0, rot: 0 })[0]) : a.flatMap((k, i) => transform(GLYPH[k](), { s: 0.36, dx: i ? 0.22 : -0.22, dy: 0, rot: 0 })));
 
@@ -74,10 +76,10 @@ function sheet(el, S, wide, live) { const w = el.clientWidth, d = Math.min(3, de
 let due = false; const draw = () => { if (due) return; due = true; requestAnimationFrame(() => { due = false; sheet(pad, strokes, 0.014, wet); }); };
 
 function show() {
-  const n = at(), over = n >= plan.length, rest = !over && n > 0 && n % EACH === 0 && seenRound < n / EACH, right = done.filter((d) => d.ok).length, a = plan[n];
-  $("count").textContent = over ? "All four rounds" : `Round ${Math.floor(n / EACH) + (rest ? 0 : 1)} of 4, drawing ${rest ? EACH : (n % EACH) + 1} of ${EACH}`; $("bar").firstElementChild.style.width = `${(100 * (rest || over ? EACH : n % EACH)) / EACH}%`;
+  const n = at(), over = n >= plan.length, rest = !over && n > 0 && n % EACH === 0 && seenRound < n / EACH, lot = done.slice(over || rest ? n - EACH : 0), right = lot.filter((d) => d.ok).length, a = plan[n];
+  $("count").textContent = over ? "All the rounds" : `Round ${Math.floor(n / EACH) + (rest ? 0 : 1)} of ${ROUNDS}, drawing ${rest ? EACH : (n % EACH) + 1} of ${EACH}`; $("bar").firstElementChild.style.width = `${(100 * (rest || over ? EACH : n % EACH)) / EACH}%`;
   busy = rest || over; $("more").hidden = !rest; for (const k of ["done", "undo", "clear"]) $(k).hidden = busy; $("eg").hidden = busy;
-  if (busy) { $("ask").textContent = `${right} of ${n} read right`; $("how").textContent = over ? "That's everything. Tell Claude you're done." : "That's enough to start with, so you can stop here and tell Claude. Another round helps more."; }
+  if (busy) { $("ask").textContent = `${right} of ${EACH} read right`; $("how").textContent = over ? "That's everything. Tell Claude you're done." : "That's enough to start with, so you can stop here and tell Claude. Another round helps more."; }
   else { $("ask").textContent = title(a); $("how").textContent = isMark(a) ? "Draw any core, then the arrow and a small loop on the ring." : a.length > 1 ? "Draw both cores inside the ring, close together or apart, however you naturally would." : "Draw this core inside the ring."; sheet($("eg"), example(a), 0.03); }
   $("redo").disabled = !n; tools(); draw();
 }
